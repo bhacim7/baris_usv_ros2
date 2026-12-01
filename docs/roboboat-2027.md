@@ -673,6 +673,13 @@ izlendiği süre sayılır: karanlık saniyede bir bakış bilinen kırmızıyı
 biçimi değişmedi (eski kayıtlar okunur). `usv_core/safe_passage.py`: haritadan ENTRY, EXIT,
 kırmızı, yeşil, sönük, bilinmeyen.
 
+**9b yazıldı (1 Aralık): `usv_core/side_path.py`.** Planlayıcı (konum + 16 yön üzerinde A*, 1 m
+adım, 2,5 m dönüş yarıçapı) ve hakem (`Referee`: hareket eden teknenin her geçişini doğru ya da
+yanlış diye yazar). Önce şamandıra merkezine 1,6 m, sığmazsa 1,2 m, o da olmazsa 7 m ek kuralı
+olmadan dener. Arama döngülere bölünebilir (navigatör takılmaz). Ana makinede, alan baştan
+biliniyorken: 200 Core ve 200 Disruptive düzenin hepsinde yol var; hakem Core'da hiç yanlış
+bulmadı, Disruptive'de birinde 7 m ek kuralına uyulamadı (RobotX kuralına uyuldu).
+
 ### Adım 10. Task 3 marina, Core (Gazebo)
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne

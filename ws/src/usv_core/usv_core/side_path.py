@@ -1,0 +1,280 @@
+"""
+Paths that pass red buoys to starboard and green ones to port (RoboBoat 2027 Task 1).
+
+The rule (RobotX 2026, which the 2027 Primer follows): a buoy counts as passed when it is
+the closest buoy on that side when directly abeam; a counted red must be to starboard, a
+counted green to port. Port and starboard are the boat's own, whichever way it is heading
+then: the Primer's drawn path winds and partly doubles back, so walls drawn for the
+direction ENTRY -> EXIT would forbid it. On top of the rule (decided 2026-12-01): a red or
+green passed within NEAR_M must be on its side even if another buoy is closer, so that no
+judge has to measure.
+
+  Referee   watches a moving boat and notes every pass, right or wrong (the planner's
+            tests, the run report)
+  Search    A* over place and heading: poses STEP_M apart, the heading turning at most one
+            of HEADINGS sectors a step (a circle of 2.5 m radius, which the boat can do
+            under way). A step that breaks the rule or comes within `keep` of a buoy is
+            not taken. The first heading is free (the boat turns on the spot), at a cost.
+            run(n) does n expansions and can be called again: the navigator spreads a
+            search over its cycles
+  Planner   the searches in order of preference until one finds a path: more room round
+            the buoys, less, the bare rule without NEAR_M
+
+A buoy here is (xy, role): role red, green, or anything else (off, unknown, entry, exit),
+which may be passed on either side. Map east / north metres, headings in radians
+counter-clockwise from east. Pure geometry, no numpy; ROS-free, unit tested
+(test/test_side_path.py).
+"""
+
+import heapq
+import math
+
+NEAR_M = 7.0
+HEADINGS = 16
+SECTOR = 2.0 * math.pi / HEADINGS
+STEP_M = 1.0
+CELL_M = 0.5                  # poses in one cell with one heading are one state
+TURN_COST_M = 0.1             # a step that turns costs this much more
+SPOT_COST_M = 0.4             # per sector turned on the spot at the start
+STRAY_COST = 0.15             # share more per step away from the path followed so far
+STRAY_M = 1.0
+MARGIN_M = 8.0                # searched this far outside the buoys, the start and the goal
+GOAL_M = 1.0
+RING_SLACK_M = 1.0            # a ring is reached this near it
+# Hull centre to buoy centre: 0.26 m float + 0.39 m half beam is a touch. The second is for
+# gaps the first does not fit through (GPS and map errors are then in the margin)
+KEEPS_M = (1.6, 1.2)
+MAX_EXPANSIONS = 40000
+SLACK_M = 1.0                 # the planner's margin on NEAR_M and on "closest"
+
+
+def relative(pose, points):
+    """Return each point's (ahead, left) seen from pose (x, y, heading)."""
+    x, y, h = pose
+    c, s = math.cos(h), math.sin(h)
+    return [((px - x) * c + (py - y) * s, -(px - x) * s + (py - y) * c) for px, py in points]
+
+
+def is_wrong(role, left):
+    """Return True when a buoy of this role must not be abeam on this side."""
+    return (role == 'red' and left) or (role == 'green' and not left)
+
+
+def closest_on_side(i, rel, slack_m=0.0):
+    """Return True when no buoy on its side is closer than buoy i (by more than slack_m)."""
+    left = rel[i][1] > 0.0
+    d = math.hypot(*rel[i])
+    return all(j == i or (r[1] > 0.0) != left or math.hypot(*r) >= d - slack_m
+               for j, r in enumerate(rel))
+
+
+def when_abeam(i, before, after):
+    """Return every buoy's (ahead, left) at the moment buoy i is abeam between two poses."""
+    f = before[i][0] / (before[i][0] - after[i][0])
+    return [(a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]))
+            for a, b in zip(before, after)]
+
+
+class Referee:
+    """Note every pass of a boat through the field, pose by pose."""
+
+    def __init__(self, near_m=NEAR_M):
+        self.near_m = near_m
+        self.passes = []          # dicts: id, role, side, distance, counted, wrong, at
+        self._last = None         # the last pose
+
+    def update(self, pose, buoys, at=None):
+        """
+        Take the boat's next pose and the buoys [(id, xy, role)] as they are now.
+
+        Turning on the spot passes nothing: a pose within 0.1 m of the last is skipped.
+        """
+        if self._last is not None and math.dist(pose[:2], self._last[:2]) < 0.1:
+            return
+        if self._last is not None:
+            points = [xy for _, xy, _ in buoys]
+            before, after = relative(self._last, points), relative(pose, points)
+            for i, (bid, _, role) in enumerate(buoys):
+                if (before[i][0] > 0.0) == (after[i][0] > 0.0):
+                    continue
+                rel = when_abeam(i, before, after)
+                left, d = rel[i][1] > 0.0, math.hypot(*rel[i])
+                counted = closest_on_side(i, rel)
+                self.passes.append({
+                    'id': bid, 'role': role, 'side': 'port' if left else 'starboard',
+                    'distance': d, 'counted': counted, 'at': at,
+                    'wrong': is_wrong(role, left) and (counted or d < self.near_m)})
+        self._last = pose
+
+    @property
+    def wrong(self):
+        return [p for p in self.passes if p['wrong']]
+
+
+class Search:
+    """One A* search; see run(). goal: a point, or with ring_m a ring round it (EXIT)."""
+
+    def __init__(self, start, goal, buoys, keep=KEEPS_M[0], near_m=NEAR_M, ring_m=0.0,
+                 prefer=None):
+        self.goal, self.ring_m, self.keep, self.near_m = goal, ring_m, keep, near_m
+        self.points = [xy for xy, _ in buoys]
+        self.roles = [role for _, role in buoys]
+        self.colored = [i for i, r in enumerate(self.roles) if r in ('red', 'green')]
+        # The goal's own buoy is kept off by its ring, not by keep
+        self.obstacles = [p for p in self.points
+                          if not (ring_m > 0.0 and math.dist(p, goal) < 0.5)]
+        xs = [p[0] for p in self.points] + [start[0], goal[0]]
+        ys = [p[1] for p in self.points] + [start[1], goal[1]]
+        self.box = (min(xs) - MARGIN_M, max(xs) + MARGIN_M,
+                    min(ys) - MARGIN_M, max(ys) + MARGIN_M)
+        self.prefer = None
+        if prefer:
+            self.prefer = set()
+            for p in prefer:
+                self.prefer.update(self._around(p[0], p[1]))
+        self.path = None              # [(x, y, heading)] once found
+        self.failed = False
+        self.expanded = 0
+        self._cost, self._came, self._done, self._heap = {}, {}, set(), []
+        self._count = 0
+        for k in range(HEADINGS):
+            h = start[2] + k * SECTOR
+            turn = min(k, HEADINGS - k)
+            self._push((start[0], start[1], h), turn * SPOT_COST_M, None)
+
+    @staticmethod
+    def _around(x, y):
+        cx, cy = round(x / STRAY_M), round(y / STRAY_M)
+        return [(cx + i, cy + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+
+    @staticmethod
+    def _key(pose):
+        return (round(pose[0] / CELL_M), round(pose[1] / CELL_M),
+                round(pose[2] / SECTOR) % HEADINGS)
+
+    def _push(self, pose, cost, came):
+        key = self._key(pose)
+        if key in self._done or cost >= self._cost.get(key, math.inf):
+            return
+        self._cost[key] = cost
+        left = max(0.0, math.dist(pose[:2], self.goal) - self.ring_m)
+        # The pose, its cost and where it came from travel together: two poses of one cell
+        # may wait here, and the one that comes off first is the one the path must hold
+        self._count += 1
+        heapq.heappush(self._heap, (cost + left, self._count, key, pose, cost, came))
+
+    def _arrived(self, pose):
+        d = math.dist(pose[:2], self.goal)
+        if self.ring_m <= 0.0:
+            return d <= GOAL_M
+        # On the EXIT's ring with it to port: from here it is circled counter-clockwise
+        return d <= self.ring_m + RING_SLACK_M and relative(pose, [self.goal])[0][1] > 0.5
+
+    def _allowed(self, pose, start):
+        """Return True when a pose is in the box and off the buoys (or moving off one)."""
+        x, y, _ = pose
+        x0, x1, y0, y1 = self.box
+        if not (x0 <= x <= x1 and y0 <= y <= y1):
+            return False
+        if self.ring_m > 0.0:
+            d = math.dist((x, y), self.goal)
+            if d < 0.75 * self.ring_m and d <= math.dist(start[:2], self.goal):
+                return False
+        for p in self.obstacles:
+            if abs(p[0] - x) < self.keep and abs(p[1] - y) < self.keep:
+                d = math.dist(p, (x, y))
+                if d < self.keep and d <= math.dist(p, start[:2]):
+                    return False
+        return True
+
+    def _breaks_rule(self, rel0, rel1):
+        for i in self.colored:
+            if (rel0[i][0] > 0.0) == (rel1[i][0] > 0.0):
+                continue
+            rel = when_abeam(i, rel0, rel1)
+            if is_wrong(self.roles[i], rel[i][1] > 0.0) and (
+                    math.hypot(*rel[i]) < self.near_m + (SLACK_M if self.near_m else 0.0)
+                    or closest_on_side(i, rel, SLACK_M)):
+                return True
+        return False
+
+    def run(self, expansions=MAX_EXPANSIONS):
+        """Expand up to so many poses; returns True when finished (self.path or failed)."""
+        for _ in range(expansions):
+            while self._heap and self._heap[0][2] in self._done:
+                heapq.heappop(self._heap)
+            if not self._heap or self.expanded >= MAX_EXPANSIONS:
+                self.failed = True
+                return True
+            _, _, key, pose, cost, came = heapq.heappop(self._heap)
+            self._done.add(key)
+            self._came[key] = came
+            self.expanded += 1
+            if self._arrived(pose):
+                self.path = [pose]
+                while self._came[key] is not None:
+                    key, pose = self._came[key]
+                    self.path.append(pose)
+                self.path.reverse()
+                return True
+            rel0 = relative(pose, self.points)
+            for turn in (-1, 0, 1):
+                mid = pose[2] + 0.5 * turn * SECTOR
+                nxt = (pose[0] + STEP_M * math.cos(mid), pose[1] + STEP_M * math.sin(mid),
+                       pose[2] + turn * SECTOR)
+                if self._key(nxt) in self._done or not self._allowed(nxt, pose):
+                    continue
+                if self._breaks_rule(rel0, relative(nxt, self.points)):
+                    continue
+                step = STEP_M + (TURN_COST_M if turn else 0.0)
+                if self.prefer is not None and (round(nxt[0] / STRAY_M),
+                                                round(nxt[1] / STRAY_M)) not in self.prefer:
+                    step += STRAY_COST
+                self._push(nxt, cost + step, (key, pose))
+        return False
+
+
+class Planner:
+    """The searches for one start and goal, in order of preference, over several cycles."""
+
+    def __init__(self, start, goal, buoys, ring_m=0.0, prefer=None):
+        self._args = (start, goal, buoys)
+        self._ring, self._prefer = ring_m, prefer
+        self._levels = [(keep, NEAR_M) for keep in KEEPS_M] + [(KEEPS_M[-1], 0.0)]
+        self.level = -1               # the one being searched / that found the path
+        self.path = None
+        self.finished = False
+        self.expanded = 0
+        self._next()
+
+    def _next(self):
+        self.level += 1
+        if self.level >= len(self._levels):
+            self.finished = True
+            return
+        keep, near = self._levels[self.level]
+        self._search = Search(*self._args, keep=keep, near_m=near, ring_m=self._ring,
+                              prefer=self._prefer)
+
+    def run(self, expansions=MAX_EXPANSIONS):
+        """Search on; returns True when finished (path, or None: no way)."""
+        while not self.finished and expansions > 0:
+            before = self._search.expanded
+            if self._search.run(expansions):
+                if self._search.path is not None:
+                    self.path, self.finished = self._search.path, True
+                else:
+                    self._next()
+                    expansions -= 1
+            spent = max(0, self._search.expanded - before)
+            self.expanded += spent
+            expansions -= max(1, spent)
+        return self.finished
+
+
+def plan(start, goal, buoys, ring_m=0.0, prefer=None):
+    """Return the path [(x, y, heading)] found at once, or None."""
+    p = Planner(start, goal, buoys, ring_m, prefer)
+    while not p.run():
+        pass
+    return p.path
