@@ -741,6 +741,21 @@ Kaba benzetim (Core, 200'er koşu, hepsi bitti): GPS sigma 0 / 0,5 / 1,0 m → s
 2 / 2 / 2 koşu, temas 0 / 0 / 2 koşu (ikisi de kıl payı). Advanced (0,5 m): 9 yanlış, 6 temas;
 Disruptive: 26 yanlış, 6 temas (200'er koşu; 9e).
 
+**9d ikinci tur (Gazebo, 1 Aralık): Core tamam.** `sp3_l7` 164 s, `sp3_l12` 163 s, `sp3_s2` 149 s
+(Primer): üçünde de iki tur tam, yanlış taraf 0, en yakın 0,90 / 1,00 / 1,33 m; yollar alanın
+içinden.
+
+**9e yazıldı (1 Aralık): Advanced ve Disruptive.**
+- Bir ışık değişince (ya da sonunda belli olunca) plan 0,2 s içinde yenilenir (önce 1 s).
+- Yol arkaya doğru başlıyorsa tekne önce durur (kısa tornistan), yerinde döner, sonra gider: yayla
+  dönerken yanındaki şamandırayı yanlış tarafta bırakıyordu.
+- Tur çemberi, yakında başka şamandıra varsa küçülür (4 → en az 2,5 m).
+
+Kaba benzetim (200'er koşu, hepsi bitti; RobotX kuralına göre yanlış geçişi olan / teması olan):
+Core 1,0 m GPS kayması 0 / 0; Advanced 0,5 m 9 / 1; Disruptive 0,5 m 11 / 4 (önce 30 / 2).
+Disruptive'de renk, ışık söndüğü için en erken ~1-2 s sonra anlaşılıyor; teknenin hemen önündeki
+değişince bir kısmı kaçınılmaz.
+
 ### Adım 10. Task 3 marina, Core (Gazebo)
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne

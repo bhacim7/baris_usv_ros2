@@ -16,8 +16,9 @@ import math
 
 import pytest
 from usv_core.nav_config import NavConfig
+from usv_core.roboboat_drive import BACK_PWM
 from usv_core.roboboat_run import DONE, RunContext, RUNNING
-from usv_core.safe_passage_task import Coverage, SafePassage, SafePassageConfig
+from usv_core.safe_passage_task import Coverage, SafePassage, SafePassageConfig, SideDrive
 from usv_core.side_path import Referee
 from usv_core.world_map import latlon
 
@@ -233,3 +234,30 @@ def test_coverage_is_what_the_camera_saw():
     assert len(cover.seen) == n
     point = cover.next_point((0.0, 0.0), (0.0, 0.0), [(0.0, 9.0)])
     assert math.dist(point, (0.0, 9.0)) <= 10.0 and cover.cell(point) not in cover.seen
+
+
+def test_the_lap_is_smaller_where_another_buoy_stands_near():
+    buoys = list(FIELDS[2])
+    buoys[4] = ((30.0, -0.6), 'off')                # 4 m from the EXIT
+    state, w = passage(buoys, FIELD_START)
+    check(state, w)
+    assert w.task.move.radius_m == 2.5
+
+
+def test_turning_back_it_stops_and_turns_on_the_spot():
+    side = SideDrive(CFG, lambda ctx: [])
+    ctx = RunContext(now=0.0, boat_xy=(0.0, 0.0), heading=0.0, speed=1.3, map_origin=ORIGIN)
+    side.start(ctx)
+    side.aim((0.0, -12.0))                          # straight behind
+    commands, turned = [], 0.0
+    while ctx.now < 12.0 and abs(turned) < 150.0:
+        state, cmd = side.step(ctx)
+        assert state == RUNNING
+        commands.append(cmd)
+        rate = max(-60.0, min(60.0, cmd[1] * 0.25))
+        turned += rate * 0.04
+        ctx.heading = (ctx.heading + rate * 0.04) % 360.0
+        ctx.now += 0.04
+    assert commands[0] == (BACK_PWM, 0)             # stops first
+    spin = [c for c in commands if c[0] == CFG.base_pwm and abs(c[1]) == CFG.spot_turn_pwm]
+    assert len(spin) > 40 and len({c[1] for c in spin}) == 1     # one way round

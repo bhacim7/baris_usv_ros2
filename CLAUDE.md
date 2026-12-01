@@ -53,7 +53,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   bitti (`usv_core/side_path.py`). 9c bitti (`0dec9ec`, `usv_core/safe_passage_task.py`; varsayılan
   competition/roboboat_2027). 9d: `ws/tools/safe_passage_report.py`; ilk koşudan düzeltmeler
   (Placer, 4 m çember; `5c2d27d`). sp2_* koşuları: ikisi temiz, l7 dışarıdan dolandı → haritada kayma
-  düzeltmesi (D8, R3.5; yalnız 2027 görevinde) yazıldı, Gazebo tekrarı bekleniyor. Sonra 9e.
+  düzeltmesi (D8, R3.5; yalnız 2027 görevinde; `5b00236`); sp3_* üçü temiz, Core tamam. 9e
+  (Advanced/Disruptive) yazıldı, Gazebo ölçümü bekleniyor. Sonra Adım 10 (marina Core).
 - Ana makinede (Claude) çekirdek testleri: `~/gcs-venv/bin/python` (numpy, pytest var; cv2
   yok, gerekirse sahte modülle).
 - GCS'yi Claude ana makinede `QT_QPA_PLATFORM=offscreen ~/gcs-venv/bin/python` ile pencere

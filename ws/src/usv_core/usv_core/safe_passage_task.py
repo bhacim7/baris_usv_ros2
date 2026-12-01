@@ -28,14 +28,20 @@ from dataclasses import dataclass
 import math
 
 from usv_core import safe_passage, side_path
-from usv_core.roboboat_drive import Circle, detections_xy, DriveTo, Move
+from usv_core.roboboat_drive import BACK_PWM, Circle, detections_xy, DriveTo, Move
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.world_map import kind_of
 
 WATCH_S = 3.5                 # at the start, if the ENTRY is not known yet
 REPLAN_S = 1.0
 EXPANSIONS = 400              # of the search, per navigator cycle
+LOOK_AGAIN_S = 0.2            # a light that changed is planned for this soon
 NO_WAY_S = 15.0
+PIVOT_DEG = 50.0              # a path beginning this far from the bow: stop, turn, go on
+PIVOT_DONE_DEG = 20.0
+PIVOT_MAX_S = 12.0
+BRAKE_S = 1.0                 # astern this long from BRAKE_MPS
+BRAKE_MPS = 1.3
 REPORT_S = 1.0                # a beacon is reported once it has been the same this long
 PATH_JUMP_M = 3.0             # a new path this much longer is another way: not "stuck"
 WAIT_M = 8.0                  # a beacon not known yet this near ahead: wait ...
@@ -52,6 +58,8 @@ STEADY_DPS = 40.0
 GONE_S = 2.5
 GONE_M = 8.0
 ENTRY_M = 8.0                 # a blue light this near the circled ENTRY is the ENTRY
+RING_MIN_M = 2.5              # the smallest lap, whatever stands near
+NEAR_LAP_M = 1.7              # room kept between the lap and another buoy's centre
 LAPS = 1.08                   # a whole turn and what the GPS drift may take off it
 BUOY_M = 0.26                 # a RoboBuoy's float
 COLORS = {'entry': 'blue', 'exit': 'blue', 'red': 'red', 'green': 'green', 'off': 'black'}
@@ -247,7 +255,8 @@ class SideDrive(Move):
 
     def start(self, ctx):
         super().start(ctx)
-        self.path = self.planner = None
+        self.path = self.planner = self.colors = None
+        self.pivot = None             # (heading to turn to on the spot, since when)
         self.planned_at = -math.inf
         self.no_way_since = None
 
@@ -286,12 +295,24 @@ class SideDrive(Move):
         self._plan(ctx, pose)
         if self.path is None:
             return RUNNING, None
+        if self.pivot is not None:
+            cmd = self._turn(ctx)
+            if cmd is not None:
+                self.last_t = ctx.now
+                return RUNNING, cmd
         return self._guard(ctx, self._follow(self.path, ctx, dt), dt)
 
     def _plan(self, ctx, pose):
-        if self.planner is None and ctx.now - self.planned_at >= REPLAN_S:
-            self.planned_at = ctx.now
+        due = ctx.now - self.planned_at >= REPLAN_S and self.pivot is None
+        if due or ctx.now - self.planned_at >= LOOK_AGAIN_S:
             buoys = self.buoys(ctx) + [(b, 'bump') for b in self.bumps]
+            # A light changed, or one is known at last: what is being planned is out of date
+            colors = sorted(role for _, role in buoys if role in ('red', 'green'))
+            if colors != self.colors:
+                self.planner, due = None, True
+        if self.planner is None and due:
+            self.colors = colors
+            self.planned_at = ctx.now
             self.planner = side_path.Planner(pose, self.goal, buoys, self.ring_m,
                                              self.path, self.clockwise)
         if self.planner is None or not self.planner.run(EXPANSIONS):
@@ -307,11 +328,36 @@ class SideDrive(Move):
         self.result['level'] = max(level, self.result.get('level', 0))
         before = self._left(ctx)
         self.path = [p[:2] for p in found]
+        turn = math.remainder(found[0][2] - pose[2], 2.0 * math.pi)
+        if abs(math.degrees(turn)) > PIVOT_DEG:
+            if self.pivot is None:
+                self.follower.reset()
+                self.pivot = (0.0, ctx.now, min(BRAKE_S, BRAKE_S * ctx.speed / BRAKE_MPS))
+            self.pivot = (math.degrees(math.pi / 2.0 - found[0][2]) % 360.0,) + self.pivot[1:]
+        else:
+            self.pivot = None
         if len(self.path) == 1:                # there already, but for the heading
             x, y, h = found[0]
             self.path.append((x + math.cos(h), y + math.sin(h)))
         if self._left(ctx) > before + PATH_JUMP_M:
             self._progress = None
+
+    def _turn(self, ctx):
+        """
+        Return the command that turns to the path's first heading on the spot; None when there.
+
+        The plan turns where the boat is; under way it would turn in an arc and take the
+        buoy beside it on the wrong side (Disruptive: a light swaps just ahead). So: stop
+        first (astern for a moment), then turn.
+        """
+        heading, since, brake = self.pivot
+        err = (heading - ctx.heading + 180.0) % 360.0 - 180.0
+        if abs(err) < PIVOT_DONE_DEG or ctx.now - since > PIVOT_MAX_S:
+            self.pivot = None
+            return None
+        if ctx.now - since < brake:
+            return BACK_PWM, 0
+        return self.cfg.base_pwm, int(math.copysign(self.cfg.spot_turn_pwm, err))
 
 
 class SafePassage:
@@ -403,12 +449,13 @@ class SafePassage:
             self._enter(ctx, 'find')
             return RUNNING, None
         self.entry_id = self.memory['entry_id'] = self.view.entry.landmark_id
-        self.side.aim(self._at(self.view.entry), self.task.ring_m, clockwise=True)
+        self.ring = self._ring_for(self._at(self.view.entry), ctx)
+        self.side.aim(self._at(self.view.entry), self.ring, clockwise=True)
         state, cmd = self._drive(ctx)
         if state == RUNNING:
             return state, cmd
         self._enter(ctx, 'entry')
-        self.move = Circle(self.cfg, self._at(self.view.entry), 'beacon', self.task.ring_m,
+        self.move = Circle(self.cfg, self._at(self.view.entry), 'beacon', self.ring,
                            clockwise=True, laps=LAPS, drive=self.drive_cfg, avoid=True,
                            cruise_share=self.task.look_share, place=self._round(
                                self.view.entry.landmark_id, self._at(self.view.entry)))
@@ -436,7 +483,8 @@ class SafePassage:
             blue = self.view.of('blue')       # lit blue, not known which: the EXIT perhaps
             goal = min(blue, key=lambda b: math.dist(b.xy, ctx.boat_xy)) if blue else None
         if goal is not None:
-            self.side.aim(self._at(goal), self.task.ring_m)
+            self.ring = self._ring_for(self._at(goal), ctx)
+            self.side.aim(self._at(goal), self.ring)
         else:
             self._aim_unseen(ctx, self.memory.get('entry_xy') or self._start(ctx), field=True)
         state, cmd = self._drive(ctx)
@@ -444,7 +492,7 @@ class SafePassage:
             return RUNNING, cmd
         self._enter(ctx, 'exit')
         self.circled_exit = self.view.way_out.landmark_id
-        self.move = Circle(self.cfg, self._at(self.view.way_out), 'beacon', self.task.ring_m,
+        self.move = Circle(self.cfg, self._at(self.view.way_out), 'beacon', self.ring,
                            clockwise=False, laps=LAPS, drive=self.drive_cfg, avoid=True,
                            place=self._round(self.circled_exit,
                                              self._at(self.view.way_out)))
@@ -479,7 +527,7 @@ class SafePassage:
             self.result['no_way'] = self.result.get('no_way', 0) + 1
             self.log('task1: no path keeps the side rule, driving round the buoys without it')
             self.move = DriveTo(self.cfg, self.side.goal, drive=self.drive_cfg,
-                                arrive_m=self.task.ring_m + 0.5 if self.side.ring_m else 1.5)
+                                arrive_m=self.side.ring_m + 0.5 if self.side.ring_m else 1.5)
             self.move.start(ctx)
         state, cmd = self.move.step(ctx)
         if state == DONE and self.look_at is not None:
@@ -549,6 +597,14 @@ class SafePassage:
                 b.role = 'entry'
                 if v.entry is None or b.landmark_id == self.entry_id:
                     v.entry = b
+
+    def _ring_for(self, at, ctx):
+        """Return the lap's radius: ring_m, less when another buoy stands near (NEAR_LAP_M)."""
+        others = [math.dist(xy, at) for xy, _ in self._buoys(ctx) if math.dist(xy, at) > NEW_M]
+        ring = min(others, default=math.inf) - NEAR_LAP_M
+        # In steps: the goal must not change with every centimetre a buoy is moved
+        return max(RING_MIN_M, min(self.task.ring_m, 0.5 * math.floor(2.0 * ring))) \
+            if math.isfinite(ring) else self.task.ring_m
 
     def _round(self, landmark_id, at):
         """Return Circle's place(ctx): the landmark's place now and everything else's."""
