@@ -14,10 +14,15 @@ How a sighting (one measured box, usv_core.detection.measure_boxes) is used:
     last color_window sightings (the colour may change between runs, the object does not)
   * the four light beacon classes are one kind, 'beacon', and the four window classes one
     kind, 'window' (RoboBoat 2027): the light may change during the run and flash (1 s on,
-    1 s off), so its colour is read from the last beacon_window_s seconds before it was
-    last seen: the most common lit colour, 'off' only if it was never lit in that time.
-    One frame does not change it; a real change shows within beacon_window_s. (A window's
-    two-colour sequence needs the sightings in time order, not a colour: Landmark.lights.)
+    1 s off). One frame does not change the colour; a real change shows within
+    beacon_window_s.
+      window  read from the last beacon_window_s seconds before it was last seen: the most
+              common lit colour, 'off' only if it was never lit in that time. (Its
+              two-colour sequence needs the sightings in time order: Landmark.lights.)
+      beacon  read from the last beacon_window_s it was WATCHED (time out of view does not
+              count, so a glimpse in the dark second does not turn a known red off): see
+              beacon_color. '' = not watched long enough to tell; blue comes as
+              'blue_flashing' (ENTRY), 'blue_steady' (EXIT) or 'blue' (not known which)
   * positions are fused as a weighted mean, weight 1 / sigma^2 with
     sigma = sigma_base_m + sigma_per_m * range: close sightings dominate (the ZED's depth
     error grows with distance and a heading error moves far objects more)
@@ -75,6 +80,14 @@ from usv_core.classes import BEACON_COLOR, INDICATOR_COLOR, WINDOW_COLOR
 
 LIGHT_COLOR = {**BEACON_COLOR, **WINDOW_COLOR}
 LIGHT_KINDS = ('beacon', 'window')
+
+# Reading a beacon's light (beacon_color). A flash is 1 s on, 1 s off
+WATCH_GAP_S = 0.5             # sightings further apart than this: it was out of view between
+WATCH_MIN_S = 1.5             # watched this long, it must have shown both halves of a flash
+LIT_SHARE = 0.15              # fewer lit frames than this share are wrong classes, not light
+LIT_MIN = 3                   # ... and this many, at least
+LIT_VOTE = 9                  # the colour: most common of the newest lit frames
+RUN_MIN = 3                   # shorter on / off runs are wrong classes
 
 # D7: seen in this many frames together, two landmarks are two buoys (one such frame can
 # be a box with the wrong class: t2c_s1 had copies of two buoys seen together once); in
@@ -134,6 +147,57 @@ class MapConfig:
     copy_merge_radius_m: float = 0.0      # D7: 0 = off
 
 
+def _watched(lights, seconds):
+    """Return (the newest sightings covering `seconds` of watching, how long they cover)."""
+    out, total = [], 0.0
+    for t, color in reversed(lights):
+        if out:
+            gap = out[-1][0] - t
+            if gap <= WATCH_GAP_S:
+                total += gap
+        out.append((t, color))
+        if total >= seconds:
+            break
+    return out[::-1], total
+
+
+def _changes(colors):
+    """Return how often a light went on or off, runs shorter than RUN_MIN frames left out."""
+    runs = []
+    for lit in (c != 'off' for c in colors):
+        if runs and runs[-1][0] == lit:
+            runs[-1][1] += 1
+        else:
+            runs.append([lit, 1])
+    states = [lit for lit, n in runs if n >= RUN_MIN]
+    return sum(a != b for a, b in zip(states, states[1:]))
+
+
+def beacon_color(lights, window_s):
+    """
+    Return what a beacon's sightings [(time, colour)] say about its light.
+
+    red / green: lit that colour now or in the light half of a flash; off: dark for longer
+    than a flash's dark half; blue_flashing: on and off at least twice in the window (once
+    is a steady blue switched on or off); blue_steady: lit all through the last WATCH_MIN_S
+    watched; blue: lit blue, not known which yet; '': not watched long enough.
+    """
+    recent, seconds = _watched(lights, window_s)
+    lit = [c for _, c in recent if c != 'off']
+    if len(lit) < max(LIT_MIN, LIT_SHARE * len(recent)):
+        return 'off' if seconds >= WATCH_MIN_S else ''
+    color = Counter(lit[-LIT_VOTE:]).most_common(1)[0][0]
+    if color != 'blue':
+        return color
+    if _changes([c for _, c in recent]) >= 2:
+        return 'blue_flashing'
+    newest, seconds = _watched(lights, WATCH_MIN_S)
+    dark = sum(c == 'off' for _, c in newest)
+    if seconds >= WATCH_MIN_S and dark <= max(1, LIT_SHARE * len(newest)):
+        return 'blue_steady'
+    return 'blue'
+
+
 @dataclass
 class Landmark:
     landmark_id: int
@@ -164,6 +228,8 @@ class Landmark:
 
     @property
     def color(self):
+        if self.kind == 'beacon':
+            return beacon_color(self.lights, self.light_window_s)
         if self.kind in LIGHT_KINDS:
             recent = [c for t, c in self.lights if t >= self.last_seen - self.light_window_s]
             lit = [c for c in recent if c != 'off']

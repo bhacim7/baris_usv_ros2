@@ -49,12 +49,14 @@ magnetic_field: {declination_deg: -6.0, inclination_deg: 55.5, strength_uT: 45.5
 
 # Where the boat starts: sim.launch.py start:=<name>. Same frame as the buoys (drawn heading
 # north; the placement turns it to head west in the park).
-#   competition  Gazebo (-197.80, 809.98), heading west like the readiness course (Baris,
-#                2026-11-10). The 2027 elements will be drawn ahead of it (north here);
-#                the default becomes competition when they are there (step 4).
+#   competition  11 m before the 2027 ENTRY, pointing at it, outside the Task 1 field (Baris,
+#                2026-12-01: the ENTRY 10-15 m from where the boat starts; the Primer's Task
+#                1 picture comes in from there too). Until then it was the Primer's start, 39 m
+#                away at Gazebo (-197.80, 809.98); the layout was placed by that one and stays.
+#                Now Gazebo (-228.59, 799.82). To move it: east/north here, as the buoys.
 starts:
   readiness:   {east: 2.0,     north: -8.0, heading_deg: 0.0}  # 8 m before the first Task 1 gate
-  competition: {east: -135.47, north: 0.63, heading_deg: 0.0}
+  competition: {east: -145.63, north: 31.42, heading_deg: 42.0}  # 11 m before the ENTRY
 
 # Navigator settings per mission: sim.launch.py mission:=<name> passes them on
 # (competition: roboboat follows from `classes`). `roboboat_2027` joins with the mission

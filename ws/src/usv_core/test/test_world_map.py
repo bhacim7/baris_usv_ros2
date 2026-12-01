@@ -116,6 +116,65 @@ def test_beacon_off_only_when_never_lit_in_the_window():
     assert lm['color'] == 'off' and lm['sightings'] == 40
 
 
+def watch(m, start, seconds, color_at, rate=30.0, every_wrong=0):
+    """Add sightings of one beacon; color_at(t) its light, now and then a wrong class."""
+    for k in range(int(seconds * rate)):
+        t = start + k / rate
+        color = color_at(t)
+        if every_wrong and k % every_wrong == every_wrong - 1:
+            color = 'red' if color != 'red' else 'green'
+        m.add(sighting(f'beacon_{color}', 5.0, 2.0), now=t)
+    return m.snapshot()[0]['color']
+
+
+def flash(color, phase=0.0):
+    return lambda t: color if (t + phase) % 2.0 < 1.0 else 'off'
+
+
+@pytest.mark.parametrize('phase', [0.0, 0.3, 0.7, 1.0, 1.4, 1.9])
+def test_entry_flashes_exit_is_steady(phase):
+    for wrong in (0, 40):                        # 40: one frame in 40 with a wrong class
+        assert watch(fresh_map(), 0.0, 3.0, flash('blue', phase),
+                     every_wrong=wrong) == 'blue_flashing'
+        assert watch(fresh_map(), 0.0, 3.0, lambda t: 'blue', every_wrong=wrong) == \
+            'blue_steady'
+        assert watch(fresh_map(), 0.0, 3.0, flash('red', phase), every_wrong=wrong) == 'red'
+        assert watch(fresh_map(), 0.0, 3.0, lambda t: 'off', every_wrong=wrong) == 'off'
+
+
+def test_beacon_is_unknown_until_watched():
+    # The dark half of a flash is not 'off', the light half not yet 'steady'
+    assert watch(fresh_map(), 1.0, 0.9, flash('green')) == ''
+    assert watch(fresh_map(), 0.0, 0.9, flash('blue')) == 'blue'
+    assert watch(fresh_map(), 0.0, 0.3, flash('green')) == 'green'
+
+
+def test_a_glimpse_in_the_dark_does_not_turn_a_beacon_off():
+    m = fresh_map()
+    assert watch(m, 0.0, 3.0, flash('red')) == 'red'
+    assert watch(m, 61.0, 0.9, flash('red')) == 'red'       # a minute later, dark half only
+    m = fresh_map()
+    assert watch(m, 0.0, 3.0, lambda t: 'blue') == 'blue_steady'
+    assert watch(m, 60.0, 0.5, lambda t: 'blue') == 'blue_steady'
+
+
+def test_the_exit_moving_is_not_flashing():
+    old, new = fresh_map(), fresh_map()          # it moves at t = 3 s
+    assert watch(old, 0.0, 3.0, lambda t: 'blue') == 'blue_steady'
+    assert watch(new, 0.0, 3.0, lambda t: 'off') == 'off'
+    for k in range(30):
+        was = watch(old, 3.0 + 0.1 * k, 0.1, lambda t: 'off')
+        now = watch(new, 3.0 + 0.1 * k, 0.1, lambda t: 'blue')
+        assert 'blue_flashing' not in (was, now)
+    assert (was, now) == ('off', 'blue_steady')
+
+
+def test_a_swap_shows_soon():
+    m = fresh_map()
+    assert watch(m, 0.0, 4.0, flash('green')) == 'green'
+    assert watch(m, 4.0, 1.0, flash('red')) == 'red'
+
+
 def test_confirmation_needs_enough_sightings():
     m = fresh_map(confirm_sightings=3)
     m.add(sighting('triangle', 0.0, 0.0), now=0)

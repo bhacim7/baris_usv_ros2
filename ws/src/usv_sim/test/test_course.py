@@ -113,10 +113,10 @@ def test_select_start_and_mission():
     # The layout stays where the placement puts it; only the boat starts elsewhere
     assert c.targets == base.targets and c.survey == base.survey
     assert c.mission['roboboat.mission'] == 'roboboat_2027'
-    # Where Baris picked it in Gazebo, heading west like the readiness start
-    assert c.boat['east'] == pytest.approx(-197.80)
-    assert c.boat['north'] == pytest.approx(809.98)
-    assert c.boat['heading_deg'] % 360.0 == pytest.approx(270.0)
+    # 11 m before the ENTRY (Baris, 2026-12-01), pointing at it
+    assert c.boat['east'] == pytest.approx(-228.59)
+    assert c.boat['north'] == pytest.approx(799.82)
+    assert c.boat['heading_deg'] % 360.0 == pytest.approx(312.0)
     assert base.boat['east'] == pytest.approx(-189.17)
     assert data['starts'] and data['placement']['start'] == 'readiness'   # input untouched
 
@@ -124,9 +124,13 @@ def test_select_start_and_mission():
 def test_2027_course_lies_ahead_of_the_competition_start():
     c = course_mod.load(course_mod.select(read('roboboat_2027'), 'competition'))
     _, _, _, ex, ey = next(b for b in c.buoys if b[0] == 'task1_entry')
-    # The Primer's ENTRY: 39 m ahead (west in the park) and 2.8 m left (south) of the start
-    assert ex == pytest.approx(c.boat['east'] - 38.96, abs=0.01)
-    assert ey == pytest.approx(c.boat['north'] - 2.80, abs=0.01)
+    # The ENTRY straight ahead, 10-15 m away (Baris, 2026-12-01)
+    e, n = ex - c.boat['east'], ey - c.boat['north']
+    assert math.hypot(e, n) == pytest.approx(11.0, abs=0.02)
+    assert abs((math.degrees(math.atan2(e, n)) - c.boat['heading_deg'] + 180) % 360 - 180) < 1
+    # The start is outside the field: no buoy within 5 m of it, none on the way
+    assert all(math.hypot(b[3] - c.boat['east'], b[4] - c.boat['north']) > 8.0
+               for b in c.buoys if b[0].startswith('task1_'))
     corners = [b for b in c.buoys if b[0].startswith('marker_')]
     xs, ys = [b[3] for b in corners], [b[4] for b in corners]
     in_2027 = [t for t in c.targets if t.y < 900.0]

@@ -652,6 +652,27 @@ Her adımın başında önce analiz ve plan, Barış kapsamı seçer; kod sonra.
   değiştirir → yeniden planla), Disruptive (renkler değişir; tek kareye bakıp karar verme).
 - Ölçüm: birkaç düzen ve seed, temas 0, her şamandıra doğru tarafta, süre.
 
+**Kararlar (Barış, 1 Aralık; el kitabı henüz çıkmadı, RobotX 2026 + Primer'a göre):**
+- ENTRY, teknenin başlangıcından 10–15 m: `competition` başlangıcı ENTRY'nin 11 m önüne, alanın
+  dışına alındı (Primer'ın görev çizimindeki geliş yönü). İpucu isteğe bağlı ayar, tutmazsa arama.
+- Yan kuralı, RobotX 2026: şamandıra **tam yan hizadayken o taraftaki en yakınsa** sayılır; sol ve
+  sağ teknenin o anki burnuna göre. Ek olarak 7 m içindeki her kırmızı/yeşil de doğru tarafta.
+  Bu yüzden yukarıdaki "ENTRY→EXIT yönüne göre duvar" fikri (§10) bırakıldı: Primer'ın çizdiği
+  yol (gözle okunan noktalarla) kurala tam uyuyor, duvarlar onu yasaklardı.
+- Yol: konum + burun yönü üzerinde A* (kural her adımda denetlenir). Deneme betiğinde, alan
+  baştan biliniyorken, 100 Core ve 100 Disruptive rastgele düzenin hepsinde yol bulundu.
+- Her kırmızı/yeşilin yanından geçmek aranmıyor (en kısa güvenli yol; §9'a soru eklendi).
+- ENTRY'ye giderken de yan kuralı geçerli, alanın dışından gitmek tercih.
+
+Parçalar: 9a ışıklar ve alan modeli, 9b planlayıcı ve denetleyici, 9c görev, 9d koşu raporu ve
+Core ölçümü, 9e Advanced ve Disruptive.
+
+**9a yazıldı (1 Aralık):** haritada beacon rengi `red`, `green`, `off`, `blue_flashing` (ENTRY),
+`blue_steady` (EXIT), `blue` (hangisi belli değil) ya da boş (yeterince izlenmedi). Yalnız
+izlendiği süre sayılır: karanlık saniyede bir bakış bilinen kırmızıyı "sönük" yapmaz. Mesaj
+biçimi değişmedi (eski kayıtlar okunur). `usv_core/safe_passage.py`: haritadan ENTRY, EXIT,
+kırmızı, yeşil, sönük, bilinmeyen.
+
 ### Adım 10. Task 3 marina, Core (Gazebo)
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne
@@ -702,6 +723,8 @@ seviyeler onlardan sonra; Task 2'nin pinger seviyeleri hidrofon kararından sonr
 
 1. Task 1: ENTRY ve EXIT şamandıraları nasıl tanınıyor (mavi ışık mı)? Siyah = sönük ışık mı?
    Raporlanacak bilgiler neler?
+   Her kırmızı ve yeşilin yanından geçmek şart mı, yoksa geçilenlerin doğru tarafta olması
+   yeter mi? "En yakın, tam yan hizada" kuralı 2027'de de geçerli mi?
 2. Task 2: "doğru renkteki" polyform şamandıra nereden öğreniliyor? Sürat nasıl puanlanıyor?
    Pinger frekansı ve yayın biçimi?
 3. Task 3: bölme ölçüleri; "yanaşmış" sayılmanın şartı; su hedefi ne kadar su istiyor;

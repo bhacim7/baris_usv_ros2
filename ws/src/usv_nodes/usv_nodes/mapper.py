@@ -144,7 +144,7 @@ class MapperNode(Node):
         clear.action = Marker.DELETEALL
         arr.markers.append(clear)
         for lm in snapshot:
-            rgb = COLORS.get(lm['color'] or lm['kind'], (0.6, 0.6, 0.6))
+            rgb = COLORS.get(lm['color'].split('_')[0] or lm['kind'], (0.6, 0.6, 0.6))
             alpha = 1.0 if lm['confirmed'] else 0.35
             m = self.marker(now, 'landmarks', lm['id'], Marker.CYLINDER)
             m.pose.position.x, m.pose.position.y = float(lm['east']), float(lm['north'])

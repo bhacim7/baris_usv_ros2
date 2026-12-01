@@ -11,7 +11,7 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 - `docs/open-items.md`: bekleyenler
 - `docs/sistem-raporu.md`: kodun haritası, veri akışı
 
-## Durum (10 Kasım 2026)
+## Durum (1 Aralık 2026)
 - 2026 görev çalışması durdu (Task 1–2 simülasyonda çalışıyor, Proof of Readiness videosu
   için duruyor). TEKNOFEST kodu donmuş; altın testler koruyor, dokunma.
 - Adım 1 (isim alanları) bitti: commit `bb16137`. Düğümler `/azure/...` altında; Gazebo koşusu
@@ -28,12 +28,10 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   RFD). GCS'yi Claude çalıştıramaz (PySide6 yalnız Barış'ın `~/gcs-venv`'inde).
 - Konum düzeltmesi (11 Kasım): VRX park modeli gerçek parka göre 76 m kuzeyde, 35 m batıdaydı
   (Barış GCS haritasında yarımadanın GB köşesinden ölçtü). Parkur dosyalarındaki `origin`
-  27.366566, -82.450768 oldu. Tek noktadan ölçüldü; Barış'ın doğrulaması ve commit'i
-  bekleniyor. Eski kayıtlar eski origin'le (27.367256, -82.451120).
+  27.366566, -82.450768 oldu. Tek noktadan ölçüldü; commit `9868469`. Eski kayıtlar eski origin'le (27.367256, -82.451120).
 - Adım 5c bitti: commit `f3de9fe` (`usv_interfaces/TaskRequest`, GCS komutu `task`).
 - Adım 5d bitti (`5382a12`): `gcs/robocommand/` (RoboBoat 2026 resmi protobuf, TCP, heartbeat/hız
-  köprüsü, kural denetleyen sahte sunucu, GCS kutusu). Barış'ın denemesi ve commit'i
-  bekleniyor. MQTT taşıması 2027 el kitabı isterse. Veri yolu: tekne → GCS → Ethernet →
+  köprüsü, kural denetleyen sahte sunucu, GCS kutusu). MQTT taşıması 2027 el kitabı isterse. Veri yolu: tekne → GCS → Ethernet →
   RoboCommand.
 - Adım 6a bitti: `usv_core/mission.py` (görev yöneticisi). Readiness eski `RoboBoatRun`'da
   donduruldu (yalnız video).
@@ -49,7 +47,10 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   (`54719b6`) İngilizce.
 - Yol haritası gözden geçirildi (14 Kasım): sıradaki Adım 9 Task 1 (Gazebo), sonra 10 marina
   Core, 11 Task 5 Core, 12 Task 2 Core, 13 tam koşu. Gerçek tekne (Faz 7) Barış'ın sınavlarından
-  sonra; yetişmezse video eski kodla. Barış "geçelim" deyince Adım 9'un analiziyle başla.
+  sonra; yetişmezse video eski kodla.
+- Adım 9 (Task 1) başladı (1 Aralık): kararlar ve parçalar docs/roboboat-2027.md Adım 9. 9a
+  yazıldı (beacon ışığı, `usv_core/safe_passage.py`, yeni `competition` başlangıcı); Barış'ın
+  testi ve commit'i bekleniyor. Sıradaki 9b: yan kurallı planlayıcı (konum + yön A*).
 - Ana makinede (Claude) çekirdek testleri: `~/gcs-venv/bin/python` (numpy, pytest var; cv2
   yok, gerekirse sahte modülle).
 - GCS'yi Claude ana makinede `QT_QPA_PLATFORM=offscreen ~/gcs-venv/bin/python` ile pencere
