@@ -1,0 +1,212 @@
+"""
+usv_core.safe_passage_task: Task 1 from start to end, on a rough boat model.
+
+The boat: speed from the forward PWM, turn rate from the yaw PWM, as in test_roboboat_drive.
+The map grows as the boat looks: a beacon appears once it has been within 12 m and 55 deg of
+the bow while the boat turned slower than 20 deg/s, its light known 2.5 s of watching later.
+The referee (side_path.Referee) watches the true hull centre; the side rule holds for the
+transit (on a lap round the ENTRY or EXIT buoys come abeam on both sides).
+
+Run: cd /ws/src/usv_core && python3 -m pytest test/test_safe_passage_task.py -v
+"""
+
+import math
+
+import pytest
+from usv_core.nav_config import NavConfig
+from usv_core.roboboat_run import DONE, RunContext, RUNNING
+from usv_core.safe_passage_task import Coverage, SafePassage, SafePassageConfig
+from usv_core.side_path import Referee
+from usv_core.world_map import latlon
+
+CFG = NavConfig()
+ORIGIN = (27.37, -82.45)
+LIGHT = {'entry': 'blue_flashing', 'exit': 'blue_steady', 'red': 'red', 'green': 'green',
+         'off': 'off'}
+# courses/roboboat_2027.yaml, Task 1 as the Primer draws it, and the competition start
+PRIMER = [((-138.27, 39.59), 'entry'), ((-111.31, 29.43), 'exit'),
+          ((-137.23, 47.35), 'green'), ((-123.71, 50.15), 'off'), ((-114.19, 46.79), 'red'),
+          ((-127.47, 39.59), 'red'), ((-109.15, 39.03), 'green'), ((-137.23, 29.19), 'red'),
+          ((-121.15, 31.03), 'green'), ((-128.11, 22.79), 'off')]
+PRIMER_START = ((-145.63, 31.42), 42.0)
+# task1_field.py, 30 x 22 m, seeds 2 and 56; the boat 11 m before the ENTRY
+FIELDS = {
+    2: [((0.0, 0.0), 'entry'), ((30.0, -4.6), 'exit'), ((22.0, 6.2), 'green'),
+        ((16.4, 9.1), 'green'), ((27.0, 8.2), 'off'), ((13.4, 3.8), 'red'),
+        ((21.1, 0.6), 'red'), ((5.3, -5.9), 'off'), ((8.6, 1.1), 'red'),
+        ((7.8, 7.3), 'green')],
+    56: [((0.0, 0.0), 'entry'), ((30.0, 0.3), 'exit'), ((29.8, -6.4), 'off'),
+         ((19.7, 7.7), 'green'), ((13.1, 3.8), 'red'), ((4.7, 8.8), 'off'),
+         ((9.1, 7.8), 'green'), ((18.8, 3.7), 'red'), ((8.4, 1.1), 'red'),
+         ((14.2, 8.1), 'green')],
+}
+FIELD_START = ((-7.4, -8.2), 42.0)
+
+
+def boat_speed(fwd):
+    return (fwd - 1500) / 180.0 * 1.3 if fwd >= 1500 else (fwd - 1500) / 150.0 * 0.7
+
+
+class World:
+    """The true field and boat, and the map the boat has built of it."""
+
+    def __init__(self, buoys, start, task, changes=()):
+        self.buoys, self.task = list(buoys), task
+        self.changes = list(changes)          # (within_m, point, {index: new role})
+        self.ctx = RunContext(now=0.0, boat_xy=start[0], heading=start[1], speed=0.0,
+                              map_origin=ORIGIN, memory={})
+        self.watched, self.known, self.last_seen = {}, {}, {}
+        self.referee, self.nearest, self.reports, self.lost = Referee(), 99.0, [], []
+        self.turned, self._angle = {'entry': 0.0, 'exit': 0.0}, None   # ccw +, per lap
+
+    def centre(self):
+        h = math.radians(self.ctx.heading)
+        return (self.ctx.boat_xy[0] + 0.46 * math.sin(h),
+                self.ctx.boat_xy[1] + 0.46 * math.cos(h))
+
+    def look(self, dt, rate):
+        ctx = self.ctx
+        ctx.detections, ctx.detections_time = [], ctx.now
+        for i, (xy, role) in enumerate(self.buoys):
+            d = math.dist(xy, ctx.boat_xy)
+            off = (math.degrees(math.atan2(xy[0] - ctx.boat_xy[0], xy[1] - ctx.boat_xy[1]))
+                   - ctx.heading + 180.0) % 360.0 - 180.0
+            if d > 12.0 or abs(off) > 55.0:
+                continue
+            lat, lon = latlon(xy[0], xy[1], *ORIGIN)
+            ctx.detections.append({'class_name': 'beacon_off', 'position_ok': True,
+                                   'lat': lat, 'lon': lon})
+            if abs(rate) > 20.0 and i not in self.watched:
+                continue
+            self.last_seen[i] = ctx.now
+            if self.known.get(i) not in (None, role):
+                self.watched[i] = 0.0                       # it changed: 2.5 s to notice
+            self.known.setdefault(i, None)
+            self.watched[i] = self.watched.get(i, 0.0) + dt
+            if self.watched[i] >= 2.5:
+                self.known[i] = role
+        ctx.landmarks = []
+        for i in self.watched:
+            xy, role = self.buoys[i][0], self.known[i]
+            lat, lon = latlon(xy[0], xy[1], *ORIGIN)
+            ctx.landmarks.append({
+                'id': i, 'kind': 'beacon', 'color': LIGHT.get(role, ''), 'east': xy[0],
+                'north': xy[1], 'lat': lat, 'lon': lon, 'confirmed': True,
+                'sightings': 30, 'last_seen': self.last_seen[i]})
+
+    @property
+    def wrong(self):
+        return [p for p in self.referee.wrong if p['at'][0] == 'transit']
+
+    def run(self, seconds=300.0, dt=0.04):
+        ctx, rate, state = self.ctx, 0.0, RUNNING
+        self.task.start(ctx)
+        while ctx.now < seconds:
+            c = self.centre()
+            for ch in list(self.changes):
+                if math.dist(c, ch[1]) <= ch[0]:
+                    self.changes.remove(ch)
+                    for i, role in ch[2].items():
+                        self.buoys[i] = (self.buoys[i][0], role)
+            self.look(dt, rate)
+            state, cmd = self.task.step(ctx)
+            self.reports += self.task.take_reports()
+            if state != RUNNING:
+                break
+            fwd, yaw = cmd or (1500, 0)
+            rate = max(-60.0, min(60.0, yaw * 0.25))
+            ctx.heading = (ctx.heading + rate * dt) % 360.0
+            v, h = boat_speed(fwd), math.radians(ctx.heading)
+            ctx.boat_xy = (ctx.boat_xy[0] + v * math.sin(h) * dt,
+                           ctx.boat_xy[1] + v * math.cos(h) * dt)
+            ctx.speed, ctx.now = v, ctx.now + dt
+            c = self.centre()
+            self.referee.update((*c, math.radians(90.0 - ctx.heading)),
+                                [(i, xy, role) for i, (xy, role) in enumerate(self.buoys)],
+                                at=(self.task.phase, round(ctx.now, 1)))
+            self.nearest = min([self.nearest] + [math.dist(c, xy) for xy, _ in self.buoys])
+            self.turn(c)
+        return state
+
+    def turn(self, c):
+        """Add up the angle round the buoy of the lap being sailed, from its true place."""
+        lap = self.task.phase
+        if lap not in self.turned:
+            self._angle = None
+            return
+        xy = next(xy for xy, role in self.buoys if role == lap)
+        a = math.degrees(math.atan2(c[1] - xy[1], c[0] - xy[0]))
+        if self._angle is not None:
+            self.turned[lap] += (a - self._angle + 180.0) % 360.0 - 180.0
+        self._angle = a
+
+
+def passage(buoys, start, hint=(11.0, 0.0), changes=(), seconds=300.0):
+    w = World(buoys, start, SafePassage(CFG, SafePassageConfig(entry_hint=hint)), changes)
+    return w.run(seconds), w
+
+
+def check(state, w):
+    assert state == DONE, (w.task.phase, w.ctx.now, w.ctx.boat_xy)
+    assert not w.wrong
+    assert w.nearest > 0.9                          # 0.65 m touches
+    assert w.turned['entry'] <= -355.0              # clockwise
+    assert w.turned['exit'] >= 355.0                # counter-clockwise
+    assert 'no_way' not in w.task.result
+
+
+def test_the_primer_field():
+    state, w = passage(PRIMER, PRIMER_START)
+    check(state, w)
+    assert w.ctx.now < 200.0
+    points = {r['fields']['point']: r for r in w.reports if 'point' in r.get('fields', {})}
+    assert set(points) == {'entry', 'exit'}
+    lat, lon = latlon(*PRIMER[1][0], *ORIGIN)
+    assert points['exit']['lat'] == pytest.approx(lat)
+    events = [r['fields']['event'] for r in w.reports if r['type'] == 'passage']
+    assert events == ['entry_circled', 'exit_circled']
+    objects = [r['fields']['id'] for r in w.reports if r['type'] == 'object']
+    assert len(objects) == len(set(objects)) >= 5   # each beacon once
+
+
+@pytest.mark.parametrize('seed', sorted(FIELDS))
+def test_random_fields(seed):
+    check(*passage(FIELDS[seed], FIELD_START))
+
+
+def test_without_a_hint_and_with_a_wrong_one():
+    check(*passage(FIELDS[2], FIELD_START, hint=None))
+    check(*passage(FIELDS[2], ((-7.4, -8.2), 150.0), hint=None))     # looking the other way
+    check(*passage(FIELDS[2], FIELD_START, hint=(8.0, 9.0)))
+
+
+def test_the_exit_moves_and_colours_swap_on_the_way():
+    buoys = list(FIELDS[56])
+    buoys[2] = ((29.8, -9.4), 'off')
+    change = (6.0, (15.0, 0.0), {1: 'off', 2: 'exit', 7: 'green', 3: 'red'})
+    state, w = passage(buoys, FIELD_START, changes=[change])
+    assert state == DONE and w.turned['exit'] >= 355.0
+    assert not [p for p in w.wrong if p['counted']]
+
+
+def test_put_aside_after_the_entry_it_goes_on_from_there():
+    w = World(FIELDS[2], FIELD_START, SafePassage(CFG, SafePassageConfig((11.0, 0.0))))
+    w.run(seconds=60.0)
+    while not w.ctx.memory['task1'].get('entry_circled'):
+        w.run(seconds=w.ctx.now + 5.0)
+    turned = w.turned['entry']
+    w.task.start(w.ctx)
+    assert w.task.phase == 'transit'
+    assert w.run(seconds=w.ctx.now + 200.0) == DONE
+    assert w.turned['entry'] == turned              # the ENTRY is not circled again
+
+
+def test_coverage_is_what_the_camera_saw():
+    cover = Coverage()
+    cover.look(0.0, (0.0, 0.0), 0.0)                # facing north
+    assert cover.cell((0.0, 8.0)) in cover.seen and cover.cell((0.0, -8.0)) not in cover.seen
+    n = len(cover.seen)
+    cover.look(0.2, (0.0, 0.0), 90.0)               # swung there: too fast to map anything
+    assert len(cover.seen) == n
+    point = cover.next_point((0.0, 0.0), (0.0, 0.0), [(0.0, 9.0)])
+    assert math.dist(point, (0.0, 9.0)) <= 10.0 and cover.cell(point) not in cover.seen

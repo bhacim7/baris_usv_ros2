@@ -23,7 +23,8 @@ def test_lights_become_roles():
     assert [b.landmark_id for b in v.of('red')] == [4]
     assert [b.landmark_id for b in v.of('green')] == [3]
     assert [b.landmark_id for b in v.of('off')] == [5]
-    assert [b.landmark_id for b in v.of('unknown')] == [6, 7]
+    assert [b.landmark_id for b in v.of('unknown')] == [6]
+    assert [b.landmark_id for b in v.of('blue')] == [7]
     assert len(v.buoys) == 7
 
 

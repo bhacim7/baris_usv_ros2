@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 import math
 
 ROLES = {'red': 'red', 'green': 'green', 'off': 'off', 'blue_flashing': 'entry',
-         'blue_steady': 'exit'}
+         'blue_steady': 'exit', 'blue': 'blue'}
 SEEN_LAST_S = 1.0             # EXITs last seen within this of each other: the one seen most
 
 
@@ -31,7 +31,7 @@ class FieldBuoy:
 
     landmark_id: int
     xy: tuple
-    role: str                 # entry, exit, red, green, off, unknown
+    role: str                 # entry, exit, red, green, off, blue (which?), unknown
 
 
 @dataclass

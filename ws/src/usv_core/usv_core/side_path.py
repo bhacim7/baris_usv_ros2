@@ -36,6 +36,9 @@ STEP_M = 1.0
 CELL_M = 0.5                  # poses in one cell with one heading are one state
 TURN_COST_M = 0.1             # a step that turns costs this much more
 SPOT_COST_M = 0.4             # per sector turned on the spot at the start
+# ... and if that turn brings a buoy abeam on its wrong side (only a turn on the very spot
+# would not pass it):
+SWEEP_COST_M = 8.0
 STRAY_COST = 0.15             # share more per step away from the path followed so far
 STRAY_M = 1.0
 MARGIN_M = 8.0                # searched this far outside the buoys, the start and the goal
@@ -44,6 +47,7 @@ RING_SLACK_M = 1.0            # a ring is reached this near it
 # Hull centre to buoy centre: 0.26 m float + 0.39 m half beam is a touch. The second is for
 # gaps the first does not fit through (GPS and map errors are then in the margin)
 KEEPS_M = (1.6, 1.2)
+PIVOT_M = 1.2                 # the Referee: a tighter turn than this is on the spot
 MAX_EXPANSIONS = 40000
 SLACK_M = 1.0                 # the planner's margin on NEAR_M and on "closest"
 
@@ -75,6 +79,15 @@ def when_abeam(i, before, after):
             for a, b in zip(before, after)]
 
 
+def arrived(pose, goal, ring_m=0.0, clockwise=False):
+    """Return True at the goal: the point, or its ring with the goal on the inner side."""
+    d = math.dist(pose[:2], goal)
+    if ring_m <= 0.0:
+        return d <= GOAL_M
+    left = relative(pose, [goal])[0][1]
+    return d <= ring_m + RING_SLACK_M and (-left if clockwise else left) > 0.5
+
+
 class Referee:
     """Note every pass of a boat through the field, pose by pose."""
 
@@ -87,11 +100,14 @@ class Referee:
         """
         Take the boat's next pose and the buoys [(id, xy, role)] as they are now.
 
-        Turning on the spot passes nothing: a pose within 0.1 m of the last is skipped.
+        Turning on the spot passes nothing: a pose within 0.1 m of the last is skipped, and
+        so is what comes abeam while the boat turns tighter than PIVOT_M.
         """
         if self._last is not None and math.dist(pose[:2], self._last[:2]) < 0.1:
             return
-        if self._last is not None:
+        if self._last is not None and abs(math.remainder(
+                pose[2] - self._last[2], 2.0 * math.pi)) * PIVOT_M \
+                <= math.dist(pose[:2], self._last[:2]):
             points = [xy for _, xy, _ in buoys]
             before, after = relative(self._last, points), relative(pose, points)
             for i, (bid, _, role) in enumerate(buoys):
@@ -112,11 +128,17 @@ class Referee:
 
 
 class Search:
-    """One A* search; see run(). goal: a point, or with ring_m a ring round it (EXIT)."""
+    """
+    One A* search; see run().
+
+    goal: a point, or with ring_m the ring of that radius round it, reached going round it
+    counter-clockwise (the goal to port) or clockwise (to starboard).
+    """
 
     def __init__(self, start, goal, buoys, keep=KEEPS_M[0], near_m=NEAR_M, ring_m=0.0,
-                 prefer=None):
+                 prefer=None, clockwise=False):
         self.goal, self.ring_m, self.keep, self.near_m = goal, ring_m, keep, near_m
+        self.clockwise = clockwise
         self.points = [xy for xy, _ in buoys]
         self.roles = [role for _, role in buoys]
         self.colored = [i for i, r in enumerate(self.roles) if r in ('red', 'green')]
@@ -137,10 +159,17 @@ class Search:
         self.expanded = 0
         self._cost, self._came, self._done, self._heap = {}, {}, set(), []
         self._count = 0
-        for k in range(HEADINGS):
-            h = start[2] + k * SECTOR
-            turn = min(k, HEADINGS - k)
-            self._push((start[0], start[1], h), turn * SPOT_COST_M, None)
+        self._push(tuple(start), 0.0, None)
+        for way in (1, -1):
+            cost, pose = 0.0, tuple(start)
+            for k in range(1, HEADINGS // 2 + 1):
+                turned = (start[0], start[1], start[2] + way * k * SECTOR)
+                cost += SPOT_COST_M
+                if self._breaks_rule(relative(pose, self.points),
+                                     relative(turned, self.points)):
+                    cost += SWEEP_COST_M
+                pose = turned
+                self._push(pose, cost, None)
 
     @staticmethod
     def _around(x, y):
@@ -164,11 +193,7 @@ class Search:
         heapq.heappush(self._heap, (cost + left, self._count, key, pose, cost, came))
 
     def _arrived(self, pose):
-        d = math.dist(pose[:2], self.goal)
-        if self.ring_m <= 0.0:
-            return d <= GOAL_M
-        # On the EXIT's ring with it to port: from here it is circled counter-clockwise
-        return d <= self.ring_m + RING_SLACK_M and relative(pose, [self.goal])[0][1] > 0.5
+        return arrived(pose, self.goal, self.ring_m, self.clockwise)
 
     def _allowed(self, pose, start):
         """Return True when a pose is in the box and off the buoys (or moving off one)."""
@@ -237,9 +262,9 @@ class Search:
 class Planner:
     """The searches for one start and goal, in order of preference, over several cycles."""
 
-    def __init__(self, start, goal, buoys, ring_m=0.0, prefer=None):
+    def __init__(self, start, goal, buoys, ring_m=0.0, prefer=None, clockwise=False):
         self._args = (start, goal, buoys)
-        self._ring, self._prefer = ring_m, prefer
+        self._ring, self._prefer, self._clockwise = ring_m, prefer, clockwise
         self._levels = [(keep, NEAR_M) for keep in KEEPS_M] + [(KEEPS_M[-1], 0.0)]
         self.level = -1               # the one being searched / that found the path
         self.path = None
@@ -254,7 +279,7 @@ class Planner:
             return
         keep, near = self._levels[self.level]
         self._search = Search(*self._args, keep=keep, near_m=near, ring_m=self._ring,
-                              prefer=self._prefer)
+                              prefer=self._prefer, clockwise=self._clockwise)
 
     def run(self, expansions=MAX_EXPANSIONS):
         """Search on; returns True when finished (path, or None: no way)."""
@@ -272,9 +297,9 @@ class Planner:
         return self.finished
 
 
-def plan(start, goal, buoys, ring_m=0.0, prefer=None):
+def plan(start, goal, buoys, ring_m=0.0, prefer=None, clockwise=False):
     """Return the path [(x, y, heading)] found at once, or None."""
-    p = Planner(start, goal, buoys, ring_m, prefer)
+    p = Planner(start, goal, buoys, ring_m, prefer, clockwise)
     while not p.run():
         pass
     return p.path

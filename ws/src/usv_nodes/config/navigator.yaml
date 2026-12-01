@@ -44,6 +44,13 @@
         green_clockwise: false            # handbook: full 360, either way
         green_sweep_deg: 360.0            # how far round the green (handbook: "full 360";
                                           # the boat's place for it can be ~1 m off)
+      safe_passage:                       # 2027 Task 1 (usv_core/safe_passage_task.py)
+        entry_hint: ''                    # "ahead_m,left_m": the ENTRY from where the boat is
+                                          # when the task starts; '' = look for it
+        ring_m: 3.0                       # the circles round the ENTRY and the EXIT (m)
+        look_share: 0.6                   # share of the cruise PWM on the ENTRY's lap: the
+                                          # map takes no new buoys turning over 20 deg/s
+        lookahead_m: 2.0                  # along the planned path
       # Where to start looking for each task, seen from the shore before the run:
       # "ahead_m,left_m" from the Task 1 entry gates (ahead = first gate -> second gate).
       # '' = no hint: the boat explores

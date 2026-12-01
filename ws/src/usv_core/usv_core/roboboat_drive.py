@@ -219,10 +219,14 @@ def placed_objects(ctx, shift=(0.0, 0.0), memory=None):
 
 
 def refine(position, class_name, ctx, alpha=0.5, match_m=MATCH_M):
-    """Move a map position towards this frame's nearest detection of that class."""
+    """
+    Move a map position towards this frame's nearest detection of that class.
+
+    class_name may be a map kind (beacon: the same buoy whatever its light shows).
+    """
     best = None
     for name, xy in detections_xy(ctx):
-        if name == class_name and _dist(xy, position) <= match_m:
+        if class_name in (name, kind_of(name)) and _dist(xy, position) <= match_m:
             if best is None or _dist(xy, position) < _dist(best, position):
                 best = xy
     if best is None:
@@ -693,8 +697,9 @@ def free_gap(width, red_r, green_r, obstacles):
 class Circle(Move):
 
     def __init__(self, cfg, target, class_name, radius_m=2.0, clockwise=True, laps=1.0,
-                 step_deg=15.0, drive=None, avoid=False, replan_s=0.5):
+                 step_deg=15.0, drive=None, avoid=False, replan_s=0.5, cruise_share=1.0):
         drive = drive or DriveConfig()
+        self.cruise_share = cruise_share
         super().__init__(cfg, drive, lookahead_m=min(drive.lookahead_m, 0.8 * radius_m))
         self.target, self.class_name = target, class_name
         self.radius_m, self.clockwise, self.laps = radius_m, clockwise, laps
@@ -763,7 +768,8 @@ class Circle(Move):
         # the corner towards the buoy the ring bulges round
         self.follower.set_lookahead(min(self.ring_lookahead, BULGE_LOOKAHEAD_M) if self.bulged
                                     else self.ring_lookahead)
-        cruise = int(self.cfg.cruise_pwm * BENT_CRUISE) if self.bulged else None
+        share = min(self.cruise_share, BENT_CRUISE) if self.bulged else self.cruise_share
+        cruise = int(self.cfg.cruise_pwm * share) if share < 1.0 else None
         state, cmd = self._guard(ctx, self.follower.follow(self.path, here, ctx.heading,
                                                            ctx.speed, dt, cruise), dt)
         if state == SKIPPED:

@@ -24,9 +24,10 @@ RoboBoat 2027 (course:=roboboat_2027): one course file, several starts and missi
     The marina window lights after the boat has stayed 3 s in the green bay; the water
     hit is, until the turret (roadmap step 7), a course event given by hand:
         ros2 topic pub --once /azure/sim/event std_msgs/msg/String "{data: fire_out}"
-    mission:=readiness         what the navigator runs: 2026 Task 1 + Task 2, for the Proof
-                               of Readiness video (`roboboat_2027` joins with roadmap step 6)
-    empty = the course file's `default`
+    mission:=roboboat_2027     what the navigator runs: the 2027 tasks (the default)
+    mission:=readiness         2026 Task 1 + Task 2, for the Proof of Readiness video
+    empty = the course file's `default` (competition, roboboat_2027); giving only one of
+    start / mission takes the other of its pair (mission:=readiness starts before the gates)
 
 Experiments (phase 5.6), one command each:
     auto:=true                 navigator starts in AUTO (no set_manual call needed)
@@ -140,6 +141,9 @@ def setup(context):
     # command line: a copy in /tmp, used by the world generator and fake_perception alike
     start = LaunchConfiguration('start').perform(context)
     mission_name = LaunchConfiguration('mission').perform(context)
+    survey = LaunchConfiguration('survey').perform(context).lower() == 'true'
+    if survey and not start and 'readiness' in course_data.get('starts', {}):
+        start = 'readiness'           # the survey route begins at the readiness start
     try:
         course_data = course_mod.select(course_data, start or None, mission_name or None)
     except ValueError as e:
@@ -162,7 +166,7 @@ def setup(context):
             course_data['task1_field']['layout'] = field_args['layout']
         if field_args['level']:
             course_data['task1_field']['level'] = field_args['level']
-    if any(placement) or start or any(field_args.values()):
+    if any(placement) or start or mission_name or any(field_args.values()):
         course_file = os.path.join('/tmp', f'usv_sim_{course}_placed.yaml')
         with open(course_file, 'w') as f:
             yaml.safe_dump(course_data, f, sort_keys=False)
@@ -191,7 +195,8 @@ def setup(context):
     hint_error = LaunchConfiguration('hint_error_m').perform(context)
     if hint_error and float(hint_error) > 0:
         rng = random.Random(int(LaunchConfiguration('seed').perform(context) or 0) + 7)
-        for key in [k for k in navigator_overrides if k.startswith('roboboat.hint.')]:
+        for key in [k for k in navigator_overrides if k.startswith('roboboat.hint.')
+                    or k.endswith('.entry_hint')]:
             text = str(navigator_overrides[key]).strip()
             if not text:
                 continue
@@ -219,7 +224,6 @@ def setup(context):
         if value:
             perception_overrides[param] = value == 'true'
     record = LaunchConfiguration('record').perform(context)
-    survey = LaunchConfiguration('survey').perform(context).lower() == 'true'
     if survey:
         with_navigator = False        # survey_drive is the only one commanding the thrusters
     seed = LaunchConfiguration('seed').perform(context)

@@ -5,6 +5,7 @@ Run: cd /ws/src/usv_sim && python3 -m pytest test/test_world.py -v
 """
 
 import importlib.util
+import math
 import os
 import sys
 import xml.etree.ElementTree as ET
@@ -52,6 +53,8 @@ def test_world_for_two_boats(tmp_path):
     assert [b.get('name') for b in boats] == ['usv_azure', 'usv_marine']
     xa, ya = map(float, boats[0].find('pose').text.split()[:2])
     xm, ym = map(float, boats[1].find('pose').text.split()[:2])
-    # Heading west at the readiness start: Marine 6 m to the right, i.e. north
-    assert abs(xm - xa) < 1e-6 and abs(ym - ya - mcw.SPACING_M) < 1e-6
+    # Heading 312 deg at the competition start: Marine 6 m to the right, i.e. at 42 deg
+    right = math.radians(312.0 + 90.0)
+    assert abs(xm - xa - mcw.SPACING_M * math.sin(right)) < 0.01
+    assert abs(ym - ya - mcw.SPACING_M * math.cos(right)) < 0.01
     assert all(i.findtext('name') != 'usv_boat' for i in world.findall('include'))

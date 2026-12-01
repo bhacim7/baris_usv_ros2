@@ -84,8 +84,12 @@ missions:
   roboboat_2027:
     roboboat.mission: roboboat_2027
     roboboat.plan: [task1, marina, task5, task2]
+    roboboat.safe_passage.entry_hint: '11,0'  # from the competition start, seen from the shore
 
+# The default, and which start and mission go together: giving only start:= or only mission:=
+# on the command line takes the other of its pair. (This variant is for the readiness run.)
 default: {start: readiness, mission: readiness}
+pairs: {readiness: readiness, competition: roboboat_2027}   # start: mission
 
 buoy_types:
   # Task 1: Taylor Made Sur-Mark, 18 in wide, 39 in above the water

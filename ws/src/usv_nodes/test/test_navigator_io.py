@@ -33,10 +33,12 @@ def yaml_params():
 def roboboat_params():
     with open(CONFIG) as f:
         rb = yaml.safe_load(f)['/**']['ros__parameters']['roboboat']
-    flat = {'roboboat.' + k: v for k, v in rb.items() if k not in ('hint', 'drive', 'debris')}
+    flat = {'roboboat.' + k: v for k, v in rb.items()
+            if k not in ('hint', 'drive', 'debris', 'safe_passage')}
     flat.update({'roboboat.hint.' + k: v for k, v in rb['hint'].items()})
     flat.update({'roboboat.drive.' + k: v for k, v in rb['drive'].items()})
     flat.update({'roboboat.debris.' + k: v for k, v in rb['debris'].items()})
+    flat.update({'roboboat.safe_passage.' + k: v for k, v in rb['safe_passage'].items()})
     return flat
 
 
@@ -126,6 +128,18 @@ def test_mission_from_parameters():
         assert False, 'an unknown mission must be refused'
     except ValueError:
         pass
+
+
+def test_safe_passage_settings_from_yaml_and_override():
+    from usv_core.safe_passage_task import SafePassageConfig
+    from usv_nodes.navigator_io import safe_passage_config_from
+    params = roboboat_params()
+    assert safe_passage_config_from(lambda name, default: params.get(name, default)) == \
+        SafePassageConfig()
+    cfg = safe_passage_config_from(lambda name, default: {
+        'roboboat.safe_passage.entry_hint': '11, -2', 'roboboat.safe_passage.ring_m': 2.5,
+    }.get(name, default))
+    assert cfg.entry_hint == (11.0, -2.0) and cfg.ring_m == 2.5
 
 
 def test_hints_and_task_order_from_parameters():

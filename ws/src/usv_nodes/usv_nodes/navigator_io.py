@@ -18,8 +18,10 @@ RoboBoat profile (phase 6 R2):
   run_config_from(lookup)   usv_core.roboboat_run.RunConfig from the roboboat.* parameters
   drive_config_from(lookup) usv_core.roboboat_drive.DriveConfig from roboboat.drive.*
   debris_config_from(lookup) usv_core.roboboat_tasks.DebrisConfig from roboboat.debris.*
-  parse_hint(text)          'ahead,left' (metres from the Task 1 entry gates) -> tuple;
-                            '' = no hint
+  safe_passage_config_from(lookup) usv_core.safe_passage_task.SafePassageConfig (2027 Task
+                            1) from roboboat.safe_passage.*
+  parse_hint(text)          'ahead,left' (metres; from what is the setting's business) ->
+                            tuple; '' = no hint
   landmark_to_dict(lm)      one usv_interfaces/Landmark as the dict usv_core.world_map
                             snapshots give (id, kind, color, lat, lon, east, north, sigma,
                             sightings, confirmed, closest, first_seen, last_seen)
@@ -36,6 +38,7 @@ from usv_core.nav_config import NavConfig, WAYPOINT_NAMES
 from usv_core.roboboat_drive import DriveConfig
 from usv_core.roboboat_run import HINTED, RunConfig
 from usv_core.roboboat_tasks import DebrisConfig
+from usv_core.safe_passage_task import SafePassageConfig
 
 UNKNOWN_CLASS = 255             # fake_perception / perception: class id not decided
 
@@ -127,6 +130,17 @@ def mission_config_from(lookup):
         plan=plan,
         task_timeout_s=float(lookup('roboboat.task_timeout_s', 360.0)),
         run_timeout_s=float(lookup('roboboat.mission_run_timeout_s', 1200.0)))
+
+
+def safe_passage_config_from(lookup):
+    """Return the SafePassageConfig of the roboboat.safe_passage.* parameters."""
+    d = SafePassageConfig()
+    prefix = 'roboboat.safe_passage.'
+    return SafePassageConfig(
+        entry_hint=parse_hint(lookup(prefix + 'entry_hint', '')),
+        ring_m=float(lookup(prefix + 'ring_m', d.ring_m)),
+        look_share=float(lookup(prefix + 'look_share', d.look_share)),
+        lookahead_m=float(lookup(prefix + 'lookahead_m', d.lookahead_m)))
 
 
 def run_config_from(lookup):

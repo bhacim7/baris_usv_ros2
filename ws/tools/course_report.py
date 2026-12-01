@@ -61,7 +61,10 @@ def load_course(name, path):
     path = path or os.path.join(get_package_share_directory('usv_sim'), 'courses',
                                 name + '.yaml')
     with open(path) as f:
-        data = course_mod.select(yaml.safe_load(f))     # the default start and mission
+        data = yaml.safe_load(f)
+    # These reports are about the 2026 tasks: where a course has them, the readiness run
+    start = 'readiness' if 'readiness' in data.get('starts', {}) else None
+    data = course_mod.select(data, start)
     return course_mod.load(data), data.get('mission', {})
 
 

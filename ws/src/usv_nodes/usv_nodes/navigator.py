@@ -58,6 +58,7 @@ from usv_core.mission import competition_factories, MissionManager, Request
 from usv_core.mission_tasks import factories as mission_task_factories
 from usv_core.nav_config import WAYPOINT_NAMES
 from usv_core.roboboat_navigator import Perception, RoboBoatNavigator
+from usv_core.safe_passage_task import SafePassage
 from usv_core.safety import preflight_ready
 from usv_core.teknofest_navigator import TeknofestNavigator
 from usv_interfaces.msg import (BuoyArray, DetectionArray, LandmarkArray, NavStatus,
@@ -68,7 +69,7 @@ from usv_interfaces.srv import SetTargetColor, SetTask, SetWaypoint
 from usv_nodes.navigator_io import (buoy_to_object, debris_config_from, detections_to_dicts,
                                     drive_config_from, landmark_to_dict,
                                     mission_config_from, nav_config_from, path_points,
-                                    run_config_from, target_color)
+                                    run_config_from, safe_passage_config_from, target_color)
 
 NAN = float('nan')
 
@@ -108,6 +109,9 @@ class NavigatorNode(Node):
             mission = None
             if self.mission_name == 'roboboat_2027':
                 written, home = mission_task_factories(self.cfg, self.drive_cfg)
+                passage_cfg = safe_passage_config_from(lookup)
+                written['task1'] = lambda params: SafePassage(
+                    self.cfg, passage_cfg, self.drive_cfg, self.get_logger().info)
                 mission = MissionManager(mission_cfg, competition_factories(written),
                                          capabilities, home=home)
             self.nav = RoboBoatNavigator(self.cfg, run_cfg, start_time=self.now_s(),

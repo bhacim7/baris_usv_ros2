@@ -174,8 +174,8 @@ Bir node çökerse 2 saniye sonra kendiliğinden yeniden başlar (teknedeki gibi
 | Seçenek | Varsayılan | Ne yapar |
 |---|---|---|
 | `course:=` | `golcuk_2026_10_14` | Parkur: `golcuk_2026_10_14` ya da `roboboat_2027` |
-| `start:=` | parkurun varsayılanı | `roboboat_2027`: teknenin başladığı yer. `readiness` (eski Görev 1'in önü, varsayılan) ya da `competition` (2027 parkurunun başı: ENTRY'nin 11 m önü, Gazebo (-228,59; 799,82)) |
-| `mission:=` | parkurun varsayılanı | `roboboat_2027`: navigatörün koştuğu görev. Şimdilik yalnız `readiness` (2026 Görev 1 + Görev 2) |
+| `start:=` | parkurun varsayılanı | `roboboat_2027`: teknenin başladığı yer. `competition` (varsayılan) ya da `readiness` (eski Görev 1'in önü). `competition`: (2027 parkurunun başı: ENTRY'nin 11 m önü, Gazebo (-228,59; 799,82)) |
+| `mission:=` | parkurun varsayılanı | `roboboat_2027`: navigatörün koştuğu görev. `roboboat_2027` (2027 görevleri, varsayılan) ya da `readiness` (2026 Görev 1 + Görev 2, video). Yalnız biri verilirse öbürü eşinden gelir: `mission:=readiness` yazmak yeter |
 | `boats:=azure,marine` | boş (yalnız `boat:=`) | İki tekne birden Gazebo'da (modeller `usv_azure`, `usv_marine`; ikincisi 6 m sağda), her birinin bütün düğümleriyle |
 | `layout:=` | `primer` | `roboboat_2027` Task 1: `primer` (Primer görselindeki gibi) ya da bir sayı (rastgele alan, her sayı başka düzen) |
 | `level:=` | `core` | `roboboat_2027` Task 1, rastgele alanda: `core`, `advanced` (EXIT yer değiştirir), `disruptive` (renkler de değişir) |
@@ -316,7 +316,7 @@ Gölcük'ten farkları:
 ### 6.1 Parkuru ve haritayı görmek
 
 ```bash
-ros2 launch usv_sim sim.launch.py course:=roboboat_2027 navigator:=false rviz:=true
+ros2 launch usv_sim sim.launch.py course:=roboboat_2027 start:=readiness navigator:=false rviz:=true
 ```
 Beklenen:
 - terminalde `boat start x -189.17 y 947.45 heading 270.0 deg` ve
@@ -337,13 +337,23 @@ kapattıktan sonra kopyala:
 cp /ws/bags/map_roboboat_2027.json /ws/bags/map_roboboat_2027_<ad>.json
 ```
 
-### 6.1b RoboBoat koşusu: Görev 1 (R2.4)
+### 6.1a RoboBoat 2027 koşusu: Task 1 Safe Passage (Adım 9c)
+
+```bash
+ros2 launch usv_sim sim.launch.py course:=roboboat_2027 auto:=true seed:=1 record:=sp_<ad>
+```
+Beklenen sıra (terminalde): `task1: find` → `approach` → `entry` (saat yönünde tur) →
+`entry_circled` → `transit` → `exit` (tersine tur) → `exit_circled` → `task1: done`. Sonra
+yazılmamış görevler atlanır ve tekne eve (HOME) döner. Başka düzen: `layout:=<n>`; seviye
+(yalnız rastgele düzende): `level:=advanced`.
+
+### 6.1b Readiness koşusu (2026 Görev 1 + 2; video)
 
 Tekne kendi başına: iki giriş kapısı → Görev 2 (kanalı bul, dört kapıdan geç, enkaz alanında yeşilin etrafında dön ve kırmızıyı not et, aynı kapılardan geri dön) →
 (Görev 3, 5 henüz yok, atlanır) → kapılara dönüş → iki kapıdan ters yönde çıkış → `FINISHED`. Kaydederek başlat:
 
 ```bash
-ros2 launch usv_sim sim.launch.py course:=roboboat_2027 auto:=true record:=t1_<ad>
+ros2 launch usv_sim sim.launch.py course:=roboboat_2027 mission:=readiness auto:=true record:=t1_<ad>
 ```
 Kayıtta `Phase T1_ENTRY`, `Course map: ...`, `T1_ENTRY: done`, `Phase RETURN`, `Phase T1_EXIT`,
 `Run FINISHED`. Manuelde başlatıp sonra otomatiğe almak da olur (`auto:=true` vermeden,
@@ -479,7 +489,7 @@ ros2 topic pub -r 20 /azure/thrusters/pwm usv_interfaces/msg/ThrusterPwm "{rear_
 Parkur dosyasındaki yeri değiştirmeden denemek için teknenin başlangıç noktasını ve yönünü ver:
 
 ```bash
-ros2 launch usv_sim sim.launch.py course:=roboboat_2027 navigator:=false course_east:=-189.17 course_north:=947.45 course_heading:=270
+ros2 launch usv_sim sim.launch.py course:=roboboat_2027 start:=readiness navigator:=false course_east:=-189.17 course_north:=947.45 course_heading:=270
 ```
 Launch yerleştirilmiş kopyayı `/tmp/usv_sim_roboboat_2027_placed.yaml` olarak yazar. O koşunun
 raporunu alırken `map_report.py`'ye `--course-file /tmp/usv_sim_roboboat_2027_placed.yaml` ekle.

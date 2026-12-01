@@ -165,12 +165,18 @@ def select(data, start=None, mission=None):
     Return the course file's dict with one start (`boat`) and one mission chosen.
 
     For a file with `starts` / `missions`; start and mission default to the file's
-    `default`. The layout stays where the file's placement puts it whichever start is
-    chosen: the placement becomes the anchor it stands for. A file with a plain `boat` and
-    `mission` comes back as it is.
+    `default`, or, when one of them is given, to the other of its pair (`pairs`). The
+    layout stays where the file's placement puts it whichever start is chosen: the placement
+    becomes the anchor it stands for. A file with a plain `boat` and `mission` comes back as
+    it is.
     """
     out = dict(data)
-    default = out.pop('default', {})
+    default = dict(out.pop('default', {}))
+    pairs = out.pop('pairs', {})                  # start -> mission
+    if start and not mission:
+        mission = pairs.get(start)
+    elif mission and not start:
+        start = next((s for s, m in pairs.items() if m == mission), None)
     if 'starts' in out:
         starts = out.pop('starts')
         name = start or default['start']

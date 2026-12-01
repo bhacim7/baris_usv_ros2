@@ -680,6 +680,17 @@ olmadan dener. Arama döngülere bölünebilir (navigatör takılmaz). Ana makin
 biliniyorken: 200 Core ve 200 Disruptive düzenin hepsinde yol var; hakem Core'da hiç yanlış
 bulmadı, Disruptive'de birinde 7 m ek kuralına uyulamadı (RobotX kuralına uyuldu).
 
+**9c yazıldı (1 Aralık): görev (`usv_core/safe_passage_task.py`).** `find` (3,5 s bak, ipucuna
+git, yoksa bakılmamış suya) → `approach` → `entry` (ENTRY etrafında saat yönünde, 3 m, seyir
+hızının %60'ı: 20 °/s'den hızlı dönerken harita yeni şamandıra almıyor) → `transit` (EXIT
+görülene kadar bilinen şamandıraların yakınındaki bakılmamış suya, yan kuralıyla; her saniye
+yeniden plan; rengi bilinmeyen yakın şamandırada en çok 3 s bekle) → `exit`. Raporlar:
+beacon'lar (renk, yer; ENTRY ve EXIT ayrıca) ve `entry_circled`, `exit_circled`. Haritada henüz
+olmayıp kamerada görünen her şey engel. Kaba tekne modeliyle (GPS kayması yok) 200 rastgele
+Core düzeni: 200'ü bitti, ortalama 81 s, şamandıra merkezine en yakın 1,13 m (0,65 m temas),
+4 düzende transit sırasında yanlış taraf. Simülasyonun varsayılanı `competition` +
+`roboboat_2027`; yalnız `mission:=readiness` yazmak readiness başlangıcını da seçer.
+
 ### Adım 10. Task 3 marina, Core (Gazebo)
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne

@@ -40,7 +40,7 @@ def roboboat_local(data=None):
     data = data or read('roboboat_2027')
     data.pop('anchor', None)
     data.pop('placement', None)
-    return course_mod.load(data)
+    return course_mod.load(course_mod.select(data, 'readiness' if 'starts' in data else None))
 
 
 def test_anchor_moves_and_turns_the_layout():
@@ -53,7 +53,7 @@ def test_anchor_moves_and_turns_the_layout():
 
 def test_placement_puts_the_boat_start_where_asked():
     data = read('roboboat_2027')
-    c = course_mod.load(data)
+    c = course_mod.load(course_mod.select(data, 'readiness'))
     assert c.venue == 'nbpark'
     p = data['placement']
     assert c.boat['east'] == pytest.approx(p['east'])
@@ -87,7 +87,7 @@ def test_golcuk_targets_are_what_fake_perception_built_before():
 
 
 def test_roboboat_2027_has_the_readiness_tasks_and_the_2027_course():
-    c = course_mod.load(read('roboboat_2027'))
+    c = course_mod.load(course_mod.select(read('roboboat_2027'), mission='readiness'))
     assert c.profile == 'roboboat' and c.class_names == ROBOBOAT
     # Readiness: 4 poles, 10 channel, 7 debris. 2027: 10 Task 1, 9 Task 2, 4 markers
     assert len(c.buoys) == 44
@@ -101,12 +101,13 @@ def test_roboboat_2027_has_the_readiness_tasks_and_the_2027_course():
                          'roboboat.hint.task2': '21.1,-1.5'}
     comp = course_mod.load(course_mod.select(read('roboboat_2027'), mission='roboboat_2027'))
     assert comp.mission == {'roboboat.mission': 'roboboat_2027',
-                            'roboboat.plan': ['task1', 'marina', 'task5', 'task2']}
+                            'roboboat.plan': ['task1', 'marina', 'task5', 'task2'],
+                            'roboboat.safe_passage.entry_hint': '11,0'}
 
 
 def test_select_start_and_mission():
     data = read('roboboat_2027')
-    base = course_mod.load(data)
+    base = course_mod.load(course_mod.select(data, 'readiness'))
     chosen = course_mod.select(data, 'competition', 'roboboat_2027')
     assert 'starts' not in chosen and 'missions' not in chosen and 'default' not in chosen
     c = course_mod.load(chosen)
@@ -118,6 +119,10 @@ def test_select_start_and_mission():
     assert c.boat['north'] == pytest.approx(799.82)
     assert c.boat['heading_deg'] % 360.0 == pytest.approx(312.0)
     assert base.boat['east'] == pytest.approx(-189.17)
+    assert base.mission['roboboat.mission'] == 'readiness'          # its pair
+    paired = course_mod.load(course_mod.select(data, mission='readiness'))
+    assert paired.boat == base.boat
+    assert course_mod.load(data).boat == c.boat                     # the default
     assert data['starts'] and data['placement']['start'] == 'readiness'   # input untouched
 
 
@@ -284,8 +289,9 @@ def test_far_variant_hides_the_green_from_the_channel():
     the debris scan: its far row runs 13.5 m past gate 4, 7 m to each side (DebrisConfig).
     """
     base, far = read('roboboat_2027'), read('roboboat_2027_far')
-    assert {k: v for k, v in base.items() if k != 'buoys'} == \
-        {k: v for k, v in far.items() if k != 'buoys'}
+    differ = ('buoys', 'default')             # (far is for the readiness run)
+    assert {k: v for k, v in base.items() if k not in differ} == \
+        {k: v for k, v in far.items() if k not in differ}
     moved = [(a, b) for a, b in zip(base['buoys'], far['buoys']) if a != b]
     assert len(base['buoys']) == len(far['buoys']) and len(moved) == 1
     assert moved[0][1]['type'] == 'indicator_green'
