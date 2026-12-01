@@ -223,6 +223,12 @@ def setup(context):
         value = LaunchConfiguration(arg).perform(context).lower()
         if value:
             perception_overrides[param] = value == 'true'
+    # The 2027 mission maps with the GPS drift taken off (world_map D8); the readiness run
+    # (frozen) as it was measured. map_drift:= tries the other
+    map_drift = LaunchConfiguration('map_drift').perform(context).lower()
+    if not map_drift:
+        map_drift = str(mission.get('roboboat.mission') == 'roboboat_2027').lower()
+    mapper_overrides = {'drift_tau_s': 1.0 if map_drift == 'true' else 0.0}
     record = LaunchConfiguration('record').perform(context)
     if survey:
         with_navigator = False        # survey_drive is the only one commanding the thrusters
@@ -278,7 +284,7 @@ def setup(context):
             # The world map, from power-on (written to /ws/bags/map_<course>[_<boat>].json
             # on Ctrl+C)
             Node(package='usv_nodes', executable='mapper', namespace=name, output='screen',
-                 parameters=[os.path.join(nodes_config, 'mapper.yaml'),
+                 parameters=[os.path.join(nodes_config, 'mapper.yaml'), mapper_overrides,
                              {'map_file': os.path.join(
                                  '/ws/bags', f'map_{course}' + (f'_{name}' if k else '')
                                  + '.json')}],
@@ -396,6 +402,9 @@ def generate_launch_description():
                               description='true = navigator starts in AUTO'),
         DeclareLaunchArgument('record', default_value='',
                               description='bag name under /ws/bags; empty = no recording'),
+        DeclareLaunchArgument('map_drift', default_value='',
+                              description='true / false: the mapper takes the GPS drift off '
+                              '(D8); empty = only for the 2027 mission'),
         DeclareLaunchArgument('survey', default_value='false',
                               description='true = no navigator, survey_drive drives the '
                               "course's survey route from the true pose"),

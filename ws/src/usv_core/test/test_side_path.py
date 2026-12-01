@@ -181,3 +181,12 @@ def test_the_path_followed_is_kept_when_two_ways_are_near_equal():
     old = [(x, -2.0, 0.0) for x in range(0, 21)]
     path = side_path.plan((0.0, 0.0, 0.0), (20.0, 0.0), buoys, prefer=old)
     assert min(y for x, y, _ in path if 9.0 < x < 11.0) < -1.0
+
+
+def test_through_the_field_not_round_it():
+    """A path outside all the buoys breaks no rule, but it is no passage (sp2_l7)."""
+    buoys = [((0.0, 0.0), ENTRY), ((30.0, 0.0), EXIT)]
+    for x in (8.0, 14.0, 20.0, 25.0):
+        buoys += [((x, 2.5), GREEN), ((x, -2.5), RED)]
+    path = side_path.plan((-4.0, 0.0, math.pi / 2), (30.0, 0.0), buoys, ring_m=4.0)
+    assert max(abs(y) for x, y, _ in path if 7.0 < x < 26.0) < 2.5

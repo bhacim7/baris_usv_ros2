@@ -136,7 +136,7 @@ def svg(path, buoys, parts, landmarks, wrong):
         cx, cy = at(p).split(',')
         return f'<circle cx="{cx}" cy="{cy}" r="{r:.1f}" {style}/>'
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{(x1 - x0) * k:.0f}" '
-           f'height="{(y1 - y0) * k:.0f}"><rect width="100%" height="100%" fill="#eef4f8"/>']
+           f'height="{(y1 - y0) * k:.0f}"><rect width="2000" height="2000" fill="#eef4f8"/>']
     for _, part, color in parts:
         line = ' '.join(at(p[1:3]) for p in part[::5])
         out.append(f'<polyline points="{line}" fill="none" stroke="{color}" '

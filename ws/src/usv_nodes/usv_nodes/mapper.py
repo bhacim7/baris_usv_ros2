@@ -73,7 +73,9 @@ class MapperNode(Node):
             confusion_ratio=p('confusion_ratio', defaults.confusion_ratio).value,
             confusion_radius_m=p('confusion_radius_m', defaults.confusion_radius_m).value,
             copy_merge_radius_m=p('copy_merge_radius_m',
-                                  defaults.copy_merge_radius_m).value))
+                                  defaults.copy_merge_radius_m).value,
+            drift_tau_s=p('drift_tau_s', defaults.drift_tau_s).value,
+            drift_gate_m=p('drift_gate_m', defaults.drift_gate_m).value))
         self.map_file = p('map_file', '').value
         publish_hz = p('publish_hz', 2.0).value
 
@@ -115,7 +117,10 @@ class MapperNode(Node):
         now = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         self.map.add_frame([{'class_name': d.class_name, 'position_ok': d.position_ok,
                              'distance_m': d.distance_m, 'lat': d.latitude,
-                             'lon': d.longitude} for d in msg.detections], now, self.yaw_rate)
+                             'lon': d.longitude,
+                             'edge': msg.image_width > 0 and (
+                                 d.x1 <= 1 or d.x2 >= msg.image_width - 2)}
+                            for d in msg.detections], now, self.yaw_rate)
 
     # ------------------------------------------------------------------ outputs
     def publish(self):

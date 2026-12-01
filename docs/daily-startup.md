@@ -184,6 +184,7 @@ Marinada pencere, tekne yeşil bölmede 3 s durunca kırmızı yanar. Su isabeti
 kadar) elle verilir: `ros2 topic pub --once /azure/sim/event std_msgs/msg/String "{data: fire_out}"`.
 | `gui:=false` | `true` | Gazebo penceresi açılmaz (daha hızlı) |
 | `paused:=true` | `false` | Duraklatılmış başlar; sol alttaki ▶'e bas |
+| `map_drift:=` | yalnız 2027 görevinde açık | Haritada GPS kayması düzeltmesi (D8): `true` / `false` |
 | `rviz:=true` | `false` | RViz dünya haritasıyla açılır |
 | `navigator:=false` | `true` | Navigator açılmaz; elle sürmek için (6.3) |
 | `auto:=true` | `false` | Navigator OTOMATİK modda başlar (Gölcük) |

@@ -63,6 +63,21 @@ One more (phase 6 R3.5), off when its setting is 0:
                10 -> 0, the dock indicators 2 m apart still two, wrong confirmed landmarks
                as without D7 (0, 2, 3), no object lost.
 
+And one that keeps the drift out instead (R3.5, 2026-12-01), off when its setting is 0:
+  D8 drift     the GPS error is common to the boat and all it places at that moment, so the
+               landmarks seen again say how far it has drifted since they were mapped. Each
+               frame: the shift that puts most of its boxes on landmarks of their kind (and
+               of a colour that fits, for lights), within drift_gate_m; smoothed over
+               drift_tau_s and taken off every sighting before it is fused. One box alone
+               moves it only by up to DRIFT_SINGLE_M: it could be another buoy. Two or more
+               agreeing on more than DRIFT_JUMP_M (it drifted while nothing was in view)
+               move it at once; their frames until then are not fused. Maps rebuilt
+               from nine bags: objects mapped twice 29 -> 4, landmarks where nothing is
+               28 -> 14, mean position error halved or better in the readiness runs (0.54-
+               1.04 -> 0.31-0.46 m), a red fed by its green neighbour (sp2_l7) -> none. The
+               drift itself is not published: the navigator has the raw fix, and whoever
+               uses the map there places it by the camera (safe_passage_task.Placer).
+
 Positions are kept in a local east/north frame (metres) from the map origin, the first GPS
 fix (set_origin), and given back in latitude/longitude too. All numbers in MapConfig are
 first values, to be tuned from the map-quality report (run_report, phase 6 R1.6).
@@ -78,6 +93,12 @@ import math
 
 from usv_core.classes import BEACON_COLOR, INDICATOR_COLOR, WINDOW_COLOR
 
+# D8
+DRIFT_SEEN = 8                # landmarks with fewer sightings say nothing about the drift
+DRIFT_FIT_M = 0.9             # a box this near its landmark, once shifted, agrees
+DRIFT_SINGLE_M = 1.5
+DRIFT_JUMP_M = 1.0            # drifted this far out of view: not smoothed in but taken over
+DRIFT_JUMP_FRAMES = 3         # ... once this many frames in a row say so
 LIGHT_COLOR = {**BEACON_COLOR, **WINDOW_COLOR}
 LIGHT_KINDS = ('beacon', 'window')
 
@@ -145,6 +166,8 @@ class MapConfig:
     confusion_ratio: float = 0.0          # D5: 0 = off
     confusion_radius_m: float = 1.0
     copy_merge_radius_m: float = 0.0      # D7: 0 = off
+    drift_tau_s: float = 0.0              # D8: 0 = off
+    drift_gate_m: float = 3.5
 
 
 def _watched(lights, seconds):
@@ -255,6 +278,9 @@ class WorldMap:
         self.landmarks = []
         self._next_id = 1
         self.copies_merged = 0        # D7
+        self.drift = (0.0, 0.0)       # D8: east / north the GPS is off the map's frame
+        self._drift_time = None
+        self._jump = 0                # frames in a row that say it jumped
 
     def set_origin(self, lat, lon):
         """Fix the local frame at the first GPS fix; later calls change nothing."""
@@ -304,6 +330,8 @@ class WorldMap:
 
     def add_frame(self, detections, now, yaw_rate_dps=0.0):
         """Fuse the sightings of one camera frame; remember which landmarks it showed together."""
+        if self.cfg.drift_tau_s > 0:
+            detections = self._without_drift(detections, now, yaw_rate_dps)
         hits = [self.add(d, now, yaw_rate_dps) for d in detections]
         seen = {lm.landmark_id: lm for lm in hits if lm is not None}
         for a in seen.values():
@@ -314,6 +342,81 @@ class WorldMap:
             for a in seen.values():
                 self._merge_copies(a, seen)
         return hits
+
+    def _without_drift(self, detections, now, yaw_rate_dps):
+        """D8: update the drift from a frame's boxes; return them with it taken off."""
+        cfg = self.cfg
+        boxes = []
+        for d in detections:
+            if d['position_ok'] and d['distance_m'] <= cfg.max_range_m:
+                self.set_origin(d['lat'], d['lon'])
+                e, n = enu(d['lat'], d['lon'], *self.origin)
+                if not d.get('edge'):
+                    sigma = cfg.sigma_base_m + cfg.sigma_per_m * d['distance_m']
+                    boxes.append((kind_of(d['class_name']), LIGHT_COLOR.get(d['class_name']),
+                                  e - self.drift[0], n - self.drift[1], 1.0 / sigma ** 2))
+        dt = 0.0 if self._drift_time is None else min(0.2, max(0.0, now - self._drift_time))
+        self._drift_time = now
+        limit = cfg.new_landmark_max_turn_dps
+        if boxes and not (limit > 0 and abs(yaw_rate_dps) > limit):
+            shift, agree = self._frame_shift(boxes)
+            if agree >= 2 and math.hypot(*shift) > DRIFT_JUMP_M:
+                self._jump += 1
+                if self._jump < DRIFT_JUMP_FRAMES:
+                    return []
+                self.drift = (self.drift[0] + shift[0], self.drift[1] + shift[1])
+                self._jump = 0
+            elif shift is not None:
+                self._jump = 0
+                g = dt / (cfg.drift_tau_s + dt)
+                self.drift = (self.drift[0] + g * shift[0], self.drift[1] + g * shift[1])
+        out = []
+        for d in detections:
+            if d['position_ok'] and self.origin is not None:
+                e, n = enu(d['lat'], d['lon'], *self.origin)
+                lat, lon = latlon(e - self.drift[0], n - self.drift[1], *self.origin)
+                d = dict(d, lat=lat, lon=lon)
+            out.append(d)
+        return out
+
+    def _frame_shift(self, boxes):
+        """Return (the shift (east, north) most boxes agree on, how many), or (None, 0)."""
+        reach = self.cfg.drift_gate_m + DRIFT_FIT_M
+        known = [(lm, lm.color.split('_')[0] if lm.kind in LIGHT_KINDS else '')
+                 for lm in self.landmarks if lm.sightings >= DRIFT_SEEN
+                 and any(b[0] == lm.kind and abs(b[2] - lm.east) <= reach
+                         and abs(b[3] - lm.north) <= reach for b in boxes)]
+
+        def fits(box, lm, color):
+            return lm.kind == box[0] and (box[1] in (None, 'off') or color in ('', box[1]))
+        tries = []
+        for box in boxes:
+            for lm, color in known:
+                if fits(box, lm, color):
+                    r = (box[2] - lm.east, box[3] - lm.north)
+                    if math.hypot(*r) <= self.cfg.drift_gate_m:
+                        tries.append(r)
+        best = None
+        for r in tries:
+            used, w, se, sn = set(), 0.0, 0.0, 0.0
+            for box in boxes:
+                near = min(((math.hypot(box[2] - r[0] - lm.east, box[3] - r[1] - lm.north),
+                             lm.landmark_id, lm) for lm, color in known
+                            if lm.landmark_id not in used and fits(box, lm, color)),
+                           default=None)
+                if near is not None and near[0] <= DRIFT_FIT_M:
+                    used.add(near[1])
+                    w += box[4]
+                    se += box[4] * (box[2] - near[2].east)
+                    sn += box[4] * (box[3] - near[2].north)
+            score = (len(used), -math.hypot(*r))
+            if w > 0.0 and (best is None or score > best[0]):
+                best = (score, (se / w, sn / w))
+        if best is None:
+            return None, 0
+        if best[0][0] < 2 and math.hypot(*best[1]) > DRIFT_SINGLE_M:
+            return None, 0
+        return best[1], best[0][0]
 
     def _merge_copies(self, a, seen):
         """D7: fold into a (or a into it) every copy of its kind close by, never seen with it."""

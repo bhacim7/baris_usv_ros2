@@ -38,9 +38,15 @@ STEP_M = 1.0
 CELL_M = 0.5                  # poses in one cell with one heading are one state
 TURN_COST_M = 0.1             # a step that turns costs this much more
 SPOT_COST_M = 0.4             # per sector turned on the spot at the start
+SWING_M = 2.2                 # beside a buoy that turn costs SWING_FACTOR times as much
+SWING_FACTOR = 5.0
 # ... and if that turn brings a buoy abeam on its wrong side (only a turn on the very spot
 # would not pass it):
 SWEEP_COST_M = 20.0
+# Off the field: no buoy within OPEN_M. Going round the whole field breaks no rule and is
+# no passage either
+OPEN_M = 6.0
+OPEN_COST = 1.5               # share more per step there
 STRAY_COST = 0.15             # share more per step away from the path followed so far
 STRAY_M = 1.0
 MARGIN_M = 8.0                # searched this far outside the buoys, the start and the goal
@@ -162,12 +168,14 @@ class Search:
         self.expanded = 0
         self._cost, self._came, self._done, self._heap = {}, {}, set(), []
         self._count = 0
+        # Turned on the spot beside a buoy, the bow or the stern swings onto it
+        beside = any(math.dist(p, start[:2]) < SWING_M for p in self.points)
         self._push(tuple(start), 0.0, None)
         for way in (1, -1):
             cost, pose = 0.0, tuple(start)
             for k in range(1, HEADINGS // 2 + 1):
                 turned = (start[0], start[1], start[2] + way * k * SECTOR)
-                cost += SPOT_COST_M
+                cost += SPOT_COST_M * (SWING_FACTOR if beside else 1.0)
                 if self._breaks_rule(relative(pose, self.points),
                                      relative(turned, self.points)):
                     cost += SWEEP_COST_M
@@ -252,9 +260,12 @@ class Search:
                        pose[2] + turn * SECTOR)
                 if self._key(nxt) in self._done or not self._allowed(nxt, pose):
                     continue
-                if self._breaks_rule(rel0, relative(nxt, self.points)):
+                rel1 = relative(nxt, self.points)
+                if self._breaks_rule(rel0, rel1):
                     continue
                 step = STEP_M + (TURN_COST_M if turn else 0.0)
+                if rel1 and min(a * a + b * b for a, b in rel1) > OPEN_M ** 2:
+                    step += OPEN_COST
                 if self.prefer is not None and (round(nxt[0] / STRAY_M),
                                                 round(nxt[1] / STRAY_M)) not in self.prefer:
                     step += STRAY_COST

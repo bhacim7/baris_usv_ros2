@@ -388,3 +388,66 @@ def test_a_known_flash_survives_a_look_that_cannot_tell():
     for k in range(30):                          # a light that shows only its bright half
         m.add(sighting('beacon_blue', 5.0, 2.0), now=20.0 + 2.0 * k)
     assert m.snapshot()[0]['color'] == 'blue_flashing'
+
+
+# ---------------------------------------------------------------- D8 (R3.5)
+FIELD = [('beacon_red', 6.0, 2.0), ('beacon_green', 8.5, 5.5), ('beacon_off', 3.0, 7.0)]
+
+
+def frame(off, items=FIELD):
+    return [sighting(cls, e + off[0], n + off[1]) for cls, e, n in items]
+
+
+def drifting(tau, gone=(2.0, -1.8)):
+    """Map FIELD, then again with the GPS drifted to `gone` over 20 s."""
+    m = fresh_map(drift_tau_s=tau, copy_merge_radius_m=2.0)
+    for k in range(90):
+        m.add_frame(frame((0.0, 0.0)), k / 30.0)
+    for k in range(900):
+        f = min(1.0, k / 600.0)
+        m.add_frame(frame((f * gone[0], f * gone[1])), 3.0 + k / 30.0)
+    return m
+
+
+def test_drift_is_taken_off():
+    m = drifting(1.0)
+    assert len(m.landmarks) == 3
+    assert m.drift == pytest.approx((2.0, -1.8), abs=0.25)
+    for (cls, e, n), lm in zip(FIELD, sorted(m.landmarks, key=lambda lm: lm.landmark_id)):
+        assert math.hypot(lm.east - e, lm.north - n) < 0.3
+        assert cls.endswith(lm.color)
+    plain = drifting(0.0)                        # without it: copies or dragged landmarks
+    assert len(plain.landmarks) > 3 or max(
+        math.hypot(lm.east - e, lm.north - n)
+        for (_, e, n), lm in zip(FIELD, plain.landmarks)) > 0.8
+
+
+def test_a_jump_of_the_drift_out_of_view_does_not_swap_colours():
+    """Keep a red beside a green apart when both come back 2.6 m off (sp2_l7)."""
+    near = [('beacon_red', 6.0, 2.0), ('beacon_green', 6.0, 5.0)]
+    m = fresh_map(drift_tau_s=1.0, copy_merge_radius_m=2.0)
+    for k in range(90):
+        m.add_frame(frame((0.0, 0.0), near), k / 30.0)
+    for k in range(150):                         # the red now where the green was mapped
+        m.add_frame(frame((0.0, 2.6), near), 60.0 + k / 30.0)
+    colors = {round(lm.north): lm.color for lm in m.landmarks if m.confirmed(lm)}
+    assert colors == {2: 'red', 5: 'green'}
+    assert m.drift[1] == pytest.approx(2.6, abs=0.2)
+
+
+def test_one_box_far_off_is_not_the_drift():
+    m = fresh_map(drift_tau_s=1.0)
+    for k in range(60):
+        m.add_frame(frame((0.0, 0.0), FIELD[:1]), k / 30.0)
+    for k in range(60):                          # another red 2.5 m beside it
+        m.add_frame([sighting('beacon_red', 8.5, 2.0)], 10.0 + k / 30.0)
+    assert m.drift == pytest.approx((0.0, 0.0), abs=1e-6) and len(m.landmarks) == 2
+
+
+def test_no_drift_taken_off_in_a_fast_turn():
+    m = fresh_map(drift_tau_s=1.0, new_landmark_max_turn_dps=20.0)
+    for k in range(60):
+        m.add_frame(frame((0.0, 0.0)), k / 30.0)
+    for k in range(60):
+        m.add_frame(frame((1.0, 0.0)), 2.0 + k / 30.0, yaw_rate_dps=40.0)
+    assert m.drift == pytest.approx((0.0, 0.0), abs=1e-6)

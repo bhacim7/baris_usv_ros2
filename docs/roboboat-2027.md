@@ -718,6 +718,29 @@ hızlı. Gerçek GPS'in kayması ölçülmedi (open-items 4f).
 konumuyla: turlar, turlar arasındaki her geçiş (doğru/yanlış), gövdenin şamandıralara en yakın
 mesafesi, haritanın sonu, `--svg` ile çizim. ROS'suz da çalışır.
 
+**9d ölçümü, birinci tur (Gazebo, 1 Aralık; `sp2_*`):**
+
+| Koşu | Süre (duvar saati) | Yanlış taraf | En yakın (gövde–şamandıra) |
+|---|---|---|---|
+| Primer düzeni (`sp2_s1`) | 159 s | 0 | 1,55 m |
+| `layout:=4` (`sp2_l4`) | 130 s | 0 | 1,15 m |
+| `layout:=7` (`sp2_l7`) | 193 s | 1 | 1,01 m; alanı **dışarıdan dolandı** |
+
+`sp2_l7`: GPS hatası ENTRY turunda ~3 m oynadı; harita yanındaki yeşilin görülmelerini kırmızıya
+yazdı, kırmızı "yeşil" oldu, planlayıcıya göre alanın içinden yol kalmadı. Düzeltmeler:
+- **Haritada kayma düzeltmesi (R3.5, `world_map.py` D8):** her karede, kutuların çoğunu kendi
+  türünden (ve rengi uyan) izlerin üstüne getiren kayma bulunur ve görülmelerden çıkarılır.
+  Dokuz kayıttan yeniden kurulan haritalarda: iki kez çizilen nesne 29 → 4, olmayan yerde iz
+  28 → 14, readiness koşularında ortalama konum hatası 0,54–1,04 → 0,31–0,46 m. **Yalnız 2027
+  görevinde açık** (`sim.launch.py map_drift:=`); readiness haritası ölçüldüğü gibi kalır
+  (açmak Barış'ın kararı).
+- Alanın dışı (her şamandıraya 6 m'den uzak) planlayıcıda pahalı.
+- Keşifte arkadaki noktalar ve şamandıra yanında yerinde dönüş pahalı.
+
+Kaba benzetim (Core, 200'er koşu, hepsi bitti): GPS sigma 0 / 0,5 / 1,0 m → sayılan yanlış
+2 / 2 / 2 koşu, temas 0 / 0 / 2 koşu (ikisi de kıl payı). Advanced (0,5 m): 9 yanlış, 6 temas;
+Disruptive: 26 yanlış, 6 temas (200'er koşu; 9e).
+
 ### Adım 10. Task 3 marina, Core (Gazebo)
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne

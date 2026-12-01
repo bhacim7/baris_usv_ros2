@@ -63,6 +63,7 @@ LOOK_DPS = 20.0               # turning faster, the map takes no new buoys
 REACH_M = 10.0                # unseen cells this near a known buoy are looked at first
 AHEAD_GAIN = 1.5              # along the field counts this much against the way there
 ASIDE_COST = 0.5
+BEHIND_M = 12.0               # straight behind the boat counts as this much further
 FIELD_M = 40.0                # and none further than this from the ENTRY (or the hint)
 
 
@@ -110,13 +111,14 @@ class Coverage:
                 if math.hypot(dx, dy) <= LOOK_M and abs(off) <= LOOK_DEG:
                     self.seen.add((i, j))
 
-    def next_point(self, here, centre, buoys, along=None):
+    def next_point(self, here, centre, buoys, along=None, heading=None):
         """
         Return the unseen point to look at next, or None.
 
         Near the known buoys first, else anywhere within FIELD_M of centre. along: the unit
         direction the field lies in from centre: far that way, near its line and near the
-        boat; None: near the boat and near centre.
+        boat; None: near the boat and near centre. heading (degrees): ahead of the boat
+        rather than behind it.
         """
         n = int(FIELD_M / CELL_M)
         cx, cy = self.cell(centre)
@@ -128,11 +130,16 @@ class Coverage:
                     and all(math.dist(c, b) >= side_path.KEEPS_M[0] for b in buoys)]
 
         def score(c):
+            turn = 0.0
+            if heading is not None:
+                off = math.degrees(math.atan2(c[0] - here[0], c[1] - here[1])) - heading
+                turn = BEHIND_M * abs((off + 180.0) % 360.0 - 180.0) / 180.0
             if along is None:
-                return (math.dist(c, here) + math.dist(c, centre), c)
+                return (math.dist(c, here) + math.dist(c, centre) + turn, c)
             dx, dy = c[0] - centre[0], c[1] - centre[1]
             ahead, aside = dx * along[0] + dy * along[1], dx * along[1] - dy * along[0]
-            return (math.dist(c, here) - AHEAD_GAIN * ahead + ASIDE_COST * abs(aside), c)
+            return (math.dist(c, here) + turn - AHEAD_GAIN * ahead + ASIDE_COST * abs(aside),
+                    c)
         return min(by_buoys or cells, default=None, key=score)
 
 
@@ -514,10 +521,12 @@ class SafePassage:
                 if math.hypot(e, n) > 1.0:
                     along = (e / math.hypot(e, n), n / math.hypot(e, n))
             here = ctx.boat_xy
-            self.look_at = self.cover.next_point(here, centre, buoys, along)
+            self.look_at = self.cover.next_point(here, centre, buoys, along,
+                                                 ctx.heading)
             if self.look_at is None:          # everything looked at: look again
                 self.cover.seen.clear()
-                self.look_at = self.cover.next_point(here, centre, buoys, along)
+                self.look_at = self.cover.next_point(here, centre, buoys, along,
+                                                     ctx.heading)
         self.side.aim(self.look_at)
 
     def _keep_entry(self):

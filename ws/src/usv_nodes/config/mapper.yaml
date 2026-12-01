@@ -25,5 +25,9 @@
                               # folded together. Maps rebuilt from bags: objects mapped
                               # twice t2d_s1 16 -> 0, t2c_s1 11 -> 0, survey1_d6 10 -> 0;
                               # the dock indicators 2 m apart stay two (world_map.py D7)
+    drift_tau_s: 0.0          # D8 (R3.5): the GPS drift taken off with the landmarks seen
+                              # again, smoothed over this long; 0 = off. sim.launch.py sets
+                              # 1.0 for the 2027 mission; the readiness run stays as measured
+    drift_gate_m: 3.5         # D8: a landmark further than this off is not the same one
     publish_hz: 2.0
     map_file: ''              # JSON written on shutdown; '' = not saved
