@@ -4,7 +4,7 @@ Kodda ya da simülasyonda varsaydığımız, ama gerçeğini Barış'ın vermesi
 gereken her şey burada. Barış "benden beklenen ne var?" diye sorunca Claude bu listeyi özetler.
 Bir madde bitince işaretlenir ya da silinir; Claude her adımda yeni maddeleri ekler.
 
-Son güncelleme: 10 Kasım 2026.
+Son güncelleme: 1 Aralık 2026.
 
 ## Veri seti ve etiketleme
 - [ ] **Sınıf adları simülasyondakiyle aynı olmalı** (`ws/src/usv_core/usv_core/classes.py`,
@@ -26,6 +26,12 @@ Son güncelleme: 10 Kasım 2026.
 - [ ] LED panelin kamerada nasıl göründüğünü dene (patlayıp beyaz görünüyor mu, pozlama).
 - [ ] RoboBuoy'a ZED derinliği: kutunun ortası şamandıranın neresine denk geliyor (şu an
       0,24 m varsayıldı, `OBJECT_RADIUS_M`)? Gerçek bir şamandırayla ölçülecek.
+
+- [ ] **GPS kayması (önemli; open-items 4f):** tekne iskelede dururken 10 dakikalık konum kaydı.
+      Task 1'deki ölçümlerin hepsi varsayılan kaymaya (1 m, 60 s) dayanıyor; pay, tur yarıçapı ve
+      RoboCommand'a giden konumlar buna bağlı.
+- [ ] Karar: haritadaki GPS kayması düzeltmesi (D8) readiness'ta da açılsın mı? (Şimdilik yalnız
+      2027 görevinde; kayıtlarda readiness haritasını da iyileştirdi.)
 
 ## Donanım
 - [ ] **Adım 8:** Marine'de iki ZED2i aynı AGX Orin'de: FPS ve GPU yükü ölçümü. Kaldırmazsa
@@ -53,7 +59,7 @@ Son güncelleme: 10 Kasım 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] 2027 el kitabı çıkınca `docs/roboboat-2027.md` §9'daki sorulara bakmak (ör. çadırda kendi
+- [ ] 2027 el kitabı (1 Aralık'ta hâlâ yoktu) çıkınca `docs/roboboat-2027.md` §9'daki sorulara bakmak (ör. çadırda kendi
       RTK baz istasyonumuz serbest mi?).
 
 ## Simülasyonda varsaydıklarımız (el kitabı ya da sen düzeltirsen değişir)

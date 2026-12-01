@@ -330,12 +330,13 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 
 ## 8. Yol haritası (6 Kasım, Barış'la; 14 Kasım'da görev davranışlarıyla güncellendi)
 
-**Zaman çizelgesi:** bugün 14 Kasım 2026 → teslimler (Proof of Readiness videosu) Ocak 2027 →
+**Zaman çizelgesi:** bugün 1 Aralık 2026 → teslimler (Proof of Readiness videosu) Ocak 2027 →
 yarışma 18 Şubat 2027.
 
-**Durum (14 Kasım):** Adım 1–6 bitti: altyapı tamam (iki tekne, parkur, 2027 unsurları,
-haberleşme, RoboCommand, görev yöneticisi, paylaştırma). Görev davranışlarının hiçbiri yazılmadı
-(görev yöneticisi "not written yet" deyip atlıyor); yalnız `rally`, `hold` ve eve dönüş var.
+**Durum (1 Aralık):** Adım 1–6 bitti: altyapı tamam (iki tekne, parkur, 2027 unsurları,
+haberleşme, RoboCommand, görev yöneticisi, paylaştırma). Adım 9 (Task 1) yazıldı, üç seviyesi de
+Gazebo'da koştu. Kalan görevler (marina, Task 5, Task 2, Task 4) yazılmadı (görev yöneticisi "not
+written yet" deyip atlıyor); `rally`, `hold` ve eve dönüş var.
 
 **Karar (Barış, 14 Kasım):** sıradaki iş **görev davranışları, Gazebo'da** (Adım 9–12). Barış'ın
 sınav haftası: boş zamanlarda simülasyonda ilerlenir, gerçek tekne (Faz 7) biraz bekler.
@@ -756,6 +757,32 @@ Core 1,0 m GPS kayması 0 / 0; Advanced 0,5 m 9 / 1; Disruptive 0,5 m 11 / 4 (ö
 Disruptive'de renk, ışık söndüğü için en erken ~1-2 s sonra anlaşılıyor; teknenin hemen önündeki
 değişince bir kısmı kaçınılmaz.
 
+**9e ölçümü (Gazebo, 1 Aralık; commit `419af65`):** dört koşu da bitti, dördünde iki tur tam, temas 0.
+
+| Koşu | Süre (duvar saati) | Geçişte yanlış taraf | En yakın (gövde–şamandıra) | Transit |
+|---|---|---|---|---|
+| `sa_l4` advanced | 198 s | 0 | 0,72 m | 60 m |
+| `sa_l9` advanced | 169 s | 1 şamandıra (2 kez sayıldı) | 0,53 m | 61 m |
+| `sd_l4` disruptive | 166 s | 0 | 0,96 m | 60 m |
+| `sd_l6` disruptive | 131 s | 0 | 1,05 m | 35 m |
+
+Değişiklikler gerçekten oldu (EXIT dördünde yer değiştirdi; `sd_l4`'te 1, `sd_l6`'da 2 şamandıra
+renk değiştirdi) ve tekne değişen renklere göre doğru taraftan geçti.
+
+**Task 1'de açık kalanlar (koda dokunulmadı; Barış "devam" deyince konuşulacak):**
+1. EXIT'i arama: yer değiştiren EXIT haritanın 12 m menzilinin dışında kalınca tekne önce yanlış
+   yöne gidiyor (`sa_l4`, `sd_l4`: alanın ucundan dolandı, transit 60 m; `sd_l6`'da 35 m). `sa_l9`'daki
+   yanlış geçiş de bu: kırmızı 02'nin ötesine gidip geri döndü (107-113 s) ve onu 5,2 m solunda
+   bıraktı.
+2. Haritanın mutlak yeri: D8 haritayı ilk görülen andaki GPS hatasına göre kuruyor; izler
+   gerçekten ortak 1,5-3 m kayık ve ENTRY ile alanın geri kalanı arasında 1-2 m fark var (`sa_l4`,
+   `sd_l4`). Sürüşü bozmadı (tekne kameraya göre yerleştiriyor), ama RoboCommand'a giden konumlar
+   bu kadar kayık. Kopya az da olsa var (`sd_l4` kırmızı 03).
+3. Gövde–şamandıra payı 0,5-1,0 m: temas yok, rahat da değil (`sa_l9` 0,53 m).
+4. Duraklamalar: yerinde dönüşler 2-6 s; süre puanı varsa kazanılacak yer.
+5. Az ölçüm: düzen başına tek koşu; seed çeşitliliği yalnız kaba benzetimde.
+6. Readiness'ta D8 açılsın mı (Barış'ın kararı; `map_drift:=true` ile ölçülür).
+
 ### Adım 10. Task 3 marina, Core (Gazebo)
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne
@@ -780,6 +807,7 @@ değişince bir kısmı kaçınılmaz.
   paylaştırır). Koşu raporu: görev başına süre, temas, raporlar.
 
 ### Sıra (Barış'la, 11 ve 14 Kasım)
+(1 Aralık: Adım 9 Core ölçüldü, Advanced/Disruptive yazıldı ve ölçüldü; açıkları yukarıda.)
 Adım 9 (Task 1) → Adım 10 (marina Core) → Adım 11 (Task 5 Core) → Adım 12 (Task 2 Core) →
 Adım 13 (tam koşu). Üç rozet de Task 1, 3 ve 5'i istiyor; bu sırada hiçbiri su ya da top
 gerektirmiyor. Faz 7 (gerçek tekne) Barış'ın sınavlarından sonra, video tarihine göre araya
