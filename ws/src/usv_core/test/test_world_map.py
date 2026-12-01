@@ -380,3 +380,11 @@ def test_measure_boxes_adds_the_class_radius():
     (d,) = measure_boxes(flat, lambda u, v: 5.0, 1280, 720, CX, FX, 0.0, O_LAT, O_LON,
                          ROBOBOAT, add_radius=True)
     assert d['distance_m'] == 5.0
+
+
+def test_a_known_flash_survives_a_look_that_cannot_tell():
+    m = fresh_map()
+    assert watch(m, 0.0, 3.0, flash('blue')) == 'blue_flashing'
+    for k in range(30):                          # a light that shows only its bright half
+        m.add(sighting('beacon_blue', 5.0, 2.0), now=20.0 + 2.0 * k)
+    assert m.snapshot()[0]['color'] == 'blue_flashing'

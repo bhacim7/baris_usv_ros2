@@ -14,10 +14,13 @@ one (/usv/fix), see ../bag_topics.py.
   fix(data)               /usv/fix and /usv/sim/navsat (lat, lon)
   float32(data)           std_msgs/Float32 (/usv/heading, /usv/speed)
   gyro_z(data)            sensor_msgs/Imu angular_velocity.z (rad/s)
+  yaw(data)               sensor_msgs/Imu orientation as the yaw (rad, counter-clockwise from
+                          east: /usv/sim/imu is the true one)
   detections(data)        (frame time, [dict]) as usv_nodes.navigator_io.detections_to_dicts
   landmarks(data)         ((origin lat, lon), [dict]) as navigator_io.landmark_to_dict
 """
 
+import math
 import os
 import struct
 import sys
@@ -144,6 +147,13 @@ def gyro_z(data):
     for _ in range(4 + 9 + 2):                            # orientation, its covariance, x, y
         c.f64()
     return c.f64()
+
+
+def yaw(data):
+    c = _Cdr(data)
+    c.header()
+    x, y, z, w = (c.f64() for _ in range(4))
+    return math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
 
 
 def detections(data):

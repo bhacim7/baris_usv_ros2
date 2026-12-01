@@ -691,6 +691,33 @@ Core düzeni: 200'ü bitti, ortalama 81 s, şamandıra merkezine en yakın 1,13 
 4 düzende transit sırasında yanlış taraf. Simülasyonun varsayılanı `competition` +
 `roboboat_2027`; yalnız `mission:=readiness` yazmak readiness başlangıcını da seçer.
 
+**9c'nin ilk Gazebo koşusu (`sp_s1`, 1 Aralık) ve düzeltmeler.** Görev `done` dedi, ama gerçek
+konuma göre: EXIT turunda GPS hatası 2,7 m oynadı (simülasyonun kayması), tekne 5,3 m'ye açıldı
+ve sonra EXIT'e değdi; keşif sırasında yeşil b yanlış tarafta kaldı. Düzeltmeler:
+- `Placer`: kameranın o an gördüğü beacon'lar haritanın ne kadar kaydığını söyler; kayma görüş
+  dışındakilere de (tur atılan şamandıra) uygulanır. Görünmesi gerekip görünmeyen kopya atılır.
+  (Erteli R3.5'in Task 1'e özel hali; haritanın kendisi değişmedi.)
+- Tur çemberi 4 m, 1,08 tur. ENTRY bir kez bulununca ENTRY kalır. Haritada belli olan mavi türü,
+  kararsız bir bakışla değişmez.
+- Planlayıcı önce 10 m içindekileri de doğru tarafta tutan yolu dener; yanlış yana aldıran dönüş
+  pahalı (8 → 20).
+Kaba benzetim (bu kez gerçek harita kodu, yanıp sönen ışıklar, yanlış sınıflar, geciken pusula,
+GPS kayması 1 sigma, 40 s; Core):
+
+| GPS sigma | Biten | Yanlış taraf (sayılan) olan koşu | Temas olan koşu |
+|---|---|---|---|
+| 0 | 120/120 | 0 | 0 |
+| 0,5 m | 120/120 | 1 | 0 |
+| 1,0 m (Gazebo'daki) | 160/160 | 6 | 5 |
+
+Advanced ve Disruptive (84'er koşu, 0,5 m) bitiyor; sayılan yanlış 3 ve 7, temas 3 ve 5 (9e).
+Gazebo %68 hızda çalıştığı, kayma duvar saatiyle yürüdüğü için oradaki kayma ayrıca ~1,5 kat
+hızlı. Gerçek GPS'in kayması ölçülmedi (open-items 4f).
+
+**9d yazıldı (1 Aralık): `ws/tools/safe_passage_report.py`.** Kayıttan, Gazebo'nun gerçek
+konumuyla: turlar, turlar arasındaki her geçiş (doğru/yanlış), gövdenin şamandıralara en yakın
+mesafesi, haritanın sonu, `--svg` ile çizim. ROS'suz da çalışır.
+
 ### Adım 10. Task 3 marina, Core (Gazebo)
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne

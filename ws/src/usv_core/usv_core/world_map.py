@@ -22,7 +22,7 @@ How a sighting (one measured box, usv_core.detection.measure_boxes) is used:
       beacon  read from the last beacon_window_s it was WATCHED (time out of view does not
               count, so a glimpse in the dark second does not turn a known red off): see
               beacon_color. '' = not watched long enough to tell; blue comes as
-              'blue_flashing' (ENTRY), 'blue_steady' (EXIT) or 'blue' (not known which)
+              'blue_flashing' (ENTRY), 'blue_steady' (EXIT) or 'blue' (never known which)
   * positions are fused as a weighted mean, weight 1 / sigma^2 with
     sigma = sigma_base_m + sigma_per_m * range: close sightings dominate (the ZED's depth
     error grows with distance and a heading error moves far objects more)
@@ -212,6 +212,7 @@ class Landmark:
     colors: deque = field(default_factory=deque)
     lights: deque = field(default_factory=lambda: deque(maxlen=400))   # beacon (time, colour)
     light_window_s: float = 2.5
+    blue: str = 'blue'            # which blue it was when last known (blue_flashing / _steady)
     co_seen: dict = field(default_factory=dict)   # other landmark id -> frames seen together
 
     @property
@@ -229,7 +230,12 @@ class Landmark:
     @property
     def color(self):
         if self.kind == 'beacon':
-            return beacon_color(self.lights, self.light_window_s)
+            color = beacon_color(self.lights, self.light_window_s)
+            if color == 'blue':
+                return self.blue              # cannot tell from this look: as it was
+            if color:
+                self.blue = color if color.startswith('blue') else 'blue'
+            return color
         if self.kind in LIGHT_KINDS:
             recent = [c for t, c in self.lights if t >= self.last_seen - self.light_window_s]
             lit = [c for c in recent if c != 'off']

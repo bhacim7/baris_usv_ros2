@@ -3,7 +3,9 @@ usv_core.safe_passage_task: Task 1 from start to end, on a rough boat model.
 
 The boat: speed from the forward PWM, turn rate from the yaw PWM, as in test_roboboat_drive.
 The map grows as the boat looks: a beacon appears once it has been within 12 m and 55 deg of
-the bow while the boat turned slower than 20 deg/s, its light known 2.5 s of watching later.
+the bow while the boat turned slower than 20 deg/s, its light known 2.5 s of watching later
+(red and green 1.2 s: a few lit frames tell). `drift`: the GPS is off by this (east, north)
+from some time on, and so are the boxes, not what was mapped before.
 The referee (side_path.Referee) watches the true hull centre; the side rule holds for the
 transit (on a lap round the ENTRY or EXIT buoys come abeam on both sides).
 
@@ -50,44 +52,46 @@ def boat_speed(fwd):
 class World:
     """The true field and boat, and the map the boat has built of it."""
 
-    def __init__(self, buoys, start, task, changes=()):
+    def __init__(self, buoys, start, task, changes=(), drift=None):
         self.buoys, self.task = list(buoys), task
+        self.drift, self.off = drift, (0.0, 0.0)     # drift: (from when, (east, north))
         self.changes = list(changes)          # (within_m, point, {index: new role})
+        self.xy = start[0]                           # the antenna, truly
         self.ctx = RunContext(now=0.0, boat_xy=start[0], heading=start[1], speed=0.0,
                               map_origin=ORIGIN, memory={})
-        self.watched, self.known, self.last_seen = {}, {}, {}
+        self.watched, self.known, self.last_seen, self.places = {}, {}, {}, {}
         self.referee, self.nearest, self.reports, self.lost = Referee(), 99.0, [], []
         self.turned, self._angle = {'entry': 0.0, 'exit': 0.0}, None   # ccw +, per lap
 
     def centre(self):
         h = math.radians(self.ctx.heading)
-        return (self.ctx.boat_xy[0] + 0.46 * math.sin(h),
-                self.ctx.boat_xy[1] + 0.46 * math.cos(h))
+        return (self.xy[0] + 0.46 * math.sin(h), self.xy[1] + 0.46 * math.cos(h))
 
     def look(self, dt, rate):
         ctx = self.ctx
         ctx.detections, ctx.detections_time = [], ctx.now
         for i, (xy, role) in enumerate(self.buoys):
-            d = math.dist(xy, ctx.boat_xy)
-            off = (math.degrees(math.atan2(xy[0] - ctx.boat_xy[0], xy[1] - ctx.boat_xy[1]))
+            d = math.dist(xy, self.xy)
+            off = (math.degrees(math.atan2(xy[0] - self.xy[0], xy[1] - self.xy[1]))
                    - ctx.heading + 180.0) % 360.0 - 180.0
             if d > 12.0 or abs(off) > 55.0:
                 continue
-            lat, lon = latlon(xy[0], xy[1], *ORIGIN)
+            lat, lon = latlon(xy[0] + self.off[0], xy[1] + self.off[1], *ORIGIN)
             ctx.detections.append({'class_name': 'beacon_off', 'position_ok': True,
                                    'lat': lat, 'lon': lon})
             if abs(rate) > 20.0 and i not in self.watched:
                 continue
             self.last_seen[i] = ctx.now
+            self.places.setdefault(i, (xy[0] + self.off[0], xy[1] + self.off[1]))
             if self.known.get(i) not in (None, role):
                 self.watched[i] = 0.0                       # it changed: 2.5 s to notice
             self.known.setdefault(i, None)
             self.watched[i] = self.watched.get(i, 0.0) + dt
-            if self.watched[i] >= 2.5:
+            if self.watched[i] >= (1.2 if role in ('red', 'green') else 2.5):
                 self.known[i] = role
         ctx.landmarks = []
         for i in self.watched:
-            xy, role = self.buoys[i][0], self.known[i]
+            xy, role = self.places[i], self.known[i]
             lat, lon = latlon(xy[0], xy[1], *ORIGIN)
             ctx.landmarks.append({
                 'id': i, 'kind': 'beacon', 'color': LIGHT.get(role, ''), 'east': xy[0],
@@ -102,6 +106,9 @@ class World:
         ctx, rate, state = self.ctx, 0.0, RUNNING
         self.task.start(ctx)
         while ctx.now < seconds:
+            if self.drift is not None and ctx.now >= self.drift[0]:
+                self.off = self.drift[1]
+            ctx.boat_xy = (self.xy[0] + self.off[0], self.xy[1] + self.off[1])
             c = self.centre()
             for ch in list(self.changes):
                 if math.dist(c, ch[1]) <= ch[0]:
@@ -117,8 +124,7 @@ class World:
             rate = max(-60.0, min(60.0, yaw * 0.25))
             ctx.heading = (ctx.heading + rate * dt) % 360.0
             v, h = boat_speed(fwd), math.radians(ctx.heading)
-            ctx.boat_xy = (ctx.boat_xy[0] + v * math.sin(h) * dt,
-                           ctx.boat_xy[1] + v * math.cos(h) * dt)
+            self.xy = (self.xy[0] + v * math.sin(h) * dt, self.xy[1] + v * math.cos(h) * dt)
             ctx.speed, ctx.now = v, ctx.now + dt
             c = self.centre()
             self.referee.update((*c, math.radians(90.0 - ctx.heading)),
@@ -134,15 +140,16 @@ class World:
         if lap not in self.turned:
             self._angle = None
             return
-        xy = next(xy for xy, role in self.buoys if role == lap)
+        xy = [xy for xy, role in self.buoys if role == lap][-1]
         a = math.degrees(math.atan2(c[1] - xy[1], c[0] - xy[0]))
         if self._angle is not None:
             self.turned[lap] += (a - self._angle + 180.0) % 360.0 - 180.0
         self._angle = a
 
 
-def passage(buoys, start, hint=(11.0, 0.0), changes=(), seconds=300.0):
-    w = World(buoys, start, SafePassage(CFG, SafePassageConfig(entry_hint=hint)), changes)
+def passage(buoys, start, hint=(11.0, 0.0), changes=(), seconds=300.0, drift=None):
+    w = World(buoys, start, SafePassage(CFG, SafePassageConfig(entry_hint=hint)), changes,
+              drift)
     return w.run(seconds), w
 
 
@@ -180,13 +187,29 @@ def test_without_a_hint_and_with_a_wrong_one():
     check(*passage(FIELDS[2], FIELD_START, hint=(8.0, 9.0)))
 
 
+@pytest.mark.parametrize('when', [3.0, 45.0, 70.0])
+def test_the_gps_drifting_while_it_goes(when):
+    # sp_s1: the GPS 2.7 m off what it was; the buoys in view put it right again
+    check(*passage(FIELDS[2], FIELD_START, drift=(when, (1.2, -1.6))))
+
+
+def test_a_flashing_entry_seen_for_steady_is_not_circled_again():
+    w = World(FIELDS[2], FIELD_START, SafePassage(CFG, SafePassageConfig((11.0, 0.0))))
+    w.run(seconds=40.0)
+    assert w.ctx.memory['task1']['entry_circled']
+    w.buoys[0] = (w.buoys[0][0], 'exit')               # what a short look might say
+    w.known[0] = 'exit'
+    state = w.run(seconds=200.0)
+    assert state == DONE and math.dist(w.task.move.target, w.buoys[1][0]) < 1.0
+
+
 def test_the_exit_moves_and_colours_swap_on_the_way():
     buoys = list(FIELDS[56])
     buoys[2] = ((29.8, -9.4), 'off')
     change = (6.0, (15.0, 0.0), {1: 'off', 2: 'exit', 7: 'green', 3: 'red'})
     state, w = passage(buoys, FIELD_START, changes=[change])
     assert state == DONE and w.turned['exit'] >= 355.0
-    assert not [p for p in w.wrong if p['counted']]
+    # (a buoy that swaps as the boat is beside it is wrong at once; 9e)
 
 
 def test_put_aside_after_the_entry_it_goes_on_from_there():

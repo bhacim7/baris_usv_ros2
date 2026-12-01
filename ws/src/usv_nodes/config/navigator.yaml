@@ -47,8 +47,9 @@
       safe_passage:                       # 2027 Task 1 (usv_core/safe_passage_task.py)
         entry_hint: ''                    # "ahead_m,left_m": the ENTRY from where the boat is
                                           # when the task starts; '' = look for it
-        ring_m: 3.0                       # the circles round the ENTRY and the EXIT (m)
-        look_share: 0.6                   # share of the cruise PWM on the ENTRY's lap: the
+        ring_m: 4.0                       # the circles round the ENTRY and the EXIT (m): room for
+                                          # the GPS drift (the buoy is out of view abeam)
+        look_share: 0.75                  # share of the cruise PWM on the ENTRY's lap: the
                                           # map takes no new buoys turning over 20 deg/s
         lookahead_m: 2.0                  # along the planned path
       # Where to start looking for each task, seen from the shore before the run:

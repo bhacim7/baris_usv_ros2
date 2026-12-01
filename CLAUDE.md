@@ -50,9 +50,9 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   sonra; yetişmezse video eski kodla.
 - Adım 9 (Task 1) başladı (1 Aralık): kararlar ve parçalar docs/roboboat-2027.md Adım 9. 9a
   bitti (beacon ışığı, `usv_core/safe_passage.py`, yeni `competition` başlangıcı). 9b
-  bitti (`usv_core/side_path.py`). 9c yazıldı (`usv_core/safe_passage_task.py`, navigatöre bağlı,
-  simülasyon varsayılanı competition/roboboat_2027); Gazebo denemesi bekleniyor. Sıradaki 9d:
-  koşu raporu ve Core ölçümü, sonra 9e Advanced/Disruptive.
+  bitti (`usv_core/side_path.py`). 9c bitti (`0dec9ec`, `usv_core/safe_passage_task.py`; varsayılan
+  competition/roboboat_2027). 9d: `ws/tools/safe_passage_report.py`; ilk koşudan düzeltmeler
+  (Placer: GPS kayması, 4 m çember) yazıldı, Gazebo'da ölçülüyor. Sonra 9e Advanced/Disruptive.
 - Ana makinede (Claude) çekirdek testleri: `~/gcs-venv/bin/python` (numpy, pytest var; cv2
   yok, gerekirse sahte modülle).
 - GCS'yi Claude ana makinede `QT_QPA_PLATFORM=offscreen ~/gcs-venv/bin/python` ile pencere

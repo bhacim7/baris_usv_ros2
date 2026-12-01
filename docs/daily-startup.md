@@ -347,6 +347,13 @@ Beklenen sıra (terminalde): `task1: find` → `approach` → `entry` (saat yön
 yazılmamış görevler atlanır ve tekne eve (HOME) döner. Başka düzen: `layout:=<n>`; seviye
 (yalnız rastgele düzende): `level:=advanced`.
 
+Koşudan sonra rapor (tur, yan kuralı, temas; Gazebo'nun gerçek konumundan):
+
+```bash
+python3 /ws/tools/safe_passage_report.py sp_<ad> --svg /ws/bags/sp_<ad>.svg
+```
+Rastgele düzende koştuysan aynı `--layout <n>` (ve `--level`) rapora da verilir.
+
 ### 6.1b Readiness koşusu (2026 Görev 1 + 2; video)
 
 Tekne kendi başına: iki giriş kapısı → Görev 2 (kanalı bul, dört kapıdan geç, enkaz alanında yeşilin etrafında dön ve kırmızıyı not et, aynı kapılardan geri dön) →

@@ -697,8 +697,12 @@ def free_gap(width, red_r, green_r, obstacles):
 class Circle(Move):
 
     def __init__(self, cfg, target, class_name, radius_m=2.0, clockwise=True, laps=1.0,
-                 step_deg=15.0, drive=None, avoid=False, replan_s=0.5, cruise_share=1.0):
+                 step_deg=15.0, drive=None, avoid=False, replan_s=0.5, cruise_share=1.0,
+                 place=None):
         drive = drive or DriveConfig()
+        # place(ctx) -> ((x, y) of the target, [((x, y), radius)] of the rest): where the
+        # caller has them now (it knows the GPS drift); None = the map and refine()
+        self.place = place
         self.cruise_share = cruise_share
         super().__init__(cfg, drive, lookahead_m=min(drive.lookahead_m, 0.8 * radius_m))
         self.target, self.class_name = target, class_name
@@ -742,7 +746,10 @@ class Circle(Move):
         dt = self._dt(ctx)
         if ctx.boat_xy is None:
             return RUNNING, None
-        self.target, _ = refine(self.target, self.class_name, ctx, alpha=0.2)
+        if self.place is not None:
+            self.target, self.others = self.place(ctx)
+        else:
+            self.target, _ = refine(self.target, self.class_name, ctx, alpha=0.2)
         here = self.here(ctx)
         a = self._angle(here)
         self.dist = _dist(here, self.target)
@@ -815,6 +822,9 @@ class Circle(Move):
         reach = self.radius_m + AVOID_RANGE_M
         circles = [(self.target, max(RING_INSIDE * self.radius_m,
                                      OBSTACLE_RADIUS_M['indicator'] + keep))]
+        if self.place is not None:
+            return Obstacles(circles + [(xy, r + keep) for xy, r in self.others]
+                             + [(b, BUMP_RADIUS_M + keep) for b in self.bumps])
         for kind, xy in placed_objects(ctx, memory=self.placed):
             if _dist(xy, self.target) > reach:
                 continue

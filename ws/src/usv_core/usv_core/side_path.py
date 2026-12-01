@@ -17,8 +17,8 @@ judge has to measure.
             not taken. The first heading is free (the boat turns on the spot), at a cost.
             run(n) does n expansions and can be called again: the navigator spreads a
             search over its cycles
-  Planner   the searches in order of preference until one finds a path: more room round
-            the buoys, less, the bare rule without NEAR_M
+  Planner   the searches in order of preference until one finds a path: WIDE_M instead of
+            NEAR_M, then NEAR_M, then less room round the buoys, then the bare rule
 
 A buoy here is (xy, role): role red, green, or anything else (off, unknown, entry, exit),
 which may be passed on either side. Map east / north metres, headings in radians
@@ -30,6 +30,8 @@ import heapq
 import math
 
 NEAR_M = 7.0
+WIDE_EXTRA_M = 0.8            # more room round a buoy given as role 'wide'
+WIDE_M = 10.0                 # tried first: room for what the map has wrong
 HEADINGS = 16
 SECTOR = 2.0 * math.pi / HEADINGS
 STEP_M = 1.0
@@ -38,7 +40,7 @@ TURN_COST_M = 0.1             # a step that turns costs this much more
 SPOT_COST_M = 0.4             # per sector turned on the spot at the start
 # ... and if that turn brings a buoy abeam on its wrong side (only a turn on the very spot
 # would not pass it):
-SWEEP_COST_M = 8.0
+SWEEP_COST_M = 20.0
 STRAY_COST = 0.15             # share more per step away from the path followed so far
 STRAY_M = 1.0
 MARGIN_M = 8.0                # searched this far outside the buoys, the start and the goal
@@ -143,7 +145,8 @@ class Search:
         self.roles = [role for _, role in buoys]
         self.colored = [i for i, r in enumerate(self.roles) if r in ('red', 'green')]
         # The goal's own buoy is kept off by its ring, not by keep
-        self.obstacles = [p for p in self.points
+        self.obstacles = [(p, keep + (WIDE_EXTRA_M if role == 'wide' else 0.0))
+                          for p, role in buoys
                           if not (ring_m > 0.0 and math.dist(p, goal) < 0.5)]
         xs = [p[0] for p in self.points] + [start[0], goal[0]]
         ys = [p[1] for p in self.points] + [start[1], goal[1]]
@@ -205,10 +208,10 @@ class Search:
             d = math.dist((x, y), self.goal)
             if d < 0.75 * self.ring_m and d <= math.dist(start[:2], self.goal):
                 return False
-        for p in self.obstacles:
-            if abs(p[0] - x) < self.keep and abs(p[1] - y) < self.keep:
+        for p, keep in self.obstacles:
+            if abs(p[0] - x) < keep and abs(p[1] - y) < keep:
                 d = math.dist(p, (x, y))
-                if d < self.keep and d <= math.dist(p, start[:2]):
+                if d < keep and d <= math.dist(p, start[:2]):
                     return False
         return True
 
@@ -265,7 +268,8 @@ class Planner:
     def __init__(self, start, goal, buoys, ring_m=0.0, prefer=None, clockwise=False):
         self._args = (start, goal, buoys)
         self._ring, self._prefer, self._clockwise = ring_m, prefer, clockwise
-        self._levels = [(keep, NEAR_M) for keep in KEEPS_M] + [(KEEPS_M[-1], 0.0)]
+        self._levels = [(KEEPS_M[0], WIDE_M)] + [(keep, NEAR_M) for keep in KEEPS_M] \
+            + [(KEEPS_M[-1], 0.0)]
         self.level = -1               # the one being searched / that found the path
         self.path = None
         self.finished = False

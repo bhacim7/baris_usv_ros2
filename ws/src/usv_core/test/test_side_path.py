@@ -108,7 +108,7 @@ def test_primer_field_from_anywhere_round_the_entry(start):
     start = (start[0], start[1], math.radians(start[2]))
     path = side_path.plan(start, PRIMER[1][0], PRIMER, ring_m=2.5)
     check(path, PRIMER, 1)
-    assert len(path) < 45                                # m; straight it is 29
+    assert len(path) < 60                                # m; straight it is 29
 
 
 def check(path, buoys, goal):
@@ -161,7 +161,7 @@ def test_no_way_is_none_and_the_rule_is_kept_to_the_last():
     p = Planner((0.0, 0.0, 0.0), (10.0, 0.0), ring)
     while not p.run():
         pass
-    assert p.path is None and p.level == 3
+    assert p.path is None and p.level == 4
 
 
 def test_searching_over_many_cycles_finds_the_same_path():

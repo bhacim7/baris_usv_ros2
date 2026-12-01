@@ -28,8 +28,9 @@ from dataclasses import dataclass
 import math
 
 from usv_core import safe_passage, side_path
-from usv_core.roboboat_drive import Circle, detections_xy, DriveTo, Move, placed_objects
+from usv_core.roboboat_drive import Circle, detections_xy, DriveTo, Move
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
+from usv_core.world_map import kind_of
 
 WATCH_S = 3.5                 # at the start, if the ENTRY is not known yet
 REPLAN_S = 1.0
@@ -39,7 +40,20 @@ REPORT_S = 1.0                # a beacon is reported once it has been the same t
 PATH_JUMP_M = 3.0             # a new path this much longer is another way: not "stuck"
 WAIT_M = 8.0                  # a beacon not known yet this near ahead: wait ...
 WAIT_S = 3.0                  # ... this long for its light (2 s is a whole flash)
-NEW_M = 2.0                   # a box this far from every landmark is something new
+NEW_M = 1.5                   # a box this far from everything known is something new
+# Placer
+FRAME_AGE_S = 0.5
+SURE_M = 1.5                  # the next landmark it could be is this much further
+SHIFT_MAX_M = 3.0
+MATCH_M = 2.5                 # a box this near a landmark's place now is that landmark
+SHIFT_TAU_S = 1.0
+BIAS_TAU_S = 5.0
+STEADY_DPS = 40.0
+GONE_S = 2.5
+GONE_M = 8.0
+ENTRY_M = 8.0                 # a blue light this near the circled ENTRY is the ENTRY
+LAPS = 1.08                   # a whole turn and what the GPS drift may take off it
+BUOY_M = 0.26                 # a RoboBuoy's float
 COLORS = {'entry': 'blue', 'exit': 'blue', 'red': 'red', 'green': 'green', 'off': 'black'}
 # Exploring: what the camera has covered, in cells
 CELL_M = 2.0
@@ -59,13 +73,13 @@ class SafePassageConfig:
 
     entry_hint: where the ENTRY is, (ahead, left) of the boat where the task first starts,
     as someone on the shore would say it; None = look for it. ring_m: the circles' radius
-    (hull centre to buoy); look_share: share of the cruise PWM on the ENTRY's lap (0.6 at
-    3 m is ~15 deg/s).
+    (hull centre to buoy); look_share: share of the cruise PWM on the ENTRY's lap (0.75 at
+    4 m is ~14 deg/s).
     """
 
     entry_hint: tuple = None
-    ring_m: float = 3.0
-    look_share: float = 0.6
+    ring_m: float = 4.0
+    look_share: float = 0.75
     lookahead_m: float = 2.0
 
 
@@ -120,6 +134,95 @@ class Coverage:
             ahead, aside = dx * along[0] + dy * along[1], dx * along[1] - dy * along[0]
             return (math.dist(c, here) - AHEAD_GAIN * ahead + ASIDE_COST * abs(aside), c)
         return min(by_buoys or cells, default=None, key=score)
+
+
+class Placer:
+    """
+    Where the map's beacons are for the boat now: the GPS drift taken out.
+
+    The GPS drifts (metres, over a minute), so a landmark and the boat's present fix carry
+    different errors, and round the ENTRY or the EXIT, which is out of the camera's view
+    abeam, the boat would circle a place metres off (sp_s1: 2.7 m during the EXIT's lap, the
+    hull touched it). Every beacon the camera sees now says how far the map is off at this
+    moment; that shift, common to all, moves also the ones out of view. `bias` is what one
+    landmark is off by itself (it was mapped while the drift was another).
+
+    A landmark that should be in view and has not been seen for GONE_S of looking is not
+    there (a second copy of a buoy, mapped with another drift): left out until it is seen.
+    """
+
+    def __init__(self):
+        self.shift = (0.0, 0.0)
+        self.bias = {}                # landmark id -> (east, north)
+        self.missed = {}              # landmark id -> seconds looked at and not seen
+        self.at = {}                  # landmark id -> (east, north) now
+        self.new = []                 # boxes of this frame that no landmark accounts for
+        self._frame = None
+        self._heading = None          # (time, heading) of the last frame
+
+    def update(self, ctx):
+        beacons = {lm['id']: lm for lm in ctx.landmarks
+                   if lm['kind'] == 'beacon' and lm['confirmed']}
+        frame = ctx.detections_time
+        if ctx.map_origin is not None and frame != self._frame \
+                and ctx.now - frame <= FRAME_AGE_S:
+            dt = 0.0 if self._frame is None else max(0.0, min(0.5, frame - self._frame))
+            self._frame = frame
+            self._look(ctx, beacons, dt)
+        self.at = {i: self._where(lm) for i, lm in beacons.items()
+                   if self.missed.get(i, 0.0) < GONE_S}
+
+    def _where(self, lm):
+        b = self.bias.get(lm['id'], (0.0, 0.0))
+        return (lm['east'] + self.shift[0] + b[0], lm['north'] + self.shift[1] + b[1])
+
+    def _look(self, ctx, beacons, dt):
+        boxes = detections_xy(ctx)
+        light = [xy for name, xy in boxes if kind_of(name) == 'beacon']
+        pairs = sorted((math.dist(self._where(lm), xy), i, k) for i, lm in beacons.items()
+                       for k, xy in enumerate(light))
+        mine, taken, sure = {}, set(), {}
+        for d, i, k in pairs:
+            if d <= MATCH_M and i not in mine and k not in taken:
+                mine[i] = light[k]
+                taken.add(k)
+                # Two landmarks it could be: no word on the drift (a wrong one drags it off,
+                # and then the next are matched wrong too)
+                if not any(kk == k and ii != i and dd < d + SURE_M for dd, ii, kk in pairs):
+                    sure[i] = light[k]
+        steady = self._steady(ctx)
+        if sure and steady:
+            off = []
+            for i, xy in sure.items():
+                at = self._where(beacons[i])
+                off.append((xy[0] - at[0], xy[1] - at[1]))
+            mean = (sum(o[0] for o in off) / len(off), sum(o[1] for o in off) / len(off))
+            g = 1.0 - math.exp(-dt / SHIFT_TAU_S)
+            self.shift = (max(-SHIFT_MAX_M, min(SHIFT_MAX_M, self.shift[0] + g * mean[0])),
+                          max(-SHIFT_MAX_M, min(SHIFT_MAX_M, self.shift[1] + g * mean[1])))
+            g = 1.0 - math.exp(-dt / BIAS_TAU_S)
+            for i, o in zip(sure, off):
+                b = self.bias.get(i, (0.0, 0.0))
+                self.bias[i] = (b[0] + g * (o[0] - mean[0]), b[1] + g * (o[1] - mean[1]))
+        for i, lm in beacons.items():
+            if i in mine:
+                self.missed[i] = 0.0
+                continue
+            xy = self._where(lm)
+            aside = math.degrees(math.atan2(xy[0] - ctx.boat_xy[0], xy[1] - ctx.boat_xy[1]))
+            aside = (aside - ctx.heading + 180.0) % 360.0 - 180.0
+            if steady and 2.0 <= math.dist(xy, ctx.boat_xy) <= GONE_M and abs(aside) <= 40.0:
+                self.missed[i] = self.missed.get(i, 0.0) + dt
+        self.new = [xy for k, xy in enumerate(light) if k not in taken] + \
+            [xy for name, xy in boxes if kind_of(name) != 'beacon']
+
+    def _steady(self, ctx):
+        """Return False while turning fast: the heading lags and the boxes land aside."""
+        last, self._heading = self._heading, (ctx.now, ctx.heading)
+        if last is None or ctx.now <= last[0]:
+            return False
+        turn = abs((ctx.heading - last[1] + 180.0) % 360.0 - 180.0)
+        return turn / (ctx.now - last[0]) <= STEADY_DPS
 
 
 class SideDrive(Move):
@@ -222,7 +325,8 @@ class SafePassage:
         self.memory = ctx.memory.setdefault('task1', {'reported': {}})
         self.cover = Coverage()
         self.hint = self.memory.get('hint')
-        self.placed = {}
+        self.placer = Placer()
+        self.entry_id = self.memory.get('entry_id')
         self.waited = {}                      # landmark id -> waited to see it since
         self.since = {}                       # landmark id -> (role, since when)
         self.target = None                    # the beacon being circled (x, y)
@@ -237,8 +341,11 @@ class SafePassage:
         if ctx.boat_xy is None:
             return RUNNING, None
         self._place_hint(ctx)
-        self.view = safe_passage.view(ctx.landmarks, self.hint)
-        placed_objects(ctx, memory=self.placed)     # where the camera has them this frame
+        self.placer.update(ctx)
+        self.view = safe_passage.view(
+            [lm for lm in ctx.landmarks
+             if lm['kind'] != 'beacon' or lm['id'] in self.placer.at], self.hint)
+        self._keep_entry()
         self._report(ctx)
         if self.looked_at is None or ctx.now - self.looked_at >= 0.2:
             self.looked_at = ctx.now
@@ -288,14 +395,16 @@ class SafePassage:
         if self.view.entry is None:
             self._enter(ctx, 'find')
             return RUNNING, None
+        self.entry_id = self.memory['entry_id'] = self.view.entry.landmark_id
         self.side.aim(self._at(self.view.entry), self.task.ring_m, clockwise=True)
         state, cmd = self._drive(ctx)
         if state == RUNNING:
             return state, cmd
         self._enter(ctx, 'entry')
         self.move = Circle(self.cfg, self._at(self.view.entry), 'beacon', self.task.ring_m,
-                           clockwise=True, drive=self.drive_cfg, avoid=True,
-                           cruise_share=self.task.look_share)
+                           clockwise=True, laps=LAPS, drive=self.drive_cfg, avoid=True,
+                           cruise_share=self.task.look_share, place=self._round(
+                               self.view.entry.landmark_id, self._at(self.view.entry)))
         self.move.start(ctx)
         return RUNNING, None
 
@@ -329,7 +438,9 @@ class SafePassage:
         self._enter(ctx, 'exit')
         self.circled_exit = self.view.way_out.landmark_id
         self.move = Circle(self.cfg, self._at(self.view.way_out), 'beacon', self.task.ring_m,
-                           clockwise=False, drive=self.drive_cfg, avoid=True)
+                           clockwise=False, laps=LAPS, drive=self.drive_cfg, avoid=True,
+                           place=self._round(self.circled_exit,
+                                             self._at(self.view.way_out)))
         self.move.start(ctx)
         return RUNNING, None
 
@@ -409,21 +520,56 @@ class SafePassage:
                 self.look_at = self.cover.next_point(here, centre, buoys, along)
         self.side.aim(self.look_at)
 
+    def _keep_entry(self):
+        """
+        Keep the ENTRY the ENTRY once found.
+
+        A short look at a flashing light can show it steady or only blue; taken for the EXIT,
+        the boat would circle the ENTRY twice.
+        """
+        place = self.placer.at.get(self.entry_id) or self.memory.get('entry_xy')
+        if place is None:
+            return
+        v = self.view
+        for b in v.buoys:
+            if b.landmark_id == self.entry_id or (
+                    b.role in ('entry', 'exit', 'blue')
+                    and math.dist(self._at(b), place) <= ENTRY_M):
+                if v.way_out is b:
+                    v.way_out = None
+                b.role = 'entry'
+                if v.entry is None or b.landmark_id == self.entry_id:
+                    v.entry = b
+
+    def _round(self, landmark_id, at):
+        """Return Circle's place(ctx): the landmark's place now and everything else's."""
+        last = [at]
+
+        def place(ctx):
+            last[0] = self.placer.at.get(landmark_id, last[0])
+            return last[0], [(xy, BUOY_M) for xy, _ in self._buoys(ctx)
+                             if math.dist(xy, last[0]) > NEW_M]
+        return place
+
     def _buoys(self, ctx):
         """Return [(xy, role)] of all that is known: beacons by role, the rest 'object'."""
-        roles = {b.landmark_id: b.role for b in self.view.buoys}
-        out = [(self.placed.get(lm['id'], (lm['east'], lm['north'])),
-                roles.get(lm['id'], 'object')) for lm in ctx.landmarks if lm['confirmed']]
+        out = [(self._at(b), b.role) for b in self.view.buoys]
+        # The ENTRY is out of view right after its lap, the drift as it was then: more room
+        out += [(xy, 'wide') for xy, role in out if role == 'entry']
+        sx, sy = self.placer.shift
+        out += [((lm['east'] + sx, lm['north'] + sy), 'object') for lm in ctx.landmarks
+                if lm['confirmed'] and lm['kind'] != 'beacon']
         # What the camera sees now and the map has not got yet (it takes nothing new in a
         # turn) is an obstacle all the same
-        for _, xy in detections_xy(ctx):
-            if math.dist(xy, ctx.boat_xy) <= LOOK_M and \
-                    all(math.dist(xy, p) > NEW_M for p, _ in out):
-                out.append((xy, 'object'))
+        if ctx.now - ctx.detections_time <= FRAME_AGE_S:
+            for xy in self.placer.new:
+                if math.dist(xy, ctx.boat_xy) <= LOOK_M and \
+                        all(math.dist(xy, p) > NEW_M for p, _ in out):
+                    out.append((xy, 'object'))
         return out
 
     def _at(self, buoy):
-        return self.placed.get(buoy.landmark_id, buoy.xy)
+        return self.placer.at.get(buoy.landmark_id, buoy.xy)
 
     def _start(self, ctx):
         return self.memory.setdefault('start_xy', ctx.boat_xy)
