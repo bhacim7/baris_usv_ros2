@@ -43,6 +43,8 @@ GCS link (RoboBoat 2027 step 5a):
                                Ubiquiti network) and a pretend RFD radio (fake_radio.py:
                                /tmp/usv_rfd_gcs for the GCS, /tmp/usv_rfd_<boat> for the
                                boat); talk to it with ws/tools/gcs_cli.py
+    follow:=task1              (step 11b, with boats:=azure,marine) Marine waits until
+                               Azure says task1 finished (its telemetry, kd), then starts
 
 Map measurements (phase 6 R1.6):
     survey:=true               no navigator; survey_drive drives the course's survey route
@@ -204,6 +206,9 @@ def setup(context):
             a = rng.uniform(0.0, 2.0 * math.pi)
             navigator_overrides[key] = (f'{ahead + float(hint_error) * math.cos(a):.2f},'
                                         f'{left + float(hint_error) * math.sin(a):.2f}')
+    follow = LaunchConfiguration('follow').perform(context).strip()
+    if follow and LaunchConfiguration('link').perform(context).lower() != 'true':
+        raise RuntimeError('follow:= needs link:=true: the boats hear each other over it')
     navigator_overrides['start_manual'] = \
         LaunchConfiguration('auto').perform(context).lower() != 'true'
 
@@ -296,7 +301,12 @@ def setup(context):
                              output='screen',
                              parameters=[navigator_config, navigator_overrides,
                                          {'boat_capabilities':
-                                          ','.join(profile.capabilities())}],
+                                          ','.join(profile.capabilities())},
+                                         # follow:= (step 11b): the boats after the first
+                                         # wait until it has finished that task
+                                         {'roboboat.start_after':
+                                          f'{names[0]}:{follow}'
+                                          if follow and name != names[0] else ''}],
                              respawn=True, respawn_delay=2.0))
         if link:
             fleet = ','.join(f'{p.name}={p.number}@127.0.0.1:{p.udp_port}'
@@ -406,6 +416,10 @@ def generate_launch_description():
                               description='true = navigator starts in AUTO'),
         DeclareLaunchArgument('record', default_value='',
                               description='bag name under /ws/bags; empty = no recording'),
+        DeclareLaunchArgument('follow', default_value='',
+                              description='a task, e.g. task1: with boats:=azure,marine '
+                              'link:=true the later boats start once the first has finished '
+                              'it (step 11b); empty = all start at once'),
         DeclareLaunchArgument('map_drift', default_value='',
                               description='true / false: the mapper takes the GPS drift off '
                               '(D8); empty = only for the 2027 mission'),

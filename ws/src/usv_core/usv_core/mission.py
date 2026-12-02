@@ -8,6 +8,11 @@ TaskRequest), some of them urgent (2027 Task 4 delivery, Task 5 rally):
 
     WAIT_START -> plan tasks, requests in between ... -> HOME
 
+  start_after  (two boats, step 11b) the boat stays in WAIT_START, neutral, until it is
+              released: the navigator does so when the other boat says it has finished
+              the task named ('azure:task1'); status shows WAIT_PEER. A GCS set_task still
+              starts a task by hand; set_task WAIT_START waits again
+
   plan        the tasks of the mission, in order (course file: mission roboboat_2027)
   request     a task asked during the run; urgent: the current task is put aside (pushed
               on a stack) and the new one starts now; not urgent: it runs when the current
@@ -39,7 +44,7 @@ from dataclasses import dataclass, field
 
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 
-WAIT_START, HOME = 'WAIT_START', 'HOME'
+WAIT_START, HOME, WAIT_PEER = 'WAIT_START', 'HOME', 'WAIT_PEER'
 
 
 @dataclass(frozen=True)
@@ -48,6 +53,7 @@ class MissionConfig:
     task_timeout_s: float = 360.0
     timeouts: dict = field(default_factory=dict)      # task name -> its own timeout (s)
     run_timeout_s: float = 1200.0                     # then HOME; 0 = never
+    start_after: str = ''                             # 'boat:task' to wait for; '' = none
 
 
 @dataclass
@@ -114,6 +120,7 @@ class MissionManager:
         self._start_pending = False
         self.deferred = None              # an urgent request waiting for the task to get clear
         self.ended = []                   # tasks this run has finished with (done or skipped)
+        self.waiting = cfg.start_after    # the other boat's task to wait for; '' = go
 
     # ------------------------------------------------------------------ outside
     def request(self, req, now=None):
@@ -191,6 +198,17 @@ class MissionManager:
         return ([r.task for r, _ in reversed(self.stack)] + [r.task for r in self.queue]
                 + [r.task for r in self.plan])
 
+    def release(self, now=None):
+        """Start at the next active step: the other boat has finished what we waited for."""
+        if self.waiting:
+            self._event(now, 'released', after=self.waiting)
+            self.log(f'{self.waiting} finished: starting')
+            self.waiting = ''
+
+    def shown(self):
+        """Return the phase as the GCS shows it: WAIT_PEER while waiting for the other boat."""
+        return WAIT_PEER if self.phase == WAIT_START and self.waiting else self.phase
+
     def finished(self):
         """
         Return the tasks this run has finished with, in order (done or skipped).
@@ -212,6 +230,8 @@ class MissionManager:
         if not active:
             return None
         now = ctx.now
+        if self.phase == WAIT_START and self.waiting:
+            return None                   # the other boat goes first (run time not running)
         if self.phase == WAIT_START:
             self.run_started = now
             self.memory['start_xy'] = ctx.boat_xy

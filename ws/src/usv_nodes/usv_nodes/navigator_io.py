@@ -123,7 +123,8 @@ def mission_config_from(lookup):
     Return (mission name, MissionConfig) from the roboboat.* parameters.
 
     roboboat.mission: 'readiness' (the frozen 2026 run) or 'roboboat_2027' (the mission
-    manager, plan roboboat.plan); roboboat.mission_run_timeout_s.
+    manager, plan roboboat.plan); roboboat.mission_run_timeout_s; roboboat.start_after
+    ('boat:task': wait until the other boat has finished that task; '' = start at once).
     """
     name = str(lookup('roboboat.mission', 'readiness'))
     if name not in ('readiness', 'roboboat_2027'):
@@ -132,7 +133,19 @@ def mission_config_from(lookup):
     return name, MissionConfig(
         plan=plan,
         task_timeout_s=float(lookup('roboboat.task_timeout_s', 360.0)),
-        run_timeout_s=float(lookup('roboboat.mission_run_timeout_s', 1200.0)))
+        run_timeout_s=float(lookup('roboboat.mission_run_timeout_s', 1200.0)),
+        start_after=parse_start_after(lookup('roboboat.start_after', '')))
+
+
+def parse_start_after(text):
+    """Return 'boat:task' tidied, '' for none; ValueError when it is not boat:task."""
+    text = str(text).strip()
+    if not text:
+        return ''
+    boat, colon, task = text.partition(':')
+    if not colon or not boat.strip() or not task.strip() or ':' in task:
+        raise ValueError(f'roboboat.start_after {text!r}: expected boat:task, e.g. azure:task1')
+    return f'{boat.strip()}:{task.strip()}'
 
 
 def safe_passage_config_from(lookup):

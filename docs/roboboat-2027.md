@@ -921,6 +921,11 @@ kitabında bakılacak (§9).
 
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
+**Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
+iki tekneyi birlikte istiyor; bunun için önce teknelerin birbirini duyması gerekiyor. Task 5'e
+ait olduğu için 11b; Adım 12 (Task 2) numarası değişmesin diye. Parçalar 1, 2, 3 (ilk commit
+mesajında "12a" geçiyor: parça 1 demek).
+
 **Karar (Barış, 2 Aralık):** iki tekneli denemede ilk başlayan tekne "ilk görevimi bitirdim"
 diye yayınlasın, diğeri bunu duyunca başlasın (jüri tekneler arası haberleşmeyi görmek
 istiyor); tekneler birbirinin konumunu da bilsin, haberleşmeyi doldurmuyorsa. Yavaşlık sorun
@@ -931,7 +936,7 @@ yayınlıyor (`la lo h k kq`, ~330 B, tekne başına ~1,1 kB/s, 57600 baud'un ~%
 bunu duyuyor. Eklenen tek alan `kd` (bitirilen görevler, ~15 B): +%1. Ubiquiti'de telemetrinin
 bir kopyası diğer tekneye de gider (önemsiz).
 
-**12a yazıldı (2 Aralık):**
+**Parça 1 yazıldı (2 Aralık, `0d88391`):**
 - Görev yöneticisi `finished()`: bitirilen görevler sırayla (atlanan da sayılır: tekne o
   görevin alanından çıkmıştır; kesilip devam eden bir kez). `NavStatus.tasks_done` →
   telemetride `kd`. Durum tabanlı: kaybolan paketi sonraki tamamlar.
@@ -944,12 +949,24 @@ bir kopyası diğer tekneye de gider (önemsiz).
 - `sim.launch.py link:=true`: `peers` profillerden (127.0.0.1, profilin `udp_port`'u).
 - GCS `kd` alanını `tasks_done` olarak okur (ekranda gösterme sonra).
 
-**Sıradaki:** 12b navigator `start_after: azure:task1` (ön kontrolden sonra, diğer tekne o
-görevi bitirene kadar nötrde `WAIT_PEER`; sinyal gelmezse GCS'den elle başlatılır, kendiliğinden
-başlamaz). 12c Gazebo: Azure task1 → marina; Marine Azure'un task1'ini bekleyip task1 → marina;
-ikisi farklı görevdeyken her birine ayrı noktaya rally; `fleet_report.py` (bekleme gecikmesi,
-iki tekne arası en yakın mesafe). Diğer tekneyi planlayıcıda hareketli engel saymak, en yakın
-mesafe ölçülünce gerekirse.
+**Parça 1 ölçümü (2 Aralık):** TEKNOFEST dünyasında `boats:=azure,marine link:=true`:
+`/marine/peers` Azure'u verdi (number 1, link udp, konum, yön, görev). İki köprü birbirini duyuyor.
+
+**Parça 2 yazıldı (2 Aralık):**
+- `roboboat.start_after: azure:task1` (MissionConfig.start_after): ön kontrolden sonra da
+  WAIT_START'ta nötr kalır, durum `WAIT_PEER`; koşu süresi saymaz. Navigator `peers`'ı dinler,
+  Azure'un `tasks_done`'ında task1 görünce `release()`: log `IVC: azure finished task1 (rfd): our
+  turn`. Sinyal gelmezse GCS `set_task` ile elle başlatılır (kendiliğinden başlamaz); `set_task
+  WAIT_START` yine bekletir.
+- Launch: `follow:=task1` (link:=true ister): ilk tekneden sonrakiler ilk teknenin task1'ini
+  bekler.
+- `ws/tools/fleet_report.py BAG`: her teknenin görev sırası ve süreleri, Azure'un task1'den
+  çıkışı ile Marine'in kalkışı arasındaki gecikme, iki tekne arası en yakın mesafe (ne zaman,
+  hangi görevlerde).
+
+**Sıradaki, parça 3:** Gazebo: Azure task1 → marina; Marine Azure'un task1'ini bekleyip task1 →
+marina; ikisi farklı görevdeyken her birine ayrı noktaya rally. Diğer tekneyi planlayıcıda
+hareketli engel saymak, en yakın mesafe ölçülünce gerekirse.
 
 ### Adım 12. Task 2: Emergency Response Sprint, Core (Gazebo)
 - Yeşil numaralı RoboBuoy'dan başla, doğru renkteki Polyform şamandıranın etrafında tur, çıkış

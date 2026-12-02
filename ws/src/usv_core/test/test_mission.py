@@ -207,3 +207,20 @@ def test_finished_tasks_in_order_once_skipped_too():
     assert m.finished() == ['rally', 'long', 'gone', 'next']
     m.jump('WAIT_START')
     assert m.finished() == []
+
+
+def test_start_after_waits_for_the_other_boat():
+    rec = []
+    m = MissionManager(MissionConfig(plan=('a',), start_after='azure:task1'),
+                       {'a': factory(2, rec)})
+    run(m, 0, 5)
+    assert m.phase == 'WAIT_START' and m.shown() == 'WAIT_PEER' and rec == []
+    assert m.run_started is None                          # the run time has not begun
+    m.release(now=5.5)                                    # azure said task1 finished
+    trace = run(m, 6, 10)
+    assert phases(trace) == ['a', HOME] and m.run_started == 6
+    assert ('released' in [k for _, k, _ in m.events]) and m.shown() == HOME
+    m.jump('WAIT_START')                                  # GCS: start over, wait again
+    assert m.shown() == 'WAIT_PEER'
+    m.jump('a', now=11)                                   # GCS: start it by hand
+    assert run(m, 11, 11)[0][1] == 'a'

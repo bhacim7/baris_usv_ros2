@@ -131,6 +131,17 @@ def test_mission_from_parameters():
         pass
 
 
+def test_start_after_from_parameters():
+    from usv_nodes.navigator_io import mission_config_from, parse_start_after
+    assert mission_config_from(lambda k, d: d)[1].start_after == ''
+    _, cfg = mission_config_from(lambda k, d: ' azure : task1 ' if k == 'roboboat.start_after'
+                                 else d)
+    assert cfg.start_after == 'azure:task1'
+    for bad in ('azure', 'azure:', ':task1', 'a:b:c'):
+        with pytest.raises(ValueError):
+            parse_start_after(bad)
+
+
 def test_safe_passage_settings_from_yaml_and_override():
     from usv_core.safe_passage_task import SafePassageConfig
     from usv_nodes.navigator_io import safe_passage_config_from

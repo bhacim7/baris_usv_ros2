@@ -118,6 +118,10 @@ class RoboBoatNavigator(NavigatorBase):
         """Return the tasks still to come (the mission manager's), [] for the readiness run."""
         return self.run.upcoming() if hasattr(self.run, 'upcoming') else []
 
+    def shown(self):
+        """Return the phase for the GCS (WAIT_PEER while the other boat goes first)."""
+        return self.run.shown() if hasattr(self.run, 'shown') else self.run.phase
+
     def finished(self):
         """Return the tasks the run has finished with (mission manager), [] for readiness."""
         return self.run.finished() if hasattr(self.run, 'finished') else []
@@ -136,7 +140,7 @@ class RoboBoatNavigator(NavigatorBase):
         except Exception as e:
             self.log(f'Iteration failed: {e}')
             self.mixer.neutral()
-        self.status['current_task'] = self.run.phase
+        self.status['current_task'] = self.shown()
         self.status.update(self._status_common())
         return self.mixer.last
 

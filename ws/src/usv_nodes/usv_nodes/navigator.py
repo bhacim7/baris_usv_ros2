@@ -18,6 +18,8 @@ Both share the GCS services, manual / auto and the emergency latch (usv_core.nav
        /usv/map           usv_interfaces/LandmarkArray  world map (mapper), roboboat
        /usv/detections    usv_interfaces/DetectionArray camera frames (perception), roboboat
        /usv/relay_state   std_msgs/Int8              -1 unknown, 0 off, 1 on
+       /usv/peers         usv_interfaces/Peer        the other boat (telemetry_bridge),
+                                                     roboboat.start_after only
   out  /usv/thrusters/pwm usv_interfaces/ThrusterPwm every cycle (loop_hz, 25 Hz)
        /usv/nav_status    usv_interfaces/NavStatus   status_hz (10 Hz)
        /usv/mission/waypoints  WaypointArray, latched, on start and on every change
@@ -62,7 +64,7 @@ from usv_core.marina_task import MarinaTask
 from usv_core.safe_passage_task import SafePassage
 from usv_core.safety import preflight_ready
 from usv_core.teknofest_navigator import TeknofestNavigator
-from usv_interfaces.msg import (BuoyArray, DetectionArray, LandmarkArray, NavStatus,
+from usv_interfaces.msg import (BuoyArray, DetectionArray, LandmarkArray, NavStatus, Peer,
                                 TaskReport, TaskRequest, ThrusterPwm, Waypoint,
                                 WaypointArray)
 from usv_interfaces.srv import SetTargetColor, SetTask, SetWaypoint
@@ -151,6 +153,10 @@ class NavigatorNode(Node):
             self.create_subscription(TaskRequest, 'task_request', self.on_task_request, 10)
             # What the run reports (gates passed, points reached): to the GCS, RoboCommand
             self.report_pub = self.create_publisher(TaskReport, 'task_report', 10)
+        if self.roboboat and self.mission_name == 'roboboat_2027' and \
+                self.nav.run.cfg.start_after:
+            # Two boats (step 11b): wait until the other one says it finished a task
+            self.create_subscription(Peer, 'peers', self.on_peer, 10)
 
         self.pwm_pub = self.create_publisher(ThrusterPwm, 'thrusters/pwm', 10)
         self.status_pub = self.create_publisher(NavStatus, 'nav_status', 10)
@@ -173,6 +179,10 @@ class NavigatorNode(Node):
                 f'navigator: RoboBoat 2027 mission, plan {list(m.cfg.plan)}, task timeout '
                 f'{m.cfg.task_timeout_s:.0f} s, run timeout {m.cfg.run_timeout_s:.0f} s, '
                 f'boat can: {", ".join(sorted(m.capabilities)) or "nothing extra"}')
+            if m.cfg.start_after:
+                boat, task = m.cfg.start_after.split(':')
+                self.get_logger().info(f'IVC: waiting for {boat} to finish {task} before '
+                                       'starting (WAIT_PEER; set_task starts it by hand)')
         elif self.roboboat:
             run = self.nav.run
             self.get_logger().info(
@@ -214,6 +224,15 @@ class NavigatorNode(Node):
             params.update(lat=msg.latitude, lon=msg.longitude)
         self.nav.request(Request(msg.task, urgent=msg.urgent, params=params,
                                  source=msg.source, request_id=msg.request_id))
+
+    def on_peer(self, msg):
+        m = self.nav.run
+        if not m.waiting:
+            return
+        boat, task = m.waiting.split(':')
+        if msg.name == boat and task in msg.tasks_done:
+            self.get_logger().info(f'IVC: {boat} finished {task} ({msg.link}): our turn')
+            m.release(self.now_s())
 
     def on_detections(self, msg):
         self.perception.detections, self.perception.detections_time = \
