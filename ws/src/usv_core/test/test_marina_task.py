@@ -110,7 +110,8 @@ class World:
         self.map.add_frame(ctx.detections, ctx.now)
         ctx.landmarks = self.map.snapshot()
 
-    def run(self, seconds=200.0, dt=0.04):
+    def run(self, seconds=200.0, dt=0.04, stop=None):
+        """Run the task; stop(world) -> True ends it early (after that step)."""
         ctx, state = self.ctx, RUNNING
         self.task.start(ctx)
         while ctx.now < seconds:
@@ -121,7 +122,7 @@ class World:
             state, cmd = self.task.step(ctx)
             if self.task.phase == 'hold':
                 self.held.append(self.centre())
-            if state != RUNNING:
+            if state != RUNNING or (stop is not None and stop(self)):
                 break
             fwd, yaw = cmd or (1500, 0)
             rate = max(-60.0, min(60.0, yaw * 0.25))
@@ -196,3 +197,21 @@ def test_from_far_off_as_after_task1():
     """From 55 m off (full_s1: the marina 50 m on from Task 1's EXIT the boat stayed put)."""
     state, w = run(((-40.0, -40.0), 140.0), MarinaConfig(hint=(-0.3, 52.5)))
     check(state, w)
+
+
+def test_told_to_leave_in_the_bay_it_backs_out_first():
+    """An urgent rally while docked: out of the bay before anything else (decided 12-02)."""
+    w = World(((0.0, -10.0), 0.0), MarinaTask(CFG, MarinaConfig()))
+    seen = {}
+
+    def step(w):
+        if w.task.phase == 'hold' and 'told' not in seen:
+            assert not w.task.safe_to_leave()
+            w.task.leave()
+            seen['told'] = w.ctx.now
+        if 'told' in seen and w.task.safe_to_leave():
+            return True
+    w.run(seconds=120.0, stop=step)
+    assert 'told' in seen and w.task.phase == 'find' and w.gap > 0.05
+    _, out = w.task._bay_local(w.ctx, w.task._centre(w.ctx))
+    assert out > FINGER_M + 1.0                           # clear of the fingers

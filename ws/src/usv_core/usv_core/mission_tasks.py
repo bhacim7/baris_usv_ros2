@@ -3,8 +3,8 @@ The first tasks of the 2027 mission manager (step 6c): rally, hold, home.
 
   rally  go to a point and keep station there (2027 Task 5 Core: "rally at the GPS point
          RoboCommand gives"). Parameters lat, lon (degrees); hold_s (optional, s): DONE
-         after holding that long, else it holds until the manager moves on (the next
-         request, the task's or the run's timeout)
+         after holding that long (factories' default: RALLY_HOLD_S); 0 = it holds until
+         the manager moves on (the next request, the task's or the run's timeout)
   hold   keep station where the boat is when the task starts
   home   back to where the run started (memory start_xy) and keep station there: what
          the boat does when nothing is left or time is up (decided 2026-11-11)
@@ -23,6 +23,9 @@ from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.world_map import enu
 
 HOLD_M = 2.0
+# A rally holds its point this long, then the interrupted task goes on (decided 2026-12-02;
+# nothing says the judges will send an end)
+RALLY_HOLD_S = 15.0
 LEAVE_M = 4.0
 
 
@@ -127,8 +130,13 @@ class Refused:
         return self.why
 
 
-def factories(cfg, drive=None):
-    """Return {name: factory(params)} for rally and hold, and the home factory."""
+def factories(cfg, drive=None, rally_hold_s=RALLY_HOLD_S):
+    """
+    Return {name: factory(params)} for rally and hold, and the home factory.
+
+    A rally holds its point rally_hold_s once there unless the request says how long
+    (hold_s), then the task it interrupted goes on.
+    """
     def rally(params):
         try:
             lat, lon = float(params['lat']), float(params['lon'])
@@ -136,7 +144,7 @@ def factories(cfg, drive=None):
             return Refused('rally needs lat and lon')
         if not (math.isfinite(lat) and math.isfinite(lon)):
             return Refused('rally needs lat and lon')
-        return Rally(cfg, lat, lon, float(params.get('hold_s', 0.0)), drive)
+        return Rally(cfg, lat, lon, float(params.get('hold_s', rally_hold_s)), drive)
 
     def hold(params):
         return Hold(cfg, None, float(params.get('hold_s', 0.0)), drive=drive)

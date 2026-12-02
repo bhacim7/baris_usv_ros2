@@ -157,3 +157,38 @@ def test_jump_and_unknown_plan_tasks():
         assert False, 'a plan task without a factory must be refused'
     except ValueError:
         pass
+
+
+class Bay:
+    """A task that must get out of somewhere before it can be dropped."""
+
+    def __init__(self, params=None):
+        self.inside, self.leaving = True, False
+
+    def start(self, ctx):
+        pass
+
+    def step(self, ctx):
+        if self.leaving:
+            self.inside = False
+        return RUNNING, (1500, 0)
+
+    def safe_to_leave(self):
+        return not self.inside
+
+    def leave(self):
+        self.leaving = True
+
+
+def test_an_urgent_request_waits_until_the_task_is_clear_to_leave():
+    m = MissionManager(MissionConfig(plan=('bay',)), {'bay': Bay, 'rally': factory(5, [])})
+    ctx = RunContext(now=0.0)
+    m.step(ctx, True)
+    assert m.request(Request('rally', urgent=True), now=1.0)
+    assert m.phase == 'bay' and m.current[1].leaving       # told to get out, still in
+    ctx.now = 2.0
+    m.step(ctx, True)                                       # gets out this step
+    ctx.now = 3.0
+    m.step(ctx, True)
+    assert m.phase == 'rally' and [r.task for r, _ in m.stack] == ['bay']
+    assert [k for _, k, _ in m.events].count('request_deferred') == 1

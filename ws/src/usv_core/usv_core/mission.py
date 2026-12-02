@@ -11,7 +11,9 @@ TaskRequest), some of them urgent (2027 Task 4 delivery, Task 5 rally):
   plan        the tasks of the mission, in order (course file: mission roboboat_2027)
   request     a task asked during the run; urgent: the current task is put aside (pushed
               on a stack) and the new one starts now; not urgent: it runs when the current
-              task ends, before the rest of the plan
+              task ends, before the rest of the plan. A task that has safe_to_leave() and
+              says False (the marina, in a bay) is told leave() and the urgent one waits
+              until it is clear (decided 2026-12-02: out of the bay first)
   resume      a task put aside starts again from its beginning (start() once more) with
               the run's shared memory, so it can skip what it had already done (decided
               with Baris, 2026-11-11: resuming mid-step would be written, and go wrong,
@@ -110,6 +112,7 @@ class MissionManager:
         self.events = []
         self.reports = []                 # (task, report dict) since the navigator last took
         self._start_pending = False
+        self.deferred = None              # an urgent request waiting for the task to get clear
 
     # ------------------------------------------------------------------ outside
     def request(self, req, now=None):
@@ -127,16 +130,30 @@ class MissionManager:
             (self.queue.appendleft if req.urgent else self.queue.append)(req)
             return True
         if req.urgent:
-            if self.current is not None and self.phase != HOME:
-                self.stack.append(self.current)
-                self._event(now, 'task_suspended', task=self.phase)
-                self.log(f'{self.phase} put aside for urgent {req.task}')
-            self._begin(req, now)
+            task = self.current[1] if self.current is not None else None
+            if task is not None and self.phase != HOME and \
+                    not getattr(task, 'safe_to_leave', lambda: True)():
+                # In a spot it cannot simply be dropped in (the marina: in a bay): it gets out
+                # first, the urgent one starts once it is (step)
+                self.deferred = req
+                task.leave()
+                self._event(now, 'request_deferred', task=req.task, behind=self.phase)
+                self.log(f'{req.task} waits until {self.phase} is clear to leave')
+                return True
+            self._interrupt(req, now)
         else:
             self.queue.append(req)
             if self.phase == HOME:        # nothing was left: do it now
                 self._advance(now)
         return True
+
+    def _interrupt(self, req, now, ctx=None):
+        """Put the current task aside (not HOME) and begin the urgent request."""
+        if self.current is not None and self.phase != HOME:
+            self.stack.append(self.current)
+            self._event(now, 'task_suspended', task=self.phase)
+            self.log(f'{self.phase} put aside for urgent {req.task}')
+        self._begin(req, now, ctx)
 
     def _refusal(self, name):
         if name not in self.factories:
@@ -202,6 +219,10 @@ class MissionManager:
             self._event(now, 'run_timeout', task=self.phase)
             self.log(f'Run time is up ({self.cfg.run_timeout_s:.0f} s): going home')
             self._go_home(now, 'run_timeout', ctx)
+        if self.deferred is not None and \
+                getattr(self.current[1], 'safe_to_leave', lambda: True)():
+            req, self.deferred = self.deferred, None
+            self._interrupt(req, now, ctx)
         req, task = self.current
         state, command = task.step(ctx)
         for report in getattr(task, 'take_reports', lambda: [])():

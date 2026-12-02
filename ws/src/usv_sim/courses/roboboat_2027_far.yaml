@@ -84,7 +84,7 @@ missions:
   # are skipped ("not written yet"); requests come from RoboCommand through the GCS
   roboboat_2027:
     roboboat.mission: roboboat_2027
-    roboboat.plan: [task1, marina, task5, task2]
+    roboboat.plan: [task1, marina, task2]   # Task 5 is asked by RoboCommand at any time
     roboboat.safe_passage.entry_hint: '11,0'  # from the competition start, seen from the shore
     roboboat.marina.hint: '34,-75'      # 4 m before bay 2, from the competition start
   # The marina on its own (roadmap step 10), from the marina start

@@ -889,6 +889,21 @@ yeniden başlama. Test: 55 m öteden ipucuyla yanaşma. Task 1 benzetimde birebi
 - Advanced (yangın: kırmızı pencereye su) ve Disruptive (ışık dizisi, top) Adım 7'den sonra.
 
 ### Adım 11. Task 5: Dynamic Response, Core (Gazebo)
+
+**Task 1 + marina art arda (`full_s2`, 2 Aralık):** Task 1 161 s (iki tur, yanlış 0, en yakın 1,13 m);
+marinaya 54 m, 65 m'lik yolla durmadan; bölme 2'de 11,3 s, sapma ±0,06 m, temas yok.
+
+**Kararlar (Barış, 2 Aralık):** toplandıktan sonra 15 s bekleyip kaldığı göreve dönsün
+(`roboboat.rally_hold_s`; istek bir süre verirse o); `task5` plandan çıktı (plan `task1, marina,
+task2`: Task 5 hakemin istediği an gelir); bölmedeyken gelen acil istek, tekne bölmeden çıkınca
+başlar.
+
+**11a yazıldı (2 Aralık):** görev yöneticisi, kesilmesi güvenli olmayan göreve (`safe_to_leave()`
+False) `leave()` der, acil isteği o hazır olunca başlatır; marina bölmedeyse tornistanla çıkar
+(yanaşmayı bitirdiyse görev biter, bitirmediyse sonra baştan). `ws/tools/rally_report.py`:
+görev sırası (kenara konan ve devam eden), her toplanmada varış süresi ve beklerken noktaya en
+uzak mesafe. Gazebo'da Task 1'in geçişinde ve marinada bölmedeyken birer istekle denenecek.
+
 - Sürüş tarafı yazılı (`rally`, yerinde durma; 6c). Kalan: Task 1 ya da marina sürerken gelen
   toplanma isteğinde araya girip sonra devam etmenin uçtan uca denenmesi (GCS "Judges' task
   (test)" ile), varış raporu, yerinde durmanın Gazebo'da ölçülmesi (2 m / 4 m bandı tahmin).

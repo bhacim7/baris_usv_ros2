@@ -113,3 +113,15 @@ def test_mission_goes_home_after_an_urgent_rally():
     assert m.phase == HOME                                # rally done, home again
     _, track = sail(step, ctx, 60.0)
     assert math.dist(track[-1], (0.0, 0.0)) < 4.5         # back where the run started
+
+
+def test_a_rally_holds_15_s_unless_told_otherwise():
+    written, _ = factories(CFG)
+    lat, lon = latlon(0.0, 0.0, *ORIGIN)
+    task = written['rally']({'lat': lat, 'lon': lon})
+    assert task.hold_s == 15.0
+    assert written['rally']({'lat': lat, 'lon': lon, 'hold_s': '4'}).hold_s == 4.0
+    ctx = ctx_at((0.0, 0.0))
+    task.start(ctx)
+    states, _ = sail(task.step, ctx, 30.0)
+    assert states[-1] == DONE and 15.0 <= ctx.now < 16.0

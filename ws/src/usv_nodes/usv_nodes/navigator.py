@@ -110,7 +110,8 @@ class NavigatorNode(Node):
             capabilities = [c for c in str(lookup('boat_capabilities', '')).split(',') if c]
             mission = None
             if self.mission_name == 'roboboat_2027':
-                written, home = mission_task_factories(self.cfg, self.drive_cfg)
+                written, home = mission_task_factories(
+                    self.cfg, self.drive_cfg, float(lookup('roboboat.rally_hold_s', 15.0)))
                 passage_cfg = safe_passage_config_from(lookup)
                 written['task1'] = lambda params: SafePassage(
                     self.cfg, passage_cfg, self.drive_cfg, self.get_logger().info)

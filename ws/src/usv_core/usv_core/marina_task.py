@@ -23,6 +23,9 @@ Task 3, Navigate the Marina, Core (RoboBoat 2027, step 10): dock in the free bay
   hold      hold_s still in the bay (decided 2026-12-02: 5 s), the docking reported
   out       astern, straight out, until clear of the fingers; done
 
+An urgent request (a rally) while in the bay waits: the mission manager calls leave(), the
+boat backs out, then the request takes over; the task starts over later (find).
+
 The hull's real length is used here (1.18 m, decided 2026-12-02); the 1.7 m kept round
 buoys elsewhere would not fit the 2 m bay. ROS-free, unit tested (test/test_marina_task.py).
 """
@@ -44,6 +47,7 @@ OUT_CLEAR_M = 1.5             # backed out until the hull's centre is this far p
 OUT_MAX_S = 15.0
 LOOK_FIELD_M = 25.0           # the marina is looked for this near the hint
 DOCK_LOOKAHEAD_M = 1.2
+IN_BAY = ('dock', 'hold', 'retry', 'out')    # phases it must not be dropped in
 LEG_M = 20.0                  # far goals are planned to in legs this long
 NO_WAY_S = 10.0               # no path this long: DriveTo round the obstacles instead
 SCAN_M = 7.0                  # stopped this far off what is seen of the marina to look at it
@@ -102,6 +106,7 @@ class MarinaTask:
                               leg_m=LEG_M, open_cost=0.0)
         self.fallback = None          # DriveTo while side_path finds no way
         self.follower = PathFollower(self.cfg, DOCK_LOOKAHEAD_M)
+        self.leaving = self._leave_now = False
         self._enter(ctx, 'find')
 
     def step(self, ctx):
@@ -110,7 +115,21 @@ class MarinaTask:
         self.placer.update(ctx)
         self.view = marina_model.view(self._landmarks(ctx), ctx.boat_xy) or self.view
         self.cover.look(ctx.now, ctx.boat_xy, ctx.heading)
+        if self._leave_now:
+            self._leave_now = False
+            self._enter(ctx, 'out')
         return getattr(self, '_' + self.phase)(ctx)
+
+    def safe_to_leave(self):
+        """Return False while in or at a bay (the mission manager waits for leave())."""
+        return self.phase not in IN_BAY
+
+    def leave(self):
+        """Get out of the bay for an urgent task: astern now, then wait in find."""
+        self.leaving = True
+        if self.phase in ('dock', 'hold', 'retry'):
+            self.phase = 'out'                # entered at the next step
+            self._leave_now = True
 
     def take_reports(self):
         out, self.reports = self.reports, []
@@ -273,6 +292,9 @@ class MarinaTask:
 
     def _out(self, ctx):
         self._measure(ctx)
+        if self._out_done(ctx) and self.leaving and 'held_s' not in self.result:
+            self._enter(ctx, 'find')          # clear: the urgent task takes over
+            return RUNNING, None
         if self._out_done(ctx):
             return (DONE if 'held_s' in self.result else SKIPPED), None
         return RUNNING, (BACK_PWM, 0)
