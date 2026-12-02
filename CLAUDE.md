@@ -56,8 +56,10 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   düzeltmesi (D8, R3.5; yalnız 2027 görevinde; `5b00236`); sp3_* üçü temiz, Core tamam. 9e
   (Advanced/Disruptive; `419af65`) ölçüldü: dört koşu bitti, temas 0, yalnız `sa_l9`'da bir
   şamandıra yanlış tarafta. Task 1'in açıkları: docs/roboboat-2027.md Adım 9 sonu.
-- **Barış 1 Aralık'ta geliştirmeyi durdurdu: "devam edelim" diyene kadar kod yazma.** Sonra
-  konuşulacak: Task 1'in açıkları mı (önce EXIT arama), Adım 10 (marina Core) analizi mi.
+- 2 Aralık: EXIT aramada bir deneme ölçülüp geri alındı (fark yok; el kitabını bekler). Kalıcı
+  araçlar: `ws/tools/dev/passage_replay.py`, `ws/tools/dev/passage_sim.py` (A/B için kodu ayrı
+  bir klasöre kopyala: araçlar `ws/src`'yi kendi yerlerinden bulur). Sıradaki: Adım 10 marina
+  Core analizi (Barış onaylayınca).
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.
 - Ana makinede (Claude) çekirdek testleri: `~/gcs-venv/bin/python` (numpy, pytest var; cv2

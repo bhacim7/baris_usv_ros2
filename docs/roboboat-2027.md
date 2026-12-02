@@ -783,6 +783,19 @@ renk değiştirdi) ve tekne değişen renklere göre doğru taraftan geçti.
 5. Az ölçüm: düzen başına tek koşu; seed çeşitliliği yalnız kaba benzetimde.
 6. Readiness'ta D8 açılsın mı (Barış'ın kararı; `map_drift:=true` ile ölçülür).
 
+**EXIT arama, ilk deneme (2 Aralık; geri alındı).** Kayıtlar (`sa_l4`, `sa_l9`, `sd_l4`) oynatıldı
+(`ws/tools/dev/passage_replay.py`): EXIT yer değiştirince keşif, alan boyunca ileriyi ödüllendirdiği
+için tekneyi eski EXIT'in 9-10 m ötesine götürüyor, yeni EXIT ise alanın ucunda yanda kalıyor.
+Ödülü bilinen son şamandıranın 4 m ötesinde kesmek benzetimde (`ws/tools/dev/passage_sim.py`, 300'er
+koşu, GPS 0,5 m; sayılan yanlış / temas) Advanced'i iyileştirdi (15/1 → 8/0), Disruptive'i
+kötüleştirdi (15/5 → 21/1), Core'u bozdu (0/0 → 2/0); 8 m ile 12/1, 18/3, 0/0; aynı dört
+düzende geçiş süresi değişmedi. Toplamda fark yok: geri alındı. Benzetimin üreteci yeni EXIT'i
+kendi tahminimizle seçiyor (alanın ucundaki bir sönük şamandıra); EXIT'in nasıl değiştiğini el
+kitabı söyleyecek, arama ona göre yazılmalı. O zamana kadar açık 1 bilinen sınır olarak kalır.
+
+Araçlar: `passage_replay.py` (kaydı görev koduna yeniden verir, her an ne düşündüğünü yazar),
+`passage_sim.py` (kaba benzetimde yüzlerce koşu: iki sürümü aynı düzen ve gürültüde karşılaştırmak).
+
 ### Adım 10. Task 3 marina, Core (Gazebo)
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne
