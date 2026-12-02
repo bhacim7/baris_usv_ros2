@@ -919,6 +919,38 @@ kitabında bakılacak (§9).
   (test)" ile), varış raporu, yerinde durmanın Gazebo'da ölçülmesi (2 m / 4 m bandı tahmin).
 - Advanced/Disruptive (iki tekne birlikte rozet) 2027 protokolü ve rozet seviyeleri belli olunca.
 
+### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
+
+**Karar (Barış, 2 Aralık):** iki tekneli denemede ilk başlayan tekne "ilk görevimi bitirdim"
+diye yayınlasın, diğeri bunu duyunca başlasın (jüri tekneler arası haberleşmeyi görmek
+istiyor); tekneler birbirinin konumunu da bilsin, haberleşmeyi doldurmuyorsa. Yavaşlık sorun
+değil.
+
+**Maliyet:** konum için ek bayt yok. RFD tek kanal; iki tekne zaten 0,3 s'de bir telemetri
+yayınlıyor (`la lo h k kq`, ~330 B, tekne başına ~1,1 kB/s, 57600 baud'un ~%19'u) ve diğer tekne
+bunu duyuyor. Eklenen tek alan `kd` (bitirilen görevler, ~15 B): +%1. Ubiquiti'de telemetrinin
+bir kopyası diğer tekneye de gider (önemsiz).
+
+**12a yazıldı (2 Aralık):**
+- Görev yöneticisi `finished()`: bitirilen görevler sırayla (atlanan da sayılır: tekne o
+  görevin alanından çıkmıştır; kesilip devam eden bir kez). `NavStatus.tasks_done` →
+  telemetride `kd`. Durum tabanlı: kaybolan paketi sonraki tamamlar.
+- `gcs_link.Peers`: diğer teknenin telemetrisinden konum, yön, görev, bitirdikleri, kalanlar;
+  iki linkten gelen kopya `NewestFilter` ile elenir. `parse_peer('name=number[@host:port]')`.
+- `telemetry_bridge`: `peers` parametresi (filonun hepsi, kendisi numarasıyla atlanır);
+  Ubiquiti'de telemetri GCS'ye ve diğer teknelere; diğer teknenin her yeni paketi `peers`
+  topic'inde (`usv_interfaces/Peer`). Loglar: `IVC: telling the other boats task1 finished`,
+  `IVC: azure says task1 finished (rfd)`.
+- `sim.launch.py link:=true`: `peers` profillerden (127.0.0.1, profilin `udp_port`'u).
+- GCS `kd` alanını `tasks_done` olarak okur (ekranda gösterme sonra).
+
+**Sıradaki:** 12b navigator `start_after: azure:task1` (ön kontrolden sonra, diğer tekne o
+görevi bitirene kadar nötrde `WAIT_PEER`; sinyal gelmezse GCS'den elle başlatılır, kendiliğinden
+başlamaz). 12c Gazebo: Azure task1 → marina; Marine Azure'un task1'ini bekleyip task1 → marina;
+ikisi farklı görevdeyken her birine ayrı noktaya rally; `fleet_report.py` (bekleme gecikmesi,
+iki tekne arası en yakın mesafe). Diğer tekneyi planlayıcıda hareketli engel saymak, en yakın
+mesafe ölçülünce gerekirse.
+
 ### Adım 12. Task 2: Emergency Response Sprint, Core (Gazebo)
 - Yeşil numaralı RoboBuoy'dan başla, doğru renkteki Polyform şamandıranın etrafında tur, çıkış
   şamandırasına süratle git. "Doğru renk" nereden geliyor belli değil (el kitabı): şimdilik

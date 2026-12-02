@@ -20,6 +20,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/LandmarkArray.msg"
   "msg/TaskRequest.msg"
   "msg/TaskReport.msg"
+  "msg/Peer.msg"
   "srv/SetWaypoint.srv"
   "srv/SetTask.srv"
   "srv/SetTargetColor.srv"

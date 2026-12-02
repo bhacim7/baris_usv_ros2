@@ -12,3 +12,7 @@
     udp_listen_port: 15601    # set from the boat profile
     serial_port: ''           # RFD900x, e.g. /dev/ttyUSB0 on the Jetson; '' = none
     serial_baud: 57600
+    peers: ''                 # the fleet, 'name=number[@host:port],...' (this boat is left
+                              # out by its number): the other boat's telemetry comes in on
+                              # `peers` and ours also goes to its Ubiquiti end (step 12);
+                              # sim.launch.py fills it from the boat profiles

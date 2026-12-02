@@ -118,6 +118,10 @@ class RoboBoatNavigator(NavigatorBase):
         """Return the tasks still to come (the mission manager's), [] for the readiness run."""
         return self.run.upcoming() if hasattr(self.run, 'upcoming') else []
 
+    def finished(self):
+        """Return the tasks the run has finished with (mission manager), [] for readiness."""
+        return self.run.finished() if hasattr(self.run, 'finished') else []
+
     def set_waypoint(self, index, lat, lon):
         self.log(f'GPS point {index} ignored: RoboBoat tasks are found on the map')
 

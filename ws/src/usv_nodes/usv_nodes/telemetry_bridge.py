@@ -28,9 +28,18 @@ every packet goes over both (RoboBoat 2027, step 5a):
 Reports: the run's (task_report, usv_interfaces/TaskReport) go out as report packets
 (gcs_link.report_packet) beside the telemetry, resent until the GCS acks them.
 
+Boat to boat (2027 step 12): the telemetry also goes to the other boats' Ubiquiti ends
+(peers; over the RFD they hear it anyway, one channel), and theirs comes in: each new
+packet from another boat is published on `peers` (usv_interfaces/Peer): where it is, what
+it does, what it has finished with (kd: the navigator waits on it, start_after). No extra
+packet on the air: the telemetry is the message.
+
 Subscribes: nav_status, thrusters/pwm, fix, heading, speed, relay_state, perception/fps,
-mission/waypoints. Links: udp_listen_port / gcs_host:gcs_port (Ubiquiti; empty gcs_host
-= off) and serial_port at serial_baud (RFD; empty = off).
+mission/waypoints. Publishes: task_request, peers. Links: udp_listen_port /
+gcs_host:gcs_port and the peers' addresses (Ubiquiti; off when there is neither) and
+serial_port at serial_baud (RFD; empty = off). peers: 'name=number[@host:port],...', every
+boat of the fleet (this one is left out by its number), e.g.
+azure=1@192.168.1.11:15601,marine=2@192.168.1.12:15602.
 """
 
 import math
@@ -44,7 +53,8 @@ from sensor_msgs.msg import NavSatFix
 from std_msgs.msg import Float32, Int8
 from std_srvs.srv import SetBool, Trigger
 from usv_core import gcs_link
-from usv_interfaces.msg import NavStatus, TaskReport, TaskRequest, ThrusterPwm, WaypointArray
+from usv_interfaces.msg import (NavStatus, Peer, TaskReport, TaskRequest, ThrusterPwm,
+                                WaypointArray)
 from usv_interfaces.srv import SetTargetColor, SetTask, SetWaypoint
 
 
@@ -57,11 +67,24 @@ class TelemetryBridge(Node):
         self.period = float(p('broadcast_s', 0.3).value)
         self.wp_refresh = float(p('waypoint_refresh_s', 10.0).value)
         links = []
-        gcs_host = p('gcs_host', '').value
-        if gcs_host:
+        fleet, addresses = {}, []
+        for entry in str(p('peers', '').value).split(','):
+            if not entry.strip():
+                continue
             try:
-                links.append(gcs_link.UdpLink(p('udp_listen_port', 15601).value,
-                                              [(gcs_host, p('gcs_port', 15600).value)]))
+                name, number, address = gcs_link.parse_peer(entry)
+            except ValueError as e:
+                self.get_logger().error(f'peers: {e}; left out')
+                continue
+            if number != self.boat:
+                fleet[number] = name
+                if address is not None:
+                    addresses.append(address)
+        gcs_host = p('gcs_host', '').value
+        udp_to = ([(gcs_host, p('gcs_port', 15600).value)] if gcs_host else []) + addresses
+        if udp_to:
+            try:
+                links.append(gcs_link.UdpLink(p('udp_listen_port', 15601).value, udp_to))
             except OSError as e:
                 self.get_logger().error(f'Ubiquiti link: {e}; going on without it')
         serial_port = p('serial_port', '').value
@@ -77,6 +100,8 @@ class TelemetryBridge(Node):
         self.q = 0
         self.waypoints, self.wp_sent, self.wp_sent_t, self.wp_cycle = {}, {}, 0.0, 0
         self.acked = -1
+        self.peers = gcs_link.Peers(self.boat, fleet)
+        self.told = []                # our finished tasks, as last logged
 
         self.create_subscription(NavStatus, 'nav_status', self.on_status, 10)
         self.create_subscription(ThrusterPwm, 'thrusters/pwm', self.on_pwm, 10)
@@ -89,6 +114,7 @@ class TelemetryBridge(Node):
         self.create_subscription(WaypointArray, 'mission/waypoints', self.on_waypoints,
                                  latched)
         self.task_pub = self.create_publisher(TaskRequest, 'task_request', 10)
+        self.peer_pub = self.create_publisher(Peer, 'peers', 10)
         # The run's reports: sent to the GCS with the telemetry, resent until it acks them
         self.reports = gcs_link.ReportSender()
         self.create_subscription(TaskReport, 'task_report', self.on_report, 10)
@@ -106,6 +132,9 @@ class TelemetryBridge(Node):
         names = ', '.join(link.name for link in self.links.links) or 'NONE'
         self.get_logger().info(f'telemetry_bridge: boat {self.boat}, links {names}, '
                                f'telemetry every {self.period:.1f} s on each')
+        if self.peers.names:
+            heard = ', '.join(f'{n} ({k})' for k, n in sorted(self.peers.names.items()))
+            self.get_logger().info(f'IVC: listening to {heard}')
 
     # ------------------------------------------------------------------ boat state
     def on_status(self, m):
@@ -114,7 +143,11 @@ class TelemetryBridge(Node):
                           advised_course=m.advised_course_deg, angle_error=m.angle_error_deg,
                           control_error=m.control_error_deg, target_color=m.target_color,
                           target_color_source=m.target_color_source,
-                          task_queue=list(m.task_queue))
+                          task_queue=list(m.task_queue), tasks_done=list(m.tasks_done))
+        new = [t for t in m.tasks_done if t not in self.told]
+        if new and self.peers.names:
+            self.get_logger().info(f'IVC: telling the other boats {", ".join(new)} finished')
+        self.told = list(m.tasks_done)
 
     def on_pwm(self, m):
         self.state['pwm'] = {'rear_left': m.rear_left, 'rear_right': m.rear_right,
@@ -138,11 +171,25 @@ class TelemetryBridge(Node):
     def on_waypoints(self, m):
         self.waypoints = {w.index: (w.latitude, w.longitude) for w in m.waypoints}
 
+    def on_peer(self, link, obj):
+        peer = self.peers.take(obj, time.monotonic())
+        if peer is None:
+            return
+        for task in peer['new_done']:
+            self.get_logger().info(f'IVC: {peer["name"]} says {task} finished ({link})')
+        msg = Peer(number=peer['number'], name=peer['name'], link=link,
+                   latitude=float(peer['lat']), longitude=float(peer['lon']),
+                   heading_deg=float(peer['heading']), task=peer['task'],
+                   tasks_done=peer['done'], task_queue=peer['left'])
+        msg.header.stamp = self.get_clock().now().to_msg()
+        self.peer_pub.publish(msg)
+
     # ------------------------------------------------------------------ commands
     def poll(self):
         for link, obj in self.links.read():
             if 'cmd' not in obj:
-                continue              # another boat's telemetry, the drone, an echo
+                self.on_peer(link, obj)   # another boat's telemetry; else the drone, an echo
+                continue
             target = obj.get('target_id')
             if target is not None and int(target) != self.boat:
                 continue              # the radio is shared: not for us

@@ -11,8 +11,8 @@ Protocol (unchanged from 2026, usv_legacy utils/telem.py and core/nav_process.py
                PWM, v speed, h heading, th advised course, ea angle error, ce control
                error, k task, la lo position, xa xo target, ds distance, m manual, f FPS,
                r relay (-1 unknown), tc ts Task 3 colour and its source, aq the last
-               command done, kq (2027) the tasks still to come, '>'-joined; waypoint
-               mini packets {i, q, w, wa, wo}
+               command done, kq (2027) the tasks still to come, '>'-joined, kd (2027)
+               the tasks finished with, '>'-joined; waypoint mini packets {i, q, w, wa, wo}
   GCS -> boat  {target_id, cmd, ..., cq}: set_manual, set_task, set_gps, set_target_color,
                set_relay, emergency_stop, (2027) task (see task_request); cq = the
                command's number, the boat answers with aq in its telemetry; the GCS
@@ -24,6 +24,12 @@ Two links change two things:
   * telemetry arrives twice: the GCS keeps the newest per boat (NewestFilter on q)
 The GCS numbers each boat's commands on their own (ReliableSender per boat), since the
 radio is shared and each boat acks only its own.
+
+Boat to boat (2027 step 12): the RFD is one channel, so each boat already hears the other's
+telemetry; on the Ubiquiti network the bridge also sends it to the other boat (peers). The
+telemetry is the message: where the boat is (la lo h), what it does (k) and what it has
+finished with (kd), so a lost packet is mended by the next one and no extra packet goes on
+the air (Peers).
 """
 
 import json
@@ -333,7 +339,80 @@ def telemetry(state, boat, q, aq):
         'aq': int(aq),
         # 2027: the tasks still to come, short (one radio frame); '' for the readiness run
         'kq': '>'.join(str(t) for t in state.get('task_queue', ()))[:48],
+        # 2027 step 12: what the boat has finished with; the other boat may wait for it
+        'kd': '>'.join(str(t) for t in state.get('tasks_done', ()))[:48],
     }
+
+
+# --------------------------------------------------------------------------- boat to boat
+TASK_NAMES = {code: name for name, code in TASK_CODES.items()}
+
+
+def parse_peer(text):
+    """
+    Return (name, number, (host, port) or None) from a peer entry 'name=number[@host:port]'.
+
+    The address is the other boat's Ubiquiti end (its udp_listen_port); without one the
+    boat is heard over the RFD only. Raises ValueError for a malformed entry.
+    """
+    text = str(text).strip()
+    head, _, addr = text.partition('@')
+    name, eq, number = head.partition('=')
+    if not eq or not name.strip() or not number.strip().isdigit():
+        raise ValueError(f'peer {text!r}: expected name=number[@host:port]')
+    address = None
+    if addr:
+        host, colon, port = addr.rpartition(':')
+        if not colon or not host or not port.isdigit():
+            raise ValueError(f'peer {text!r}: the address must be host:port')
+        address = (host, int(port))
+    return name.strip(), int(number), address
+
+
+def _tasks(text):
+    return [t for t in str(text or '').split('>') if t]
+
+
+class Peers:
+    """
+    The other boats, from their telemetry: where each is, what it does, what it finished.
+
+    take(packet, now) returns the boat's state when the packet is another boat's telemetry
+    newer than the last one (both links bring it: NewestFilter), else None. The state:
+    number, name, lat, lon, heading, task, done (list), left (list), heard (time) and
+    new_done: the tasks it finished since its last packet (logged once, on both sides).
+    """
+
+    def __init__(self, own, names=None):
+        self.own = int(own)
+        self.names = dict(names or {})     # number -> name
+        self.newest = NewestFilter()
+        self.boats = {}                    # number -> state
+
+    def take(self, pkt, now):
+        if 'cmd' in pkt or 'la' not in pkt or 'i' not in pkt:
+            return None                    # a command, a report, a waypoint, not telemetry
+        try:
+            number = int(pkt['i'])
+        except (TypeError, ValueError):
+            return None
+        if number == self.own or not self.newest.is_new(number, pkt.get('q'), now):
+            return None
+        prev = self.boats.get(number, {})
+        done = _tasks(pkt.get('kd'))
+        task = pkt.get('k', '')
+        state = {'number': number, 'name': self.names.get(number, f'boat{number}'),
+                 'lat': _r(pkt.get('la'), 7), 'lon': _r(pkt.get('lo'), 7),
+                 'heading': _r(pkt.get('h'), 1),
+                 'task': TASK_NAMES.get(task, str(task)) if isinstance(task, int) else str(task),
+                 'done': done, 'left': _tasks(pkt.get('kq')), 'heard': now,
+                 'new_done': [t for t in done if t not in prev.get('done', ())]}
+        self.boats[number] = state
+        return state
+
+    def has_done(self, name, task):
+        """Return whether the boat called name has said it finished task."""
+        return any(b['name'] == name and task in b['done'] for b in self.boats.values())
 
 
 # --------------------------------------------------------------------------- links

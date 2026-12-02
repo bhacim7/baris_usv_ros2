@@ -109,6 +109,8 @@ def test_telemetry_packet_has_the_2026_keys():
     assert gcs_link.telemetry({}, 1, 0, -1)['r'] == -1
     q = gcs_link.telemetry({'task_queue': ['marina', 'task5', 'task2']}, 1, 0, -1)
     assert q['kq'] == 'marina>task5>task2' and gcs_link.telemetry({}, 1, 0, -1)['kq'] == ''
+    d = gcs_link.telemetry({'tasks_done': ['task1', 'rally']}, 1, 0, -1)
+    assert d['kd'] == 'task1>rally' and gcs_link.telemetry({}, 1, 0, -1)['kd'] == ''
     # Before the run the navigator reports NaN (no advised course yet): sent as 0, not a crash
     nan = gcs_link.telemetry({'advised_course': float('nan'), 'heading': float('inf'),
                               'target_dist': float('nan')}, 1, 0, -1)
@@ -249,3 +251,36 @@ def test_two_links_one_command_done_once_end_to_end():
     boat.close()
     os.close(m1)
     os.close(s1)
+
+
+def test_peer_entries():
+    assert gcs_link.parse_peer('azure=1@127.0.0.1:15601') == ('azure', 1, ('127.0.0.1', 15601))
+    assert gcs_link.parse_peer(' marine=2 ') == ('marine', 2, None)     # RFD only
+    for bad in ('azure', 'azure=x', '=1', 'azure=1@host', 'azure=1@:15601'):
+        with pytest.raises(ValueError):
+            gcs_link.parse_peer(bad)
+
+
+def test_the_other_boats_telemetry_is_the_message():
+    peers = gcs_link.Peers(own=2, names={1: 'azure'})
+    state = {'lat': 27.3712349, 'lon': -82.45, 'heading': 90.4, 'task': 'task1',
+             'task_queue': ['marina'], 'tasks_done': []}
+    pkt = gcs_link.telemetry(state, 1, 10, -1)
+    got = peers.take(pkt, now=0.0)
+    assert got['name'] == 'azure' and got['task'] == 'task1' and got['left'] == ['marina']
+    assert got['lat'] == 27.371235 and got['done'] == [] and got['new_done'] == []
+    assert peers.take(pkt, now=0.1) is None                # its copy from the other link
+    assert not peers.has_done('azure', 'task1')
+    # The first packet after task1 is lost: the next one says it all the same
+    state.update(task='marina', task_queue=[], tasks_done=['task1'])
+    got = peers.take(gcs_link.telemetry(state, 1, 12, -1), now=0.7)
+    assert got['new_done'] == ['task1'] and peers.has_done('azure', 'task1')
+    assert peers.take(gcs_link.telemetry(state, 1, 13, -1), now=1.0)['new_done'] == []
+    # Not another boat's telemetry: our own, a command, a report, a waypoint
+    assert peers.take(gcs_link.telemetry(state, 2, 14, -1), now=1.1) is None
+    assert peers.take({'target_id': 2, 'cmd': 'task', 'cq': 1}, now=1.1) is None
+    assert peers.take(gcs_link.report_packet(1, 15, {'id': 1, 'type': 'gate'}), 1.1) is None
+    assert peers.take({'i': 1, 'q': 16, 'w': 0, 'wa': 1.0, 'wo': 2.0}, now=1.1) is None
+    # A boat not in the list still shows; a 2026 task code comes back as its name
+    other = peers.take(gcs_link.telemetry({'task': 'T3_START'}, 3, 0, -1), now=1.2)
+    assert other['name'] == 'boat3' and other['task'] == 'T3_START'

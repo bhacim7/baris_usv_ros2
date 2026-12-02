@@ -192,3 +192,18 @@ def test_an_urgent_request_waits_until_the_task_is_clear_to_leave():
     m.step(ctx, True)
     assert m.phase == 'rally' and [r.task for r, _ in m.stack] == ['bay']
     assert [k for _, k, _ in m.events].count('request_deferred') == 1
+
+
+def test_finished_tasks_in_order_once_skipped_too():
+    rec = []
+    m = MissionManager(MissionConfig(plan=('long', 'gone', 'next')),
+                       {'long': factory(6, rec), 'gone': Pending, 'next': factory(1, rec),
+                        'rally': factory(2, rec)})
+    run(m, 0, 2)
+    assert m.finished() == []
+    m.request(Request('rally', urgent=True), now=2.5)     # long put aside, then resumed
+    run(m, 3, 20)
+    # The other boat starts on these (step 12): a skipped task counts, a resumed one once
+    assert m.finished() == ['rally', 'long', 'gone', 'next']
+    m.jump('WAIT_START')
+    assert m.finished() == []

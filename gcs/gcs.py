@@ -396,7 +396,7 @@ _WIRE_KEYS = {
     "i": "id", "t": "t_ms", "a": "pwm_L", "b": "pwm_R", "c": "pwm_FL", "d": "pwm_FR",
     "s": "pwm_STEER", "v": "spd", "h": "hdg", "th": "trg_hdg", "ea": "err_ang",
     "ce": "ctrl_err", "k": "task", "ds": "dist", "m": "mod", "f": "FPS", "r": "relay",
-    "tc": "tcol", "kq": "task_queue",
+    "tc": "tcol", "kq": "task_queue", "kd": "tasks_done",
 }
 
 

@@ -299,13 +299,17 @@ def setup(context):
                                           ','.join(profile.capabilities())}],
                              respawn=True, respawn_delay=2.0))
         if link:
+            fleet = ','.join(f'{p.name}={p.number}@127.0.0.1:{p.udp_port}'
+                             for p in profiles.values())
             ours.append(Node(package='usv_nodes', executable='telemetry_bridge',
                              namespace=name, output='screen',
                              parameters=[os.path.join(nodes_config, 'telemetry_bridge.yaml'),
                                          {'boat_number': profile.number,
                                           'udp_listen_port': profile.udp_port,
                                           'gcs_host': '127.0.0.1',
-                                          'serial_port': f'/tmp/usv_rfd_{name}'}],
+                                          'serial_port': f'/tmp/usv_rfd_{name}',
+                                          # step 12: the other boats, heard on both links
+                                          'peers': fleet}],
                              respawn=True, respawn_delay=2.0))
     if LaunchConfiguration('rviz').perform(context).lower() == 'true':
         # RViz on the map: the markers live in usv_map, tied to RViz's fixed frame 'map'

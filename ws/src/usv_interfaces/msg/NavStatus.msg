@@ -1,6 +1,7 @@
 std_msgs/Header header
 string task_state                   # legacy state names, e.g. TASK1_STATE_ENTER
 string[] task_queue                 # 2027 mission manager: the tasks still to come, in order
+string[] tasks_done                 # and the tasks it has finished with (done or skipped)
 bool manual
 bool mission_active
 bool emergency

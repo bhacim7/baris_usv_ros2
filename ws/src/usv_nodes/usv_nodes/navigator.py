@@ -308,6 +308,7 @@ class NavigatorNode(Node):
         msg.task_state = str(s['current_task'])
         if self.roboboat:
             msg.task_queue = [str(t) for t in self.nav.upcoming()]
+            msg.tasks_done = [str(t) for t in self.nav.finished()]
         msg.manual = bool(self.nav.manual)
         msg.mission_active = bool(self.nav.mission_active)
         msg.emergency = bool(self.nav.emergency.active)

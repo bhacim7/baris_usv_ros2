@@ -113,6 +113,7 @@ class MissionManager:
         self.reports = []                 # (task, report dict) since the navigator last took
         self._start_pending = False
         self.deferred = None              # an urgent request waiting for the task to get clear
+        self.ended = []                   # tasks this run has finished with (done or skipped)
 
     # ------------------------------------------------------------------ outside
     def request(self, req, now=None):
@@ -190,6 +191,15 @@ class MissionManager:
         return ([r.task for r, _ in reversed(self.stack)] + [r.task for r in self.queue]
                 + [r.task for r in self.plan])
 
+    def finished(self):
+        """
+        Return the tasks this run has finished with, in order (done or skipped).
+
+        The other boat hears them (step 12, telemetry kd) and may start once a task is in
+        it: skipped counts too, the boat has left that task's area either way.
+        """
+        return list(self.ended)
+
     def status(self):
         """Return what the GCS shows: the task now, put aside, waiting, left in the plan."""
         return {'task': self.phase, 'suspended': [r.task for r, _ in self.stack],
@@ -236,6 +246,8 @@ class MissionManager:
             return command
         self._event(now, 'task_done' if state == DONE else 'task_skipped', task=self.phase,
                     request_id=req.request_id, source=req.source)
+        if self.phase not in self.ended:
+            self.ended.append(self.phase)
         summary = getattr(task, 'summary', None)
         self.log(f'{self.phase}: {state.lower()}' + (f' ({summary(ctx)})' if summary else ''))
         self._advance(now, ctx)
