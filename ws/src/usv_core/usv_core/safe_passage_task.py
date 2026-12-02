@@ -297,12 +297,16 @@ class SideDrive(Move):
     Follow side_path plans to a goal that may move, planning again as the field changes.
 
     aim(goal, ring_m, clockwise) sets where to; buoys(ctx) -> [(xy, role)]; walls(ctx) ->
-    side_path walls. DONE when there. `no_way_since` is set while the last search found no path.
+    side_path walls. DONE when there. `no_way_since` is set while the last search found no
+    path. leg_m: a goal further than this is planned to in legs of that length.
     """
 
-    def __init__(self, cfg, buoys, drive=None, lookahead_m=2.0, walls=None):
+    def __init__(self, cfg, buoys, drive=None, lookahead_m=2.0, walls=None, leg_m=None,
+                 open_cost=side_path.OPEN_COST):
         super().__init__(cfg, drive, lookahead_m=lookahead_m)
         self.buoys = buoys
+        self.leg_m = leg_m            # a goal further than this: planned to a point this far
+        self.open_cost = open_cost
         self.walls = walls or (lambda ctx: [])          # walls(ctx) -> side_path walls
         self.goal, self.ring_m, self.clockwise = None, 0.0, False
 
@@ -326,6 +330,10 @@ class SideDrive(Move):
         self.planned_at = -math.inf
 
     def progress(self, ctx):
+        here = self.here(ctx)
+        if self.leg_m is not None and math.dist(here, self.goal) > self.leg_m:
+            # Planned in legs, the path left is always about a leg: how near the goal now
+            return -math.dist(here, self.goal)
         return -self._left(ctx)
 
     def _left(self, ctx):
@@ -366,8 +374,17 @@ class SideDrive(Move):
         if self.planner is None and due:
             self.colors = colors
             self.planned_at = ctx.now
-            self.planner = side_path.Planner(pose, self.goal, buoys, self.ring_m,
-                                             self.path, self.clockwise, self.walls(ctx))
+            goal, ring = self.goal, self.ring_m
+            d = math.dist(pose[:2], goal)
+            if self.leg_m is not None and d > self.leg_m:
+                # Far (the marina 50 m on from Task 1: one search over all that water runs out
+                # of expansions): a point leg_m on the way, the next as the boat gets there
+                k = self.leg_m / d
+                goal, ring = (pose[0] + k * (goal[0] - pose[0]),
+                              pose[1] + k * (goal[1] - pose[1])), 0.0
+            self.planner = side_path.Planner(pose, goal, buoys, ring, self.path,
+                                             self.clockwise, self.walls(ctx),
+                                             self.open_cost)
         if self.planner is None or not self.planner.run(EXPANSIONS):
             return
         found, level = self.planner.path, self.planner.level

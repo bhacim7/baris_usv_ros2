@@ -31,7 +31,7 @@ from dataclasses import dataclass
 import math
 
 from usv_core import marina_model
-from usv_core.roboboat_drive import BACK_PWM, detections_xy, PathFollower
+from usv_core.roboboat_drive import BACK_PWM, detections_xy, DriveTo, PathFollower
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.safe_passage_task import Coverage, Placer, SideDrive
 from usv_core.world_map import kind_of
@@ -44,6 +44,8 @@ OUT_CLEAR_M = 1.5             # backed out until the hull's centre is this far p
 OUT_MAX_S = 15.0
 LOOK_FIELD_M = 25.0           # the marina is looked for this near the hint
 DOCK_LOOKAHEAD_M = 1.2
+LEG_M = 20.0                  # far goals are planned to in legs this long
+NO_WAY_S = 10.0               # no path this long: DriveTo round the obstacles instead
 SCAN_M = 7.0                  # stopped this far off what is seen of the marina to look at it
 SCAN_DEG = 45.0               # turning this far either way of it
 SCAN_SHARE = 0.35             # of the spot-turn PWM: slow enough for the map (20 deg/s)
@@ -96,7 +98,9 @@ class MarinaTask:
         self.bay = None                       # the number of the bay chosen
         self.look_at = None
         self.tries = 0
-        self.side = SideDrive(self.cfg, self._buoys, self.drive_cfg, walls=self._walls)
+        self.side = SideDrive(self.cfg, self._buoys, self.drive_cfg, walls=self._walls,
+                              leg_m=LEG_M, open_cost=0.0)
+        self.fallback = None          # DriveTo while side_path finds no way
         self.follower = PathFollower(self.cfg, DOCK_LOOKAHEAD_M)
         self._enter(ctx, 'find')
 
@@ -157,13 +161,36 @@ class MarinaTask:
             goal = self.look_at
         if goal is None:
             return RUNNING, None
-        self.side.aim(goal)
-        state, cmd = self.side.step(ctx)
+        state, cmd = self._go(ctx, goal)
         if state == DONE:
             if goal is self.look_at or goal == hint:
                 self.cover.seen.add(self.cover.cell(goal))
             self.look_at = None
         return RUNNING, cmd if state == RUNNING else None
+
+    def _go(self, ctx, goal):
+        """Step towards goal: side_path; after NO_WAY_S without a path, DriveTo."""
+        self.side.aim(goal)
+        since = self.side.no_way_since
+        if self.fallback is None and since is not None and ctx.now - since > NO_WAY_S:
+            self.result['no_way'] = self.result.get('no_way', 0) + 1
+            self.log('marina: no planned path, driving round the obstacles instead')
+            self.fallback = DriveTo(self.cfg, goal, drive=self.drive_cfg)
+            self.fallback.start(ctx)
+        if self.fallback is not None:
+            self.fallback.goal = goal
+            state, cmd = self.fallback.step(ctx)
+            if state == RUNNING:
+                return RUNNING, cmd
+            self.fallback = None              # there (or stuck): planned paths again
+            self.side.start(ctx)
+            return (DONE if state == DONE else RUNNING), None
+        state, cmd = self.side.step(ctx)
+        if state == SKIPPED:                  # held too often: start over, bumps forgotten
+            self.result['stuck'] = self.result.get('stuck', 0) + 1
+            self.side.start(ctx)
+            return RUNNING, None
+        return state, cmd
 
     def _scan(self, ctx, seen):
         """Stop SCAN_M off what is seen of the marina and turn slowly to and fro at it."""
@@ -172,8 +199,8 @@ class MarinaTask:
         if self.scan is None and abs(d - SCAN_M) > 2.0:
             # Nearer or further than that: there first (facing it comes with the scan)
             away = ((here[0] - seen[0]) / max(d, 0.1), (here[1] - seen[1]) / max(d, 0.1))
-            self.side.aim((seen[0] + SCAN_M * away[0], seen[1] + SCAN_M * away[1]))
-            state, cmd = self.side.step(ctx)
+            state, cmd = self._go(ctx, (seen[0] + SCAN_M * away[0],
+                                        seen[1] + SCAN_M * away[1]))
             if state == RUNNING:
                 return RUNNING, cmd
         if self.scan is None:
@@ -186,8 +213,7 @@ class MarinaTask:
         return RUNNING, (self.cfg.base_pwm, turn)
 
     def _approach(self, ctx):
-        self.side.aim(self._entry(ctx))
-        state, cmd = self.side.step(ctx)
+        state, cmd = self._go(ctx, self._entry(ctx))
         if state == RUNNING:
             return RUNNING, cmd
         self._enter(ctx, 'align')

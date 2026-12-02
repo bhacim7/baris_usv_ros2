@@ -190,3 +190,9 @@ def test_found_from_the_hint():
     # 30 m away and facing away: nothing in view; the hint says 30 m behind, 1 m right
     state, w = run(((0.0, -40.0), 180.0), MarinaConfig(hint=(-31.0, 0.0)))
     check(state, w)
+
+
+def test_from_far_off_as_after_task1():
+    """From 55 m off (full_s1: the marina 50 m on from Task 1's EXIT the boat stayed put)."""
+    state, w = run(((-40.0, -40.0), 140.0), MarinaConfig(hint=(-0.3, 52.5)))
+    check(state, w)

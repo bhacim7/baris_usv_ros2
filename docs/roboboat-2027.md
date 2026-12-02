@@ -868,6 +868,20 @@ Geri çekilme yok, temas yok. Burun hedeflenen 0,4 m yerine 0,17-0,20 m'de durdu
 ~0,2 m daha süzülüyor (`stop_m` büyütülebilir). Önceki `mr_s1` aynı araçla: bölmeye hiç
 girmedi, parmağa 0,11 m. Rüzgâr ve akıntı simülasyonda yok.
 
+Task 1 ve marina art arda denenmeden önce (2 Aralık): Task 1'in çıkışından marinaya giden yol Task 2'nin
+3 numaralı şamandırasının 7 m yanından geçiyor; tepesindeki tek gösterge "marinanın bir kısmı"
+sayılıp tekne orada bakınacaktı. Artık marinayı pencereler belli eder; gösterge ancak yanında
+pencere ya da 2 m arayla ikinci bir gösterge varsa sayılır.
+
+**Task 1 + marina art arda, ilk koşu (`full_s1`, 2 Aralık).** Task 1 kusursuz (iki tur, yanlış 0, en
+yakın 1,18 m, 189 s). Marina görevi başladı ama tekne EXIT'te durdu: ipucu ~52 m ötede; planlayıcı
+160 000 adımda yol bulamadı ve marina görevinde "yol yoksa düz git" yedeği yoktu. Sebep Task 1'in
+"alanın dışı pahalı" kuralı: açık suda A*'ın düz-mesafe tahmini çok düşük kalıyor, arama şişiyor.
+Düzeltmeler: marina bu kuralı kullanmıyor (aynı durumda 847 adımda yol); uzak hedef 20 m'lik ara
+noktalarla planlanıyor (187 adım) ve ilerleme hedefe kalan mesafeyle ölçülüyor (yoksa "takıldım"
+bekçisi tekne giderken geri çekiyordu); 10 s yol çıkmazsa engellerden kaçarak düz gidiş; takılınca
+yeniden başlama. Test: 55 m öteden ipucuyla yanaşma. Task 1 benzetimde birebir aynı.
+
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne
   0,78 m: her yanda ~0,35 m pay), sonra geri çıkış.

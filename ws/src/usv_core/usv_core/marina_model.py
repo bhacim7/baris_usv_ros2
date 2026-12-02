@@ -196,9 +196,19 @@ def view(landmarks, viewer):
 
 
 def evidence(landmarks):
-    """Return the middle of what has been seen of the marina so far, or None."""
-    seen = [(lm['east'], lm['north']) for lm in landmarks
-            if lm['confirmed'] and lm['kind'] in ('indicator', 'window')]
+    """
+    Return the middle of what has been seen of the marina so far, or None.
+
+    Its windows, and the indicators with a window beside them or another indicator PITCH_M
+    off: Task 2's numbered buoys carry an indicator each too, alone (the way from Task 1 to
+    the marina passes 7 m from one).
+    """
+    confirmed = [lm for lm in landmarks if lm['confirmed']]
+    windows = [(lm['east'], lm['north']) for lm in confirmed if lm['kind'] == 'window']
+    inds = [(lm['east'], lm['north']) for lm in confirmed if lm['kind'] == 'indicator']
+    seen = windows + [p for p in inds
+                      if any(math.dist(p, w) <= 2.0 * MERGE_M for w in windows)
+                      or any(abs(math.dist(p, q) - PITCH_M) <= PITCH_TOL_M for q in inds)]
     if not seen:
         return None
     return (sum(p[0] for p in seen) / len(seen), sum(p[1] for p in seen) / len(seen))

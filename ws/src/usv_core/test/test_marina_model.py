@@ -11,7 +11,7 @@ import math
 import random
 
 import pytest
-from usv_core.marina_model import FINGER_M, PITCH_M, view
+from usv_core.marina_model import evidence, FINGER_M, PITCH_M, view
 
 # Gazebo (roboboat_2027, competition): indicators, windows, the vessel's circle in bay 3
 GAZEBO = [('indicator', 'red', -205.51, 884.11), ('indicator', 'green', -203.48, 884.11),
@@ -101,3 +101,11 @@ def test_no_free_bay():
     assert view(landmarks(items), HERE).best is None
     taken = GAZEBO + [('square', '', -203.48, 883.0)]
     assert view(landmarks(taken), HERE).best is None
+
+
+def test_what_is_seen_of_the_marina_is_not_task2s_buoy():
+    lone = landmarks([('indicator', 'green', -212.36, 846.30)])        # Task 2's buoy 3
+    assert evidence(lone) is None
+    assert evidence(landmarks(GAZEBO[3:5])) == pytest.approx((-1.97, 0.07), abs=0.05)
+    pair = landmarks(GAZEBO[:2])                                        # two indicators
+    assert evidence(pair) == pytest.approx((-1.015, 0.0), abs=0.05)

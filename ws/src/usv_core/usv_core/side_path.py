@@ -46,7 +46,8 @@ SWING_FACTOR = 5.0
 # would not pass it):
 SWEEP_COST_M = 20.0
 # Off the field: no buoy within OPEN_M. Going round the whole field breaks no rule and is
-# no passage either
+# no passage either (Task 1). It makes the straight-line estimate A* steers by too low over
+# open water, so a long way there takes many more expansions: 0 where that is not wanted
 OPEN_M = 6.0
 OPEN_COST = 1.5               # share more per step there
 STRAY_COST = 0.15             # share more per step away from the path followed so far
@@ -153,8 +154,9 @@ class Search:
     """
 
     def __init__(self, start, goal, buoys, keep=KEEPS_M[0], near_m=NEAR_M, ring_m=0.0,
-                 prefer=None, clockwise=False, walls=()):
+                 prefer=None, clockwise=False, walls=(), open_cost=OPEN_COST):
         self.goal, self.ring_m, self.keep, self.near_m = goal, ring_m, keep, near_m
+        self.open_cost = open_cost
         self.clockwise = clockwise
         self.walls = list(walls)      # [((x, y), (x, y), clearance)]: e.g. the marina's dock
         self.points = [xy for xy, _ in buoys]
@@ -278,8 +280,9 @@ class Search:
                 if self._breaks_rule(rel0, rel1):
                     continue
                 step = STEP_M + (TURN_COST_M if turn else 0.0)
-                if rel1 and min(a * a + b * b for a, b in rel1) > OPEN_M ** 2:
-                    step += OPEN_COST
+                if self.open_cost and rel1 and \
+                        min(a * a + b * b for a, b in rel1) > OPEN_M ** 2:
+                    step += self.open_cost
                 if self.prefer is not None and (round(nxt[0] / STRAY_M),
                                                 round(nxt[1] / STRAY_M)) not in self.prefer:
                     step += STRAY_COST
@@ -291,10 +294,10 @@ class Planner:
     """The searches for one start and goal, in order of preference, over several cycles."""
 
     def __init__(self, start, goal, buoys, ring_m=0.0, prefer=None, clockwise=False,
-                 walls=()):
+                 walls=(), open_cost=OPEN_COST):
         self._args = (start, goal, buoys)
         self._ring, self._prefer, self._clockwise = ring_m, prefer, clockwise
-        self._walls = walls
+        self._walls, self._open_cost = walls, open_cost
         self._levels = [(KEEPS_M[0], WIDE_M)] + [(keep, NEAR_M) for keep in KEEPS_M] \
             + [(KEEPS_M[-1], 0.0)]
         self.level = -1               # the one being searched / that found the path
@@ -311,7 +314,7 @@ class Planner:
         keep, near = self._levels[self.level]
         self._search = Search(*self._args, keep=keep, near_m=near, ring_m=self._ring,
                               prefer=self._prefer, clockwise=self._clockwise,
-                              walls=self._walls)
+                              walls=self._walls, open_cost=self._open_cost)
 
     def run(self, expansions=MAX_EXPANSIONS):
         """Search on; returns True when finished (path, or None: no way)."""
