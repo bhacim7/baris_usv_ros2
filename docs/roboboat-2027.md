@@ -902,7 +902,17 @@ başlar.
 False) `leave()` der, acil isteği o hazır olunca başlatır; marina bölmedeyse tornistanla çıkar
 (yanaşmayı bitirdiyse görev biter, bitirmediyse sonra baştan). `ws/tools/rally_report.py`:
 görev sırası (kenara konan ve devam eden), her toplanmada varış süresi ve beklerken noktaya en
-uzak mesafe. Gazebo'da Task 1'in geçişinde ve marinada bölmedeyken birer istekle denenecek.
+uzak mesafe.
+
+**11a ölçümü (`rally_s1`, 2 Aralık):** sıra task1 (89 s) → rally (Task 1 kenarda, 61 s) → task1 kaldığı
+yerden (79 s, ENTRY turu tekrarlanmadı) → marina (98 s; istek bölmedeyken geldi, tekne yanaşmayı
+bitirip çıktıktan sonra) → rally (38 s) → HOME. Toplanmalar: 32 m'den 45 s'de, 17 m'den 25 s'de
+vardı; beklerken noktaya en çok 2,0 m (yerinde durma bandının iç sınırı). Task 1: iki tur, yanlış
+0, temas yok; marina bölme 2'de, sapma +0,04 m. `safe_passage_report.py` artık kesilen Task 1'in
+bütün parçalarını birlikte değerlendiriyor.
+Gözlem: toplanma noktasından (alanın güneyi) devam eden geçiş kısa yoldan EXIT'e gitti (31 m, bir
+yeşil; kesintisiz koşuda 57 m). Kural ihlali yok; kesilen geçişin nereden sürmesi gerektiği el
+kitabında bakılacak (§9).
 
 - Sürüş tarafı yazılı (`rally`, yerinde durma; 6c). Kalan: Task 1 ya da marina sürerken gelen
   toplanma isteğinde araya girip sonra devam etmenin uçtan uca denenmesi (GCS "Judges' task
@@ -948,7 +958,7 @@ seviyeler onlardan sonra; Task 2'nin pinger seviyeleri hidrofon kararından sonr
 1. Task 1: ENTRY ve EXIT şamandıraları nasıl tanınıyor (mavi ışık mı)? Siyah = sönük ışık mı?
    Raporlanacak bilgiler neler?
    Her kırmızı ve yeşilin yanından geçmek şart mı, yoksa geçilenlerin doğru tarafta olması
-   yeter mi? "En yakın, tam yan hizada" kuralı 2027'de de geçerli mi?
+   yeter mi? Task 5 isteğiyle kesilen geçiş kaldığı yerden mi, ENTRY'den mi sürmeli? "En yakın, tam yan hizada" kuralı 2027'de de geçerli mi?
 2. Task 2: "doğru renkteki" polyform şamandıra nereden öğreniliyor? Sürat nasıl puanlanıyor?
    Pinger frekansı ve yayın biçimi?
 3. Task 3: bölme ölçüleri; "yanaşmış" sayılmanın şartı; su hedefi ne kadar su istiyor;

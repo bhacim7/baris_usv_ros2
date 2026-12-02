@@ -178,13 +178,20 @@ def main():
         label[k] = next((n for n in names if n.startswith('task1')
                          and math.dist(places[n], (t.x, t.y)) < 0.1), f'beacon {k}')
     truth, tasks, landmarks = read(bag_file(args.bag), args.boat, course.origin)
-    start = next((t for t, name in tasks if name == 'task1'), None)
-    if start is None or not truth:
+    # Task 1 may be put aside (a rally) and resumed: every stretch of it, in order
+    spans = [(t, tasks[k + 1][0] if k + 1 < len(tasks) else truth[-1][0])
+             for k, (t, name) in enumerate(tasks) if name == 'task1']
+    if not spans or not truth:
         sys.exit('no task1 (or no ground truth) in the bag')
-    end = next((t for t, name in tasks if t > start and name != 'task1'), truth[-1][0])
-    run = [p for p in truth if start <= p[0] <= end]
-    print(f'== {args.bag}: task1 {end - start:.0f} s by the wall clock; after it: '
-          f'{next((n for t, n in tasks if t >= end), "nothing (stopped in task1)")}')
+    start, end = spans[0][0], spans[-1][1]
+    run = [p for p in truth if any(a <= p[0] <= b for a, b in spans)]
+    gaps = {k for k in range(1, len(run))
+            if not any(a <= run[k - 1][0] and run[k][0] <= b for a, b in spans)}
+    after = next((n for t, n in tasks if t >= end), 'nothing (stopped in task1)')
+    took = sum(b - a for a, b in spans)
+    print(f'== {args.bag}: task1 {took:.0f} s by the wall clock'
+          + (f' in {len(spans)} stretches (put aside between)' if len(spans) > 1 else '')
+          + f'; after it: {after}')
 
     # What every light was at each pose (it may change as the boat comes near)
     roles = []
@@ -208,7 +215,9 @@ def main():
 
     a, b = (k1 if k1 is not None else 0), (k2 if k2 is not None else len(run))
     referee, seen = Referee(), 0
-    for p, now in zip(run[a:b], roles[a:b]):
+    for k, (p, now) in enumerate(zip(run[a:b], roles[a:b]), start=a):
+        if k in gaps:                         # back from the task put in between: anew
+            referee._last = None
         referee.update(p[1:], [(k, xy[k], r) for k, r in enumerate(now)], at=p[0] - start)
         for note in referee.passes[seen:]:
             note['pose'] = p
@@ -220,7 +229,8 @@ def main():
                   f"{p['side']:<10} {p['distance']:5.1f} m"
                   f"{'' if p['counted'] else '  (not counted)'}"
                   f"{'  WRONG' if p['wrong'] else ''}")
-    length = sum(math.dist(p[1:3], q[1:3]) for p, q in zip(run[a:b], run[a + 1:b]))
+    length = sum(math.dist(run[k - 1][1:3], run[k][1:3]) for k in range(a + 1, b)
+                 if k not in gaps)
     print(f'   wrong: {len(referee.wrong)} ({sum(p["counted"] for p in referee.wrong)} '
           f'counted); transit {length:.0f} m')
 
