@@ -159,9 +159,10 @@ def test_random_task1_layout_and_levels():
 
 def test_select_refuses_what_the_course_does_not_have():
     data = read('roboboat_2027')
-    with pytest.raises(ValueError, match='start finish: the course has competition, readiness'):
+    with pytest.raises(ValueError,
+                       match='start finish: the course has competition, marina, readiness'):
         course_mod.select(data, start='finish')
-    with pytest.raises(ValueError, match='mission final: the course has readiness, '
+    with pytest.raises(ValueError, match='mission final: the course has marina, readiness, '
                        'roboboat_2027'):
         course_mod.select(data, mission='final')
     golcuk = read('golcuk_2026_10_14')
@@ -306,3 +307,14 @@ def test_far_variant_hides_the_green_from_the_channel():
     d = (green[0] - g4[0], green[1] - g4[1])
     along, side = d[0] * ahead[0] + d[1] * ahead[1], d[1] * ahead[0] - d[0] * ahead[1]
     assert math.hypot(along - 13.5, abs(side) - 7.0) <= 3.0
+
+
+def test_the_marina_start_faces_the_middle_bay():
+    c = course_mod.load(course_mod.select(read('roboboat_2027'), 'marina'))
+    assert c.mission['roboboat.plan'] == ['marina']
+    green = [t for t in c.targets if c.class_names[t.class_id] == 'indicator_green'
+             and t.y < 900.0]
+    (bay2,) = [t for t in green if math.hypot(t.x - c.boat['east'], t.y - c.boat['north']) < 15]
+    ahead = math.radians(c.boat['heading_deg'])
+    assert bay2.x - c.boat['east'] == pytest.approx(10.0 * math.sin(ahead), abs=0.1)
+    assert bay2.y - c.boat['north'] == pytest.approx(10.0 * math.cos(ahead), abs=0.1)

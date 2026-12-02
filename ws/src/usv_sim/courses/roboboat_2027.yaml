@@ -54,9 +54,12 @@ magnetic_field: {declination_deg: -6.0, inclination_deg: 55.5, strength_uT: 45.5
 #                1 picture comes in from there too). Until then it was the Primer's start, 39 m
 #                away at Gazebo (-197.80, 809.98); the layout was placed by that one and stays.
 #                Now Gazebo (-228.59, 799.82). To move it: east/north here, as the buoys.
+#   marina       10 m in front of the marina's middle bay, facing it (to try the docking
+#                on its own: mission marina)
 starts:
   readiness:   {east: 2.0,     north: -8.0, heading_deg: 0.0}  # 8 m before the first Task 1 gate
   competition: {east: -145.63, north: 31.42, heading_deg: 42.0}  # 11 m before the ENTRY
+  marina:      {east: -71.34,  north: 6.31,  heading_deg: 90.0}  # 10 m before bay 2, facing it
 
 # Navigator settings per mission: sim.launch.py mission:=<name> passes them on
 # (competition: roboboat follows from `classes`). `roboboat_2027` joins with the mission
@@ -75,11 +78,15 @@ missions:
     roboboat.mission: roboboat_2027
     roboboat.plan: [task1, marina, task5, task2]
     roboboat.safe_passage.entry_hint: '11,0'  # from the competition start, seen from the shore
+  # The marina on its own (roadmap step 10), from the marina start
+  marina:
+    roboboat.mission: roboboat_2027
+    roboboat.plan: [marina]
 
 # The default, and which start and mission go together: giving only start:= or only mission:=
 # on the command line takes the other of its pair.
 default: {start: competition, mission: roboboat_2027}
-pairs: {readiness: readiness, competition: roboboat_2027}   # start: mission
+pairs: {readiness: readiness, competition: roboboat_2027, marina: marina}   # start: mission
 
 buoy_types:
   # Task 1: Taylor Made Sur-Mark, 18 in wide, 39 in above the water

@@ -174,7 +174,7 @@ Bir node çökerse 2 saniye sonra kendiliğinden yeniden başlar (teknedeki gibi
 | Seçenek | Varsayılan | Ne yapar |
 |---|---|---|
 | `course:=` | `golcuk_2026_10_14` | Parkur: `golcuk_2026_10_14` ya da `roboboat_2027` |
-| `start:=` | parkurun varsayılanı | `roboboat_2027`: teknenin başladığı yer. `competition` (varsayılan) ya da `readiness` (eski Görev 1'in önü). `competition`: (2027 parkurunun başı: ENTRY'nin 11 m önü, Gazebo (-228,59; 799,82)) |
+| `start:=` | parkurun varsayılanı | `roboboat_2027`: teknenin başladığı yer. `competition` (varsayılan) ya da `readiness` (eski Görev 1'in önü). `marina`: 2. bölmenin 10 m önü (yalnız marina görevi). `competition`: (2027 parkurunun başı: ENTRY'nin 11 m önü, Gazebo (-228,59; 799,82)) |
 | `mission:=` | parkurun varsayılanı | `roboboat_2027`: navigatörün koştuğu görev. `roboboat_2027` (2027 görevleri, varsayılan) ya da `readiness` (2026 Görev 1 + Görev 2, video). Yalnız biri verilirse öbürü eşinden gelir: `mission:=readiness` yazmak yeter |
 | `boats:=azure,marine` | boş (yalnız `boat:=`) | İki tekne birden Gazebo'da (modeller `usv_azure`, `usv_marine`; ikincisi 6 m sağda), her birinin bütün düğümleriyle |
 | `layout:=` | `primer` | `roboboat_2027` Task 1: `primer` (Primer görselindeki gibi) ya da bir sayı (rastgele alan, her sayı başka düzen) |

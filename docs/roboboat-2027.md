@@ -797,6 +797,23 @@ Araçlar: `passage_replay.py` (kaydı görev koduna yeniden verir, her an ne dü
 `passage_sim.py` (kaba benzetimde yüzlerce koşu: iki sürümü aynı düzen ve gürültüde karşılaştırmak).
 
 ### Adım 10. Task 3 marina, Core (Gazebo)
+
+**Kararlar (Barış, 2 Aralık):** marinanın yeri kıyıdan söylenmiş ipucu (başlangıca göre ileri/sol),
+verilmezse ya da tutmazsa arama; bölmenin içinde 5 s durup geri çıkış; burun önde; yanaşmada
+teknenin gerçek boyu (1,18 m, çizimdeki) kullanılır: bölmeye kameraya göre hizalanıp ortalanarak
+girilecek (şamandıralar için konan 1,7 m'lik pay marinada yok).
+
+Parçalar: 10a marina modeli (haritadan), 10b görev: bul, seç, bölmenin önüne hizalan, 10c kamerayla
+yanaşma, bekleme, geri çıkış, rapor, 10d koşu raporu ve ölçüm.
+
+**10a yazıldı (2 Aralık): `usv_core/marina_model.py`.** İskelenin kendi sınıfı yok: üç renk
+göstergesinin (2,03 m arayla bir çizgide) dizisinden bölmeler, açıklık yönü (teknenin olduğu
+taraf), numaralar (sudan bakınca soldan 1-3), boş bölme (yeşil ve içinde tekne şekli yok),
+parmaklar ve iskele kenarı duvar olarak çıkarılır; pencereler sırayı seçmeye yardım eder (Task 2'nin
+numaralı şamandıralarında da gösterge var, pencere yok). İki gösterge görülünce 2 ve 3 sayılır
+(tahmin; `complete` değil). Parkura `marina` başlangıcı (2. bölmenin 10 m önü, ona bakar) ve
+`marina` görevi (yalnız marina) eklendi: `start:=marina` yeter.
+
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne
   0,78 m: her yanda ~0,35 m pay), sonra geri çıkış.
