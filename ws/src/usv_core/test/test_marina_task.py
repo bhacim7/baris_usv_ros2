@@ -2,22 +2,25 @@
 usv_core.marina_task: dock in the free bay, on a rough boat model.
 
 The marina as usv_sim/marina.py builds it (bays opening south, bay 2 green, bay 3 red with a
-vessel in it), the boat as in test_safe_passage_task. The map holds what the camera has seen
-(within 12 m, 55 deg of the bow) where the GPS put it at the time; `drift` moves the GPS (and
-so the boat's fix and every box) from some time on, not what was mapped before. The hull is
-judged with its real size (1.18 x 0.78 m) against the fingers and the deck.
+vessel in it), the boat as in test_safe_passage_task. The camera (12 m, 55 deg of the bow)
+does not report everything every frame: the 12.7 cm indicators seldom far off (as in Gazebo,
+mr_s1), and each box is off by its depth error; the map is the real one
+(usv_core.world_map, D8 on). `drift` moves the GPS (the fix and every box) from some time
+on; `hidden` hides indicators (behind the moored vessel). The hull is judged with its real
+size (1.18 x 0.78 m) against the fingers and the deck.
 
 Run: cd /ws/src/usv_core && python3 -m pytest test/test_marina_task.py -v
 """
 
 import math
+import random
 
 import pytest
 from usv_core.marina_model import CUBE_M, FINGER_M, PITCH_M
 from usv_core.marina_task import MarinaConfig, MarinaTask
 from usv_core.nav_config import NavConfig
 from usv_core.roboboat_run import DONE, RunContext, RUNNING, SKIPPED
-from usv_core.world_map import latlon
+from usv_core.world_map import latlon, MapConfig, WorldMap
 
 CFG = NavConfig()
 ORIGIN = (27.37, -82.45)
@@ -64,9 +67,12 @@ DOCK = [(x - CUBE_M / 2.0, -FINGER_M, x + CUBE_M / 2.0, 0.0) for x in FINGERS] +
 
 class World:
 
-    def __init__(self, start, task, drift=None, indicators=INDICATORS):
+    def __init__(self, start, task, drift=None, indicators=INDICATORS, hidden=(), seed=1):
         self.task, self.drift, self.off = task, drift, (0.0, 0.0)
-        self.indicators = indicators
+        self.indicators, self.hidden = indicators, hidden
+        self.rng = random.Random(seed)
+        self.map = WorldMap(MapConfig(drift_tau_s=1.0, copy_merge_radius_m=2.0))
+        self.map.set_origin(*ORIGIN)
         self.xy = start[0]
         self.ctx = RunContext(now=0.0, boat_xy=start[0], heading=start[1], speed=0.0,
                               map_origin=ORIGIN, memory={'start_xy': start[0],
@@ -84,23 +90,25 @@ class World:
         return out + [(20, VESSEL[1], '', VESSEL[0])]
 
     def look(self):
-        ctx = self.ctx
+        ctx, rng = self.ctx, self.rng
         ctx.detections, ctx.detections_time = [], ctx.now
         for i, kind, color, xy in self.things():
             d = math.dist(xy, self.xy)
             off = (math.degrees(math.atan2(xy[0] - self.xy[0], xy[1] - self.xy[1]))
                    - ctx.heading + 180.0) % 360.0 - 180.0
-            if d > 12.0 or abs(off) > 55.0 or d < 0.5:
+            if d > 12.0 or abs(off) > 55.0 or d < 0.5 or i in self.hidden:
                 continue
-            p = (xy[0] + self.off[0], xy[1] + self.off[1])
+            if rng.random() > ({'indicator': min(0.95, 3.0 / d), 'window': 0.95}.get(kind, 0.5)):
+                continue
+            k = 1.0 + rng.gauss(0.0, 0.0033 * d)            # ZED depth error grows with range
+            p = (self.xy[0] + (xy[0] - self.xy[0]) * k + self.off[0],
+                 self.xy[1] + (xy[1] - self.xy[1]) * k + self.off[1])
             lat, lon = latlon(p[0], p[1], *ORIGIN)
             name = f'{kind}_{color}' if color else kind
             ctx.detections.append({'class_name': name, 'position_ok': True, 'lat': lat,
-                                   'lon': lon})
-            self.seen.setdefault(i, (kind, color, p))
-        ctx.landmarks = [{'id': i, 'kind': k, 'color': c, 'east': p[0], 'north': p[1],
-                          'confirmed': True, 'sightings': 30, 'last_seen': ctx.now}
-                         for i, (k, c, p) in self.seen.items()]
+                                   'lon': lon, 'distance_m': d, 'edge': abs(off) > 51.0})
+        self.map.add_frame(ctx.detections, ctx.now)
+        ctx.landmarks = self.map.snapshot()
 
     def run(self, seconds=200.0, dt=0.04):
         ctx, state = self.ctx, RUNNING
@@ -146,13 +154,25 @@ def test_docks_in_the_green_bay(start):
 
 
 def run(start, cfg=MarinaConfig(), **kw):
+    """Return (state, world) of a run from start ((east, north), heading)."""
     w = World(start, MarinaTask(CFG, cfg), **kw)
     return w.run(), w
 
 
-@pytest.mark.parametrize('when', [5.0, 25.0])
+@pytest.mark.parametrize('when', [5.0, 20.0, 30.0])
 def test_with_the_gps_drifting(when):
     check(*run(((0.0, -10.0), 0.0), drift=(when, (0.8, -0.6))))
+
+
+def test_bay_3s_indicator_hidden_behind_its_vessel():
+    check(*run(((0.0, -10.0), 0.0), hidden=(2,)))
+
+
+@pytest.mark.parametrize('seed', [2, 3, 4, 5])
+def test_other_noise(seed):
+    state, w = run(((1.0, -10.0), 350.0), seed=seed)
+    check(state, w)
+    assert 'retries' not in w.task.result
 
 
 def test_the_green_bay_elsewhere():

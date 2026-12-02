@@ -93,6 +93,11 @@ import math
 
 from usv_core.classes import BEACON_COLOR, INDICATOR_COLOR, WINDOW_COLOR
 
+# D7 leaves these alone: the marina's indicators stand 2.03 m apart (copy_merge_radius_m is
+# 2.0), seldom in one frame together at range, and folded two neighbours into one that
+# flipped red / green (2026-12-02). A dock does not drift away from itself. Only with D8 on
+# (the 2027 mission): the readiness run's map stays as it was measured.
+NOT_FOLDED = ('indicator', 'window')
 # D8
 DRIFT_SEEN = 8                # landmarks with fewer sightings say nothing about the drift
 DRIFT_FIT_M = 0.9             # a box this near its landmark, once shifted, agrees
@@ -342,7 +347,8 @@ class WorldMap:
                     a.co_seen[b_id] = a.co_seen.get(b_id, 0) + 1
         if self.cfg.copy_merge_radius_m > 0:
             for a in seen.values():
-                self._merge_copies(a, seen)
+                if a.kind not in NOT_FOLDED or self.cfg.drift_tau_s <= 0:
+                    self._merge_copies(a, seen)
         return hits
 
     def _without_drift(self, detections, now, yaw_rate_dps):

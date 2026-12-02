@@ -4,7 +4,8 @@ The RoboBoat 2027 marina (Task 3) as the world map has it: its bays, which is fr
 What the camera sees of it (usv_sim/marina.py builds the same thing): three Color Indicators,
 one at the back of each bay where the bay meets the deck, 2.03 m apart in a straight line
 (four 0.507 m cubes), red or green; the two windows of the building behind each one, on the
-same line; a moored vessel (its shape) in a bay that is taken. The dock itself (the floating
+same line, high up (seen over a vessel moored in the bay, which may hide its indicator); a
+moored vessel (its shape) in a bay that is taken. The dock itself (the floating
 cubes: the deck and four fingers between and beside the bays) has no class: it is worked
 out here from the indicators' line, the sizes from the RobotX 2026 drawings:
 
@@ -17,7 +18,7 @@ bays (towards the water the boat comes from; the windows and indicators can only
 from there), `along` = `out` turned clockwise. Bays are numbered 1-3 from the left as seen
 from the water (looking at the deck, `out` behind you): bay 1 lies at +along.
 
-A bay is free when its indicator is green and no vessel is seen in it. ROS-free, unit tested
+A bay is free when its indicator is seen green and no vessel is seen in it. ROS-free, unit tested
 (test/test_marina_model.py).
 """
 
@@ -34,7 +35,7 @@ FINGER_HALF_M = CUBE_M / 2.0
 DECK_HALF_M = 6.5 * CUBE_M
 PITCH_TOL_M = 0.5                     # indicators this much off PITCH_M still make a row
 LINE_TOL_DEG = 15.0                   # ... and this far off one straight line
-WINDOW_NEAR_M = 1.0                   # a window this near a bay's back belongs to it
+MERGE_M = 0.8                         # windows this near: one building; and an indicator: one bay
 VESSEL_IN_M = 0.4                     # a vessel mark up to this far out of a bay is in it
 
 
@@ -66,7 +67,7 @@ class MarinaView:
     out: tuple = None                 # unit: from the deck into the bays
     along: tuple = None               # unit: towards bay 1
     bays: list = field(default_factory=list)          # Bay 1, 2, 3 (those placed)
-    complete: bool = False            # all three indicators seen
+    complete: bool = False            # all three bays placed
 
     def at(self, a, o):
         """Return the map point `a` along and `o` out from the middle bay's indicator."""
@@ -102,14 +103,14 @@ class MarinaView:
         return out
 
 
-def _rows(indicators):
-    """Return every row of 2 or 3 indicators PITCH_M apart in a line, most first."""
+def _rows(points):
+    """Return every row of 2 or 3 bay points PITCH_M apart in a line, most first."""
     rows = []
-    for a, b in itertools.permutations(indicators, 2):
+    for a, b in itertools.permutations(points, 2):
         d = math.dist(a['xy'], b['xy'])
         if abs(d - PITCH_M) <= PITCH_TOL_M:
             rows.append([a, b])
-    for a, b, c in itertools.permutations(indicators, 3):
+    for a, b, c in itertools.permutations(points, 3):
         ab, bc = _sub(b['xy'], a['xy']), _sub(c['xy'], b['xy'])
         if abs(math.hypot(*ab) - PITCH_M) > PITCH_TOL_M or \
                 abs(math.hypot(*bc) - PITCH_M) > PITCH_TOL_M:
@@ -121,55 +122,83 @@ def _rows(indicators):
     return sorted(rows, key=lambda r: -len(r))
 
 
+def _bay_points(confirmed):
+    """
+    Return the places where a bay's back may be: [{'xy', 'color', 'windows'}].
+
+    From the indicators, and from the windows: the two windows of a building sit either
+    side of its bay's centre line (0.22 and 0.25 m off it), up high, so they are seen when
+    the indicator below is hidden (behind the vessel moored in the bay). An indicator and a
+    building within MERGE_M are one bay.
+    """
+    def pos(lm):
+        return (lm['east'], lm['north'])
+    points = [{'xy': pos(lm), 'color': lm['color'], 'windows': []} for lm in confirmed
+              if lm['kind'] == 'indicator']
+    buildings = []
+    for lm in confirmed:
+        if lm['kind'] != 'window':
+            continue
+        near = next((b for b in buildings if math.dist(b['xy'], pos(lm)) <= MERGE_M), None)
+        if near is None:
+            buildings.append({'xy': pos(lm), 'windows': [lm['color']], 'n': 1})
+        else:
+            n = near['n']
+            near['xy'] = ((near['xy'][0] * n + lm['east']) / (n + 1),
+                          (near['xy'][1] * n + lm['north']) / (n + 1))
+            near['windows'].append(lm['color'])
+            near['n'] = n + 1
+    for b in buildings:
+        near = next((p for p in points if math.dist(p['xy'], b['xy']) <= MERGE_M), None)
+        if near is None:
+            points.append({'xy': b['xy'], 'color': '', 'windows': b['windows']})
+        else:
+            near['windows'] += b['windows']
+    return points
+
+
 def view(landmarks, viewer):
     """
-    Return the MarinaView of the map's landmark dicts, or None if no row of indicators is.
+    Return the MarinaView of the map's landmark dicts, or None if no three bays are seen.
 
-    viewer: where the boat is (or was when it saw them): the bays open towards it. With
-    two indicators only, which two bays they are is not known: they are taken as bays 2
-    and 3 (a guess; complete is False, and a task docks only once all three are seen).
+    viewer: where the boat is (or was when it saw them): the bays open towards it. A bay is
+    placed by its indicator or by its building's windows; its colour is the indicator's
+    ('' when that was not seen, and then it is not free). Rows of two only (one bay not
+    seen at all) give None: which two bays they are cannot be told.
     """
     def pos(lm):
         return (lm['east'], lm['north'])
     confirmed = [lm for lm in landmarks if lm['confirmed']]
-    indicators = [{'xy': pos(lm), 'color': lm['color']} for lm in confirmed
-                  if lm['kind'] == 'indicator']
-    rows = _rows(indicators)
+    rows = [r for r in _rows(_bay_points(confirmed)) if len(r) == 3]
     if not rows:
         return None
-    # Prefer the row with the most windows on it (Task 2's numbered buoys carry indicators
-    # too, but no windows)
-    windows = [(pos(lm), lm['color']) for lm in confirmed if lm['kind'] == 'window']
-
-    def support(row):
-        line = [r['xy'] for r in row]
-        return len(row), sum(1 for w, _ in windows
-                             if min(math.dist(w, p) for p in line) <= WINDOW_NEAR_M)
-    row = max(rows, key=support)
+    # The row with the most windows and indicators (Task 2's numbered buoys carry
+    # indicators too, but no windows)
+    row = max(rows, key=lambda r: sum(len(p['windows']) + bool(p['color']) for p in r))
     line = _unit(_sub(row[-1]['xy'], row[0]['xy']))
     out = (-line[1], line[0])
-    mid = row[len(row) // 2]['xy'] if len(row) == 3 else None
-    centre = mid or ((row[0]['xy'][0] + row[1]['xy'][0]) / 2.0,
-                     (row[0]['xy'][1] + row[1]['xy'][1]) / 2.0)
-    if (viewer[0] - centre[0]) * out[0] + (viewer[1] - centre[1]) * out[1] < 0.0:
+    mid = row[1]['xy']
+    if (viewer[0] - mid[0]) * out[0] + (viewer[1] - mid[1]) * out[1] < 0.0:
         out = (-out[0], -out[1])
     along = (out[1], -out[0])                 # bay 1 side: `out` turned clockwise
-    v = MarinaView(middle=mid, out=out, along=along, complete=len(row) == 3)
-    if mid is None:                           # two: taken as bays 2 and 3 (see above)
-        v.middle = max((r['xy'] for r in row),
-                       key=lambda p: p[0] * along[0] + p[1] * along[1])
+    v = MarinaView(middle=mid, out=out, along=along, complete=True)
     for r in row:
         a, _ = v.local(r['xy'])
-        number = 2 - round(a / PITCH_M)
-        if 1 <= number <= 3:
-            v.bays.append(Bay(number, r['xy'], r['color']))
+        v.bays.append(Bay(2 - round(a / PITCH_M), r['xy'], r['color'], r['windows']))
     v.bays.sort(key=lambda b: b.number)
+    inside = PITCH_M / 2.0 - FINGER_HALF_M    # half the bay's width
     for b in v.bays:
         ba, _ = v.local(b.back)
-        b.windows = [c for w, c in windows if abs(v.local(w)[0] - ba) <= PITCH_M / 2.0 - 0.2
-                     and abs(v.local(w)[1]) <= WINDOW_NEAR_M]
-        inside = PITCH_M / 2.0 - FINGER_HALF_M          # half the bay's width
         b.occupied = any(abs(v.local(pos(lm))[0] - ba) <= inside
                          and 0.0 < v.local(pos(lm))[1] < FINGER_M + VESSEL_IN_M
                          for lm in confirmed if lm['kind'] in VESSEL_SHAPES)
     return v
+
+
+def evidence(landmarks):
+    """Return the middle of what has been seen of the marina so far, or None."""
+    seen = [(lm['east'], lm['north']) for lm in landmarks
+            if lm['confirmed'] and lm['kind'] in ('indicator', 'window')]
+    if not seen:
+        return None
+    return (sum(p[0] for p in seen) / len(seen), sum(p[1] for p in seen) / len(seen))

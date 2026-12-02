@@ -830,6 +830,31 @@ başka bölmedeyken, boş bölme yokken, ipucuyla uzaktan): hepsi yanaşıp çı
 boy) parmaklara değmiyor, içeride eksenden 0,3 m'den az. Parkur ipucu: yarışma görevinde
 `34,-75`, marina görevinde `4,0`.
 
+**10c'nin ilk Gazebo koşuları (`mr_s1`, `mr_s2`, 2 Aralık) ve düzeltmeler.** İkisinde de tekne önce uzun
+süre dolaştı (`mr_s1`'de 120 s), sonra bölmeye girerken üç kez geri çekildi. Kayıtlardan:
+- Dolaşma: Task 1'den gelen "görünmesi gereken yerde görünmüyorsa yok say" kuralı küçük
+  göstergelerden birini attı; kalan iki gösterge yanlış bölme numaralarıyla tahmin edildi.
+- Geri çekilme: tekne gerçekte eksenin 0,00-0,09 m yanındayken kendini 0,33-0,41 m sapmış sandı;
+  bölmenin yeri GPS'li haritadan 0,3-1,3 m kayık geliyordu. Aynı kayıtlarda son 3 m'de kameranın
+  o anki kutusuyla ölçülen sapmanın hatası ortalama 0,03 / 0,07 m (en çok 0,12 / 0,40), haritanınki
+  0,85 / 0,99 m.
+
+Düzeltmeler (Barış'la, 2 Aralık):
+- Son metrelerde bölme tekneye göre ölçülür: bölmenin göstergesinin (ya da binasının iki
+  penceresinin) kutusu eksi teknenin konumu; ikisi aynı GPS'ten, kayma birbirini götürür. Kutular
+  arasında ölçüm teknenin hareketiyle taşınır. Haritadan yalnız bölmenin yönü alınır. Geri çekilme
+  kuralı tek karelik sıçramaya değil, 0,6 s süren sapmaya bakar.
+- Bölmeler göstergelerden ya da pencerelerden yerleştirilir: demirli teknenin arkasında kalan
+  gösterge yerine binanın pencereleri (yüksekte) bölmeyi verir. Rengi görülmemiş bölme boş sayılmaz.
+  Üç bölme görülmeden (ya da renkler eksikken) tekne marinanın 7 m önünde durup yavaşça sağa sola
+  dönerek bakar, 30 s'den sonra başka yere bakar.
+- Marinada "görünmüyorsa yok" kuralı kapalı; nesne haritada kalır, kaymayla birlikte düzeltilir.
+- Harita (yalnız 2027 görevinde, D8 açıkken): göstergeler ve pencereler D7'nin "kopyaları
+  birleştir" kuralından muaf; 2,03 m arayla duran iki komşu gösterge birleşip kırmızı-yeşil arasında
+  gidip geliyordu.
+- Testler gerçekçi kamerayla: küçük göstergeler uzakta seyrek, derinlik hatası, gerçek harita
+  kodu; 15 test (gizli 3. gösterge, GPS kayması, dört gürültü) geçiyor.
+
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne
   0,78 m: her yanda ~0,35 m pay), sonra geri çıkış.

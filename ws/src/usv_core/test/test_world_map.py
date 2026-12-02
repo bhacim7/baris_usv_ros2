@@ -463,3 +463,14 @@ def test_an_unlit_window_with_a_few_wrong_classes_is_off():
     for k in range(75):                          # now lit red
         m.add(sighting('window_red', 5.0, 2.0), now=3.0 + k / 30.0)
     assert m.snapshot()[0]['color'] == 'red'
+
+
+def test_marina_indicators_2m_apart_are_not_folded_together():
+    """D7 folds copies within 2 m; the dock's indicators stand 2.03 m apart (2026-12-02)."""
+    m = fresh_map(copy_merge_radius_m=2.0, drift_tau_s=1.0)
+    for k in range(60):                          # never in one frame together
+        if k % 2:
+            m.add_frame([sighting('indicator_red', -1.0, 0.0)], k / 30.0)
+        else:
+            m.add_frame([sighting('indicator_green', 0.9, 0.0)], k / 30.0)
+    assert sorted(lm['color'] for lm in m.snapshot()) == ['green', 'red']

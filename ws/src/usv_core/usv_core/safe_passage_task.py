@@ -167,9 +167,10 @@ class Placer:
     there (a second copy of a buoy, mapped with another drift): left out until it is seen.
     """
 
-    def __init__(self, kinds=('beacon',), consensus=False):
+    def __init__(self, kinds=('beacon',), consensus=False, forget=True):
         self.kinds = kinds            # the map kinds it places (the marina: indicators, windows)
         self.consensus = consensus    # match by the offset most boxes agree on (_match)
+        self.forget = forget          # leave out what should be seen and is not (GONE_S)
         self.shift = (0.0, 0.0)
         self.bias = {}                # landmark id -> (east, north)
         self.missed = {}              # landmark id -> seconds looked at and not seen
@@ -222,7 +223,8 @@ class Placer:
             xy = self._where(lm)
             aside = math.degrees(math.atan2(xy[0] - ctx.boat_xy[0], xy[1] - ctx.boat_xy[1]))
             aside = (aside - ctx.heading + 180.0) % 360.0 - 180.0
-            if steady and 2.0 <= math.dist(xy, ctx.boat_xy) <= GONE_M and abs(aside) <= 40.0:
+            if self.forget and steady and 2.0 <= math.dist(xy, ctx.boat_xy) <= GONE_M \
+                    and abs(aside) <= 40.0:
                 self.missed[i] = self.missed.get(i, 0.0) + dt
         taken = {tuple(xy) for xy in mine.values()}
         self.new = [xy for _, xy in light if tuple(xy) not in taken] + \

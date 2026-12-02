@@ -78,11 +78,21 @@ def test_task2s_numbered_buoys_are_not_the_marina():
     assert view(landmarks(decoy), HERE) is None
 
 
-def test_two_indicators_seen():
-    v = view(landmarks(GAZEBO[1:]), HERE)               # bays 2 and 3
-    assert not v.complete and [b.number for b in v.bays] == [2, 3]
+def test_a_bay_placed_by_its_windows_when_its_indicator_is_hidden():
+    """Check bay 3's indicator hidden behind its vessel: the windows above place the bay."""
+    v = view(landmarks(GAZEBO[:2] + GAZEBO[3:]), HERE)
+    assert v.complete and [b.number for b in v.bays] == [1, 2, 3]
+    assert [b.indicator for b in v.bays] == ['red', 'green', '']
     assert v.best.number == 2
-    assert view(landmarks(GAZEBO[:1] + GAZEBO[3:]), HERE) is None    # one: no row
+    only_windows = [it for it in GAZEBO if it[0] == 'window']
+    v = view(landmarks(only_windows), HERE)
+    assert v.complete and v.best is None              # no colour seen: none is free
+
+
+def test_two_bays_seen_is_not_enough():
+    two = [it for it in GAZEBO if it[2] > -204.5]     # bays 2 and 3 only
+    assert view(landmarks(two), HERE) is None
+    assert view(landmarks(GAZEBO[:1]), HERE) is None
 
 
 def test_no_free_bay():

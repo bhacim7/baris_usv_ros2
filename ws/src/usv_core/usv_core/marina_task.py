@@ -3,16 +3,23 @@ Task 3, Navigate the Marina, Core (RoboBoat 2027, step 10): dock in the free bay
 
   find      the marina (usv_core.marina_model, from the map): towards the hint if there is
             one (ahead, left of where the run started, as someone on the shore would say
-            it), then where the camera has not looked yet. Until all three indicators are
-            seen, which bay is which is a guess, so the boat goes on looking
+            it), then where the camera has not looked yet. Once some of it is seen but not
+            all three bays (a small indicator is not in every frame, one may be behind a
+            vessel), or all three but not every colour, the boat stops SCAN_M off it and
+            turns slowly to and fro to look, without going away; only after SCAN_S does it
+            look elsewhere (or give up: no free bay)
   approach  to the chosen bay's centre line, before_m out beyond the fingers (side_path,
             the dock's fingers and edge as walls; nothing on the water is passed by colour)
   align     turn on the spot to face into the bay
   dock      slowly in along its centre line, bow first, until the bow is stop_m off the
-            deck. The GPS drifts metres and the bay leaves 0.37 m each side, so the bay is
-            placed by what the camera sees of the marina now (Placer over the indicators and
-            windows); a hull that strays more than off_line_m from the line while going in
-            backs out and tries again (at most tries times)
+            deck. The bay leaves 0.37 m each side and the GPS drifts metres; the map placed
+            the bay up to 1.3 m off in Gazebo (mr_s1, mr_s2: the boat backed out three times
+            while it was within 0.1 m of the line). So in the last metres the bay is
+            measured from the boat: the camera's box of its indicator (or its two windows)
+            minus the boat's fix, both from the same GPS, so the drift cancels; between
+            boxes the boat's own motion carries it on. Only the bay's direction comes from
+            the map. A hull more than off_line_m off the line going in backs out and tries
+            again (at most tries times)
   hold      hold_s still in the bay (decided 2026-12-02: 5 s), the docking reported
   out       astern, straight out, until clear of the fingers; done
 
@@ -24,9 +31,10 @@ from dataclasses import dataclass
 import math
 
 from usv_core import marina_model
-from usv_core.roboboat_drive import BACK_PWM, PathFollower
+from usv_core.roboboat_drive import BACK_PWM, detections_xy, PathFollower
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.safe_passage_task import Coverage, Placer, SideDrive
+from usv_core.world_map import kind_of
 
 MARINA_KINDS = ('indicator', 'window')
 WALL_M = 0.9                  # path to the dock's edges: half the real hull and a margin
@@ -36,6 +44,14 @@ OUT_CLEAR_M = 1.5             # backed out until the hull's centre is this far p
 OUT_MAX_S = 15.0
 LOOK_FIELD_M = 25.0           # the marina is looked for this near the hint
 DOCK_LOOKAHEAD_M = 1.2
+SCAN_M = 7.0                  # stopped this far off what is seen of the marina to look at it
+SCAN_DEG = 45.0               # turning this far either way of it
+SCAN_SHARE = 0.35             # of the spot-turn PWM: slow enough for the map (20 deg/s)
+SCAN_S = 30.0
+BAY_MATCH_M = 1.0             # a box this near the bay's back (as now known) is of that bay
+BAY_ALPHA = 0.3               # a new measurement of the bay's back counts this much
+OFF_FOR_S = 0.6               # off the line this long (one frame can be 0.4 m off: mr_s2)
+WINDOW_PAIR_M = (0.3, 0.7)    # two window boxes this far apart are one building's
 
 
 @dataclass(frozen=True)
@@ -72,7 +88,10 @@ class MarinaTask:
     # ------------------------------------------------------------------ task interface
     def start(self, ctx):
         self.memory = ctx.memory
-        self.placer = Placer(MARINA_KINDS, consensus=True)
+        self.placer = Placer(MARINA_KINDS, consensus=True, forget=False)
+        self.back = None              # the chosen bay's back from the boat's fix (east, north)
+        self.scan = None              # (since when, which way)
+        self._frame_at = None
         self.cover = Coverage()
         self.bay = None                       # the number of the bay chosen
         self.look_at = None
@@ -105,6 +124,7 @@ class MarinaTask:
             self.side.goal = None
             self.side.start(ctx)
         if phase == 'dock':
+            self.off_since = None
             self.follower.reset()
             self.last_t = ctx.now
 
@@ -112,6 +132,10 @@ class MarinaTask:
         v = self.view
         if v is not None and v.complete:
             best = v.best
+            unknown = [b for b in v.bays if not b.indicator and not b.occupied]
+            if best is None and unknown and (self.scan is None or
+                                             ctx.now - self.scan[0] < SCAN_S):
+                return self._scan(ctx, v.middle)      # a colour not seen yet: look on
             if best is None:
                 self.result['no_free_bay'] = True
                 self.log('marina: no free bay')
@@ -121,9 +145,10 @@ class MarinaTask:
             self._enter(ctx, 'approach')
             return RUNNING, None
         hint = self._hint(ctx)
-        if v is not None:                     # part of it: go and look at it from its front
-            goal = v.entry(2, self.task.before_m + 2.0)
-        elif hint is not None and self.cover.cell(hint) not in self.cover.seen:
+        seen = marina_model.evidence(self._landmarks(ctx))
+        if seen is not None and (self.scan is None or ctx.now - self.scan[0] < SCAN_S):
+            return self._scan(ctx, seen)
+        if hint is not None and self.cover.cell(hint) not in self.cover.seen:
             goal = hint
         else:
             if self.look_at is None or self.cover.cell(self.look_at) in self.cover.seen:
@@ -140,8 +165,28 @@ class MarinaTask:
             self.look_at = None
         return RUNNING, cmd if state == RUNNING else None
 
+    def _scan(self, ctx, seen):
+        """Stop SCAN_M off what is seen of the marina and turn slowly to and fro at it."""
+        here = self._centre(ctx)
+        d = math.dist(here, seen)
+        if self.scan is None and abs(d - SCAN_M) > 2.0:
+            # Nearer or further than that: there first (facing it comes with the scan)
+            away = ((here[0] - seen[0]) / max(d, 0.1), (here[1] - seen[1]) / max(d, 0.1))
+            self.side.aim((seen[0] + SCAN_M * away[0], seen[1] + SCAN_M * away[1]))
+            state, cmd = self.side.step(ctx)
+            if state == RUNNING:
+                return RUNNING, cmd
+        if self.scan is None:
+            self.scan = (ctx.now, 1.0)
+            self.log('marina: part of it seen, looking round')
+        err = self._bearing_error(ctx, seen) + self.scan[1] * SCAN_DEG
+        if abs(err) < 5.0:
+            self.scan = (self.scan[0], -self.scan[1])
+        turn = int(math.copysign(self.cfg.spot_turn_pwm * SCAN_SHARE, err))
+        return RUNNING, (self.cfg.base_pwm, turn)
+
     def _approach(self, ctx):
-        self.side.aim(self._entry())
+        self.side.aim(self._entry(ctx))
         state, cmd = self.side.step(ctx)
         if state == RUNNING:
             return RUNNING, cmd
@@ -149,7 +194,8 @@ class MarinaTask:
         return RUNNING, None
 
     def _align(self, ctx):
-        err = self._bearing_error(ctx, self._target())
+        self._measure(ctx)
+        err = self._bearing_error(ctx, self._target(ctx))
         if abs(err) < ALIGN_DEG or ctx.now - self.entered > ALIGN_MAX_S:
             self._enter(ctx, 'dock')
             return RUNNING, None
@@ -157,10 +203,9 @@ class MarinaTask:
         return RUNNING, (self.cfg.base_pwm, turn)
 
     def _dock(self, ctx):
-        v = self.view
+        self._measure(ctx)
         here = self._centre(ctx)
-        along, out = v.local(here)
-        off = along - (2 - self.bay) * marina_model.PITCH_M     # from the bay's centre line
+        off, out = self._bay_local(ctx, here)
         if out <= self._stop_out() + 0.05:
             self._enter(ctx, 'hold')
             self.result['off_line_m'] = round(off, 2)
@@ -168,7 +213,12 @@ class MarinaTask:
                                  'lon': ctx.lon or None,
                                  'fields': {'dock': 'marina', 'slip': str(self.bay)}})
             return RUNNING, None
-        if abs(off) > self.task.off_line_m and out < marina_model.FINGER_M + 0.5:
+        if abs(off) <= self.task.off_line_m or out >= marina_model.FINGER_M + 0.5:
+            self.off_since = None
+        elif self.off_since is None:
+            self.off_since = ctx.now
+        if self.off_since is not None and ctx.now - self.off_since >= OFF_FOR_S:
+            self.result['off_at_retry'] = round(off, 2)
             self.tries += 1
             self.result['retries'] = self.tries
             self.log(f'marina: {off:+.2f} m off the line of the bay going in, backing out')
@@ -176,13 +226,14 @@ class MarinaTask:
             return RUNNING, None
         dt = min(0.5, max(0.001, ctx.now - self.last_t))
         self.last_t = ctx.now
-        cmd = self.follower.follow([self._entry(), self._target()], here, ctx.heading,
+        cmd = self.follower.follow([self._entry(ctx), self._target(ctx)], here, ctx.heading,
                                    ctx.speed, dt,
                                    int(self.cfg.cruise_pwm * self.task.dock_share))
         return RUNNING, cmd
 
     def _retry(self, ctx):
         """Astern out of the bay, then from the approach again."""
+        self._measure(ctx)
         if self._out_done(ctx):
             self._enter(ctx, 'approach')
             return RUNNING, None
@@ -195,13 +246,14 @@ class MarinaTask:
         return RUNNING, None
 
     def _out(self, ctx):
+        self._measure(ctx)
         if self._out_done(ctx):
             return (DONE if 'held_s' in self.result else SKIPPED), None
         return RUNNING, (BACK_PWM, 0)
 
     # ------------------------------------------------------------------ helpers
     def _out_done(self, ctx):
-        _, out = self.view.local(self._centre(ctx))
+        _, out = self._bay_local(ctx, self._centre(ctx))
         return out > marina_model.FINGER_M + OUT_CLEAR_M or \
             ctx.now - self.entered > OUT_MAX_S
 
@@ -209,11 +261,67 @@ class MarinaTask:
         """Return how far out from the indicators' line the hull's centre stops."""
         return self.task.stop_m + self.task.hull_length_m / 2.0
 
-    def _entry(self):
-        return self.view.entry(self.bay, self.task.before_m)
+    def _entry(self, ctx=None):
+        return self._on_line(ctx, marina_model.FINGER_M + self.task.before_m)
 
-    def _target(self):
-        return self.view.at((2 - self.bay) * marina_model.PITCH_M, self._stop_out())
+    def _target(self, ctx=None):
+        return self._on_line(ctx, self._stop_out())
+
+    def _map_back(self):
+        """Return the chosen bay's back as the map has it."""
+        return self.view.at((2 - self.bay) * marina_model.PITCH_M, 0.0)
+
+    def _back_now(self, ctx):
+        """Return the chosen bay's back: measured from the boat if it has been, else the map's."""
+        if self.back is None or ctx is None:
+            return self._map_back()
+        return (ctx.boat_xy[0] + self.back[0], ctx.boat_xy[1] + self.back[1])
+
+    def _on_line(self, ctx, out_m):
+        b, o = self._back_now(ctx), self.view.out
+        return (b[0] + out_m * o[0], b[1] + out_m * o[1])
+
+    def _bay_local(self, ctx, xy):
+        """Return (off the bay's centre line, out from its back) of a point."""
+        b, v = self._back_now(ctx), self.view
+        d = (xy[0] - b[0], xy[1] - b[1])
+        return (d[0] * v.along[0] + d[1] * v.along[1], d[0] * v.out[0] + d[1] * v.out[1])
+
+    def _measure(self, ctx):
+        """
+        Take this frame's boxes of the chosen bay into self.back (from the boat's fix).
+
+        Its indicator, or its building's two windows (their middle is the bay's centre
+        line); boxes within BAY_MATCH_M of where the bay's back is now thought to be.
+        Between frames self.back stays fixed relative to the fix: the fix moves with the
+        boat, the drift in it is the same for the boat and the boxes.
+        """
+        if ctx.now - ctx.detections_time > 0.5 or ctx.detections_time == self._frame_at:
+            return
+        self._frame_at = ctx.detections_time
+        now = self._back_now(ctx)
+        boxes = [(kind_of(n), xy) for n, xy in detections_xy(ctx)
+                 if kind_of(n) in MARINA_KINDS and math.dist(xy, now) <= BAY_MATCH_M]
+        inds = [xy for k, xy in boxes if k == 'indicator']
+        wins = [xy for k, xy in boxes if k == 'window']
+        seen = None
+        if inds:
+            seen = min(inds, key=lambda p: math.dist(p, now))
+        else:
+            pairs = [((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0) for i, a in enumerate(wins)
+                     for b in wins[i + 1:]
+                     if WINDOW_PAIR_M[0] <= math.dist(a, b) <= WINDOW_PAIR_M[1]]
+            if pairs:
+                seen = min(pairs, key=lambda p: math.dist(p, now))
+        if seen is None:
+            return
+        rel = (seen[0] - ctx.boat_xy[0], seen[1] - ctx.boat_xy[1])
+        if self.back is None:
+            self.back = rel
+            self.result['measured'] = True
+        else:
+            self.back = (self.back[0] + BAY_ALPHA * (rel[0] - self.back[0]),
+                         self.back[1] + BAY_ALPHA * (rel[1] - self.back[1]))
 
     def _centre(self, ctx):
         h = math.radians(ctx.heading)
