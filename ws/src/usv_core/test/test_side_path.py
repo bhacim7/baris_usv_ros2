@@ -190,3 +190,11 @@ def test_through_the_field_not_round_it():
         buoys += [((x, 2.5), GREEN), ((x, -2.5), RED)]
     path = side_path.plan((-4.0, 0.0, math.pi / 2), (30.0, 0.0), buoys, ring_m=4.0)
     assert max(abs(y) for x, y, _ in path if 7.0 < x < 26.0) < 2.5
+
+
+def test_walls_are_kept_off():
+    wall = ((5.0, -3.0), (5.0, 3.0), 0.9)            # across the way, 6 m long
+    path = side_path.plan((0.0, 0.0, 0.0), (10.0, 0.0), [], walls=[wall])
+    assert path is not None
+    assert all(side_path._segment_dist(p[:2], wall[0], wall[1]) >= 0.9 for p in path)
+    assert max(abs(y) for _, y, _ in path) > 3.0                 # round its end

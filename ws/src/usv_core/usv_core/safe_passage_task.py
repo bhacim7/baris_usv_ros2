@@ -50,6 +50,7 @@ NEW_M = 1.5                   # a box this far from everything known is somethin
 # Placer
 FRAME_AGE_S = 0.5
 SURE_M = 1.5                  # the next landmark it could be is this much further
+FIT_M = 0.6                   # a box this near a landmark, once shifted, is on it
 SHIFT_MAX_M = 3.0
 MATCH_M = 2.5                 # a box this near a landmark's place now is that landmark
 SHIFT_TAU_S = 1.0
@@ -166,7 +167,9 @@ class Placer:
     there (a second copy of a buoy, mapped with another drift): left out until it is seen.
     """
 
-    def __init__(self):
+    def __init__(self, kinds=('beacon',), consensus=False):
+        self.kinds = kinds            # the map kinds it places (the marina: indicators, windows)
+        self.consensus = consensus    # match by the offset most boxes agree on (_match)
         self.shift = (0.0, 0.0)
         self.bias = {}                # landmark id -> (east, north)
         self.missed = {}              # landmark id -> seconds looked at and not seen
@@ -177,7 +180,7 @@ class Placer:
 
     def update(self, ctx):
         beacons = {lm['id']: lm for lm in ctx.landmarks
-                   if lm['kind'] == 'beacon' and lm['confirmed']}
+                   if lm['kind'] in self.kinds and lm['confirmed']}
         frame = ctx.detections_time
         if ctx.map_origin is not None and frame != self._frame \
                 and ctx.now - frame <= FRAME_AGE_S:
@@ -193,18 +196,11 @@ class Placer:
 
     def _look(self, ctx, beacons, dt):
         boxes = detections_xy(ctx)
-        light = [xy for name, xy in boxes if kind_of(name) == 'beacon']
-        pairs = sorted((math.dist(self._where(lm), xy), i, k) for i, lm in beacons.items()
-                       for k, xy in enumerate(light))
-        mine, taken, sure = {}, set(), {}
-        for d, i, k in pairs:
-            if d <= MATCH_M and i not in mine and k not in taken:
-                mine[i] = light[k]
-                taken.add(k)
-                # Two landmarks it could be: no word on the drift (a wrong one drags it off,
-                # and then the next are matched wrong too)
-                if not any(kk == k and ii != i and dd < d + SURE_M for dd, ii, kk in pairs):
-                    sure[i] = light[k]
+        light = [(kind_of(name), xy) for name, xy in boxes if kind_of(name) in self.kinds]
+        if self.consensus:
+            mine = sure = self._match(light, beacons)
+        else:
+            mine, sure = self._nearest(light, beacons)
         steady = self._steady(ctx)
         if sure and steady:
             off = []
@@ -228,8 +224,62 @@ class Placer:
             aside = (aside - ctx.heading + 180.0) % 360.0 - 180.0
             if steady and 2.0 <= math.dist(xy, ctx.boat_xy) <= GONE_M and abs(aside) <= 40.0:
                 self.missed[i] = self.missed.get(i, 0.0) + dt
-        self.new = [xy for k, xy in enumerate(light) if k not in taken] + \
-            [xy for name, xy in boxes if kind_of(name) != 'beacon']
+        taken = {tuple(xy) for xy in mine.values()}
+        self.new = [xy for _, xy in light if tuple(xy) not in taken] + \
+            [xy for name, xy in boxes if kind_of(name) not in self.kinds]
+
+    def _nearest(self, boxes, landmarks):
+        """
+        Return ({landmark id: box}, those of them sure) for this frame.
+
+        Each box goes to the nearest landmark of its kind within MATCH_M; sure when no other
+        landmark is within SURE_M more (a wrong one drags the drift off, and then the next
+        are matched wrong).
+        """
+        pairs = sorted((math.dist(self._where(lm), xy), i, n) for i, lm in landmarks.items()
+                       for n, (k, xy) in enumerate(boxes) if lm['kind'] == k)
+        mine, taken, sure = {}, set(), {}
+        for d, i, n in pairs:
+            if d <= MATCH_M and i not in mine and n not in taken:
+                mine[i] = boxes[n][1]
+                taken.add(n)
+                if not any(nn == n and ii != i and dd < d + SURE_M for dd, ii, nn in pairs):
+                    sure[i] = boxes[n][1]
+        return mine, sure
+
+    def _match(self, boxes, landmarks):
+        """
+        Return {landmark id: box} for the boxes of this frame that are landmarks.
+
+        The offset (box - landmark, same kind, within MATCH_M) that puts the most boxes on
+        a landmark of their kind, each within FIT_M, is the drift now; one box alone counts
+        only if no other landmark of its kind is near enough to be it instead (SURE_M): with
+        the marina's indicators 2 m apart and its windows 0.5 m, a box on its own says
+        nothing about which one it is.
+        """
+        places = {i: self._where(lm) for i, lm in landmarks.items()}
+        kinds = {i: lm['kind'] for i, lm in landmarks.items()}
+        tries = [(xy[0] - places[i][0], xy[1] - places[i][1]) for k, xy in boxes
+                 for i in places if kinds[i] == k and math.dist(xy, places[i]) <= MATCH_M]
+        best = {}
+        for r in sorted(tries, key=lambda r: math.hypot(*r)):
+            pairs = sorted((math.dist((xy[0] - r[0], xy[1] - r[1]), places[i]), i, n)
+                           for n, (k, xy) in enumerate(boxes) for i in places
+                           if kinds[i] == k)
+            got, used = {}, set()
+            for d, i, n in pairs:
+                if d <= FIT_M and i not in got and n not in used:
+                    got[i] = boxes[n][1]
+                    used.add(n)
+            if len(got) > len(best):
+                best = got
+        if len(best) == 1:
+            (i, xy), = best.items()
+            if any(j != i and kinds[j] == kinds[i]
+                   and math.dist(xy, places[j]) < math.dist(xy, places[i]) + SURE_M
+                   for j in places):
+                return {}
+        return best
 
     def _steady(self, ctx):
         """Return False while turning fast: the heading lags and the boxes land aside."""
@@ -244,13 +294,14 @@ class SideDrive(Move):
     """
     Follow side_path plans to a goal that may move, planning again as the field changes.
 
-    aim(goal, ring_m, clockwise) sets where to; buoys(ctx) -> [(xy, role)]. DONE when
-    there. `no_way_since` is set while the last search found no path.
+    aim(goal, ring_m, clockwise) sets where to; buoys(ctx) -> [(xy, role)]; walls(ctx) ->
+    side_path walls. DONE when there. `no_way_since` is set while the last search found no path.
     """
 
-    def __init__(self, cfg, buoys, drive=None, lookahead_m=2.0):
+    def __init__(self, cfg, buoys, drive=None, lookahead_m=2.0, walls=None):
         super().__init__(cfg, drive, lookahead_m=lookahead_m)
         self.buoys = buoys
+        self.walls = walls or (lambda ctx: [])          # walls(ctx) -> side_path walls
         self.goal, self.ring_m, self.clockwise = None, 0.0, False
 
     def start(self, ctx):
@@ -314,7 +365,7 @@ class SideDrive(Move):
             self.colors = colors
             self.planned_at = ctx.now
             self.planner = side_path.Planner(pose, self.goal, buoys, self.ring_m,
-                                             self.path, self.clockwise)
+                                             self.path, self.clockwise, self.walls(ctx))
         if self.planner is None or not self.planner.run(EXPANSIONS):
             return
         found, level = self.planner.path, self.planner.level

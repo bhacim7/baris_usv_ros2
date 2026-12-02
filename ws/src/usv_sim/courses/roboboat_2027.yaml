@@ -78,10 +78,12 @@ missions:
     roboboat.mission: roboboat_2027
     roboboat.plan: [task1, marina, task5, task2]
     roboboat.safe_passage.entry_hint: '11,0'  # from the competition start, seen from the shore
+    roboboat.marina.hint: '34,-75'      # 4 m before bay 2, from the competition start
   # The marina on its own (roadmap step 10), from the marina start
   marina:
     roboboat.mission: roboboat_2027
     roboboat.plan: [marina]
+    roboboat.marina.hint: '4,0'
 
 # The default, and which start and mission go together: giving only start:= or only mission:=
 # on the command line takes the other of its pair.

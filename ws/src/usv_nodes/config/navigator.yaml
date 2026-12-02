@@ -52,6 +52,16 @@
         look_share: 0.75                  # share of the cruise PWM on the ENTRY's lap: the
                                           # map takes no new buoys turning over 20 deg/s
         lookahead_m: 2.0                  # along the planned path
+      marina:                             # 2027 Task 3, Core (usv_core/marina_task.py)
+        hint: ''                          # "ahead_m,left_m": the marina's bays from where the
+                                          # run started; '' = look for them
+        before_m: 4.0                     # lined up this far out beyond the fingers
+        hold_s: 5.0                       # still in the bay (decided 2026-12-02)
+        stop_m: 0.4                       # the bow stops this far off the deck
+        hull_length_m: 1.182              # the real hull (drawing): the bay is 2 m deep
+        dock_share: 0.35                  # share of the cruise PWM going in
+        off_line_m: 0.3                   # further off the bay's line going in: back out
+        tries: 3
       # Where to start looking for each task, seen from the shore before the run:
       # "ahead_m,left_m" from the Task 1 entry gates (ahead = first gate -> second gate).
       # '' = no hint: the boat explores

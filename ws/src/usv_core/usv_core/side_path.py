@@ -20,6 +20,8 @@ judge has to measure.
   Planner   the searches in order of preference until one finds a path: WIDE_M instead of
             NEAR_M, then NEAR_M, then less room round the buoys, then the bare rule
 
+Walls (segments with their own clearance, e.g. the marina's dock) may be given too.
+
 A buoy here is (xy, role): role red, green, or anything else (off, unknown, entry, exit),
 which may be passed on either side. Map east / north metres, headings in radians
 counter-clockwise from east. Pure geometry, no numpy; ROS-free, unit tested
@@ -87,6 +89,13 @@ def when_abeam(i, before, after):
             for a, b in zip(before, after)]
 
 
+def _segment_dist(p, a, b):
+    ax, ay = b[0] - a[0], b[1] - a[1]
+    n2 = ax * ax + ay * ay
+    u = 0.0 if n2 == 0.0 else max(0.0, min(1.0, ((p[0] - a[0]) * ax + (p[1] - a[1]) * ay) / n2))
+    return math.hypot(p[0] - a[0] - u * ax, p[1] - a[1] - u * ay)
+
+
 def arrived(pose, goal, ring_m=0.0, clockwise=False):
     """Return True at the goal: the point, or its ring with the goal on the inner side."""
     d = math.dist(pose[:2], goal)
@@ -144,9 +153,10 @@ class Search:
     """
 
     def __init__(self, start, goal, buoys, keep=KEEPS_M[0], near_m=NEAR_M, ring_m=0.0,
-                 prefer=None, clockwise=False):
+                 prefer=None, clockwise=False, walls=()):
         self.goal, self.ring_m, self.keep, self.near_m = goal, ring_m, keep, near_m
         self.clockwise = clockwise
+        self.walls = list(walls)      # [((x, y), (x, y), clearance)]: e.g. the marina's dock
         self.points = [xy for xy, _ in buoys]
         self.roles = [role for _, role in buoys]
         self.colored = [i for i, r in enumerate(self.roles) if r in ('red', 'green')]
@@ -216,6 +226,10 @@ class Search:
             d = math.dist((x, y), self.goal)
             if d < 0.75 * self.ring_m and d <= math.dist(start[:2], self.goal):
                 return False
+        for a, b, keep in self.walls:
+            d = _segment_dist((x, y), a, b)
+            if d < keep and d <= _segment_dist(start[:2], a, b):
+                return False
         for p, keep in self.obstacles:
             if abs(p[0] - x) < keep and abs(p[1] - y) < keep:
                 d = math.dist(p, (x, y))
@@ -276,9 +290,11 @@ class Search:
 class Planner:
     """The searches for one start and goal, in order of preference, over several cycles."""
 
-    def __init__(self, start, goal, buoys, ring_m=0.0, prefer=None, clockwise=False):
+    def __init__(self, start, goal, buoys, ring_m=0.0, prefer=None, clockwise=False,
+                 walls=()):
         self._args = (start, goal, buoys)
         self._ring, self._prefer, self._clockwise = ring_m, prefer, clockwise
+        self._walls = walls
         self._levels = [(KEEPS_M[0], WIDE_M)] + [(keep, NEAR_M) for keep in KEEPS_M] \
             + [(KEEPS_M[-1], 0.0)]
         self.level = -1               # the one being searched / that found the path
@@ -294,7 +310,8 @@ class Planner:
             return
         keep, near = self._levels[self.level]
         self._search = Search(*self._args, keep=keep, near_m=near, ring_m=self._ring,
-                              prefer=self._prefer, clockwise=self._clockwise)
+                              prefer=self._prefer, clockwise=self._clockwise,
+                              walls=self._walls)
 
     def run(self, expansions=MAX_EXPANSIONS):
         """Search on; returns True when finished (path, or None: no way)."""
@@ -312,9 +329,9 @@ class Planner:
         return self.finished
 
 
-def plan(start, goal, buoys, ring_m=0.0, prefer=None, clockwise=False):
+def plan(start, goal, buoys, ring_m=0.0, prefer=None, clockwise=False, walls=()):
     """Return the path [(x, y, heading)] found at once, or None."""
-    p = Planner(start, goal, buoys, ring_m, prefer, clockwise)
+    p = Planner(start, goal, buoys, ring_m, prefer, clockwise, walls)
     while not p.run():
         pass
     return p.path

@@ -1,0 +1,172 @@
+"""
+usv_core.marina_task: dock in the free bay, on a rough boat model.
+
+The marina as usv_sim/marina.py builds it (bays opening south, bay 2 green, bay 3 red with a
+vessel in it), the boat as in test_safe_passage_task. The map holds what the camera has seen
+(within 12 m, 55 deg of the bow) where the GPS put it at the time; `drift` moves the GPS (and
+so the boat's fix and every box) from some time on, not what was mapped before. The hull is
+judged with its real size (1.18 x 0.78 m) against the fingers and the deck.
+
+Run: cd /ws/src/usv_core && python3 -m pytest test/test_marina_task.py -v
+"""
+
+import math
+
+import pytest
+from usv_core.marina_model import CUBE_M, FINGER_M, PITCH_M
+from usv_core.marina_task import MarinaConfig, MarinaTask
+from usv_core.nav_config import NavConfig
+from usv_core.roboboat_run import DONE, RunContext, RUNNING, SKIPPED
+from usv_core.world_map import latlon
+
+CFG = NavConfig()
+ORIGIN = (27.37, -82.45)
+HULL = (1.182 / 2.0, 0.78 / 2.0)
+# Bays open south; indicators at y = 0.08, x = -2.03, 0, 2.03 (bay 1 west: left seen from
+# the water, looking north)
+INDICATORS = [((-PITCH_M, 0.08), 'red'), ((0.0, 0.08), 'green'), ((PITCH_M, 0.08), 'red')]
+WINDOWS = [(x + dx, 0.012) for x in (-PITCH_M, 0.0, PITCH_M) for dx in (-0.25, 0.22)]
+VESSEL = ((PITCH_M, -0.95), 'circle')
+# The dock in this frame: fingers (x, from y 0 to -2.03), 1 cube wide; the deck behind y = 0
+FINGERS = [k * CUBE_M for k in (-6, -2, 2, 6)]
+
+
+def boat_speed(fwd):
+    return (fwd - 1500) / 180.0 * 1.3 if fwd >= 1500 else (fwd - 1500) / 150.0 * 0.7
+
+
+def rect_gap(centre, heading, box):
+    """Return the gap between the hull (true) and an axis-aligned box (x0, y0, x1, y1)."""
+    h = math.radians(heading)
+    fwd, right = (math.sin(h), math.cos(h)), (math.cos(h), -math.sin(h))
+    corners = [(centre[0] + a * HULL[0] * fwd[0] + b * HULL[1] * right[0],
+                centre[1] + a * HULL[0] * fwd[1] + b * HULL[1] * right[1])
+               for a in (-1, 1) for b in (-1, 1)]
+    x0, y0, x1, y1 = box
+    if any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in corners):
+        return 0.0
+    pts = [(x0 + f * (x1 - x0), y) for y in (y0, y1) for f in (0, 0.5, 1)] + \
+        [(x, y0 + f * (y1 - y0)) for x in (x0, x1) for f in (0.25, 0.75)]
+
+    def inside_hull(p):
+        d = (p[0] - centre[0], p[1] - centre[1])
+        return abs(d[0] * fwd[0] + d[1] * fwd[1]) <= HULL[0] and \
+            abs(d[0] * right[0] + d[1] * right[1]) <= HULL[1]
+    if any(inside_hull(p) for p in pts):
+        return 0.0
+    return min(math.hypot(max(x0 - x, 0.0, x - x1), max(y0 - y, 0.0, y - y1))
+               for x, y in corners)
+
+
+DOCK = [(x - CUBE_M / 2.0, -FINGER_M, x + CUBE_M / 2.0, 0.0) for x in FINGERS] + \
+    [(-6.5 * CUBE_M, 0.0, 6.5 * CUBE_M, 2 * CUBE_M)]
+
+
+class World:
+
+    def __init__(self, start, task, drift=None, indicators=INDICATORS):
+        self.task, self.drift, self.off = task, drift, (0.0, 0.0)
+        self.indicators = indicators
+        self.xy = start[0]
+        self.ctx = RunContext(now=0.0, boat_xy=start[0], heading=start[1], speed=0.0,
+                              map_origin=ORIGIN, memory={'start_xy': start[0],
+                                                         'start_heading': start[1]})
+        self.seen = {}                          # id -> (kind, colour, place in the map)
+        self.gap, self.gap_at, self.held = 99.0, None, []
+
+    def centre(self):
+        h = math.radians(self.ctx.heading)
+        return (self.xy[0] + 0.46 * math.sin(h), self.xy[1] + 0.46 * math.cos(h))
+
+    def things(self):
+        out = [(i, 'indicator', c, xy) for i, (xy, c) in enumerate(self.indicators)]
+        out += [(10 + i, 'window', 'off', xy) for i, xy in enumerate(WINDOWS)]
+        return out + [(20, VESSEL[1], '', VESSEL[0])]
+
+    def look(self):
+        ctx = self.ctx
+        ctx.detections, ctx.detections_time = [], ctx.now
+        for i, kind, color, xy in self.things():
+            d = math.dist(xy, self.xy)
+            off = (math.degrees(math.atan2(xy[0] - self.xy[0], xy[1] - self.xy[1]))
+                   - ctx.heading + 180.0) % 360.0 - 180.0
+            if d > 12.0 or abs(off) > 55.0 or d < 0.5:
+                continue
+            p = (xy[0] + self.off[0], xy[1] + self.off[1])
+            lat, lon = latlon(p[0], p[1], *ORIGIN)
+            name = f'{kind}_{color}' if color else kind
+            ctx.detections.append({'class_name': name, 'position_ok': True, 'lat': lat,
+                                   'lon': lon})
+            self.seen.setdefault(i, (kind, color, p))
+        ctx.landmarks = [{'id': i, 'kind': k, 'color': c, 'east': p[0], 'north': p[1],
+                          'confirmed': True, 'sightings': 30, 'last_seen': ctx.now}
+                         for i, (k, c, p) in self.seen.items()]
+
+    def run(self, seconds=200.0, dt=0.04):
+        ctx, state = self.ctx, RUNNING
+        self.task.start(ctx)
+        while ctx.now < seconds:
+            if self.drift is not None and ctx.now >= self.drift[0]:
+                self.off = self.drift[1]
+            ctx.boat_xy = (self.xy[0] + self.off[0], self.xy[1] + self.off[1])
+            self.look()
+            state, cmd = self.task.step(ctx)
+            if self.task.phase == 'hold':
+                self.held.append(self.centre())
+            if state != RUNNING:
+                break
+            fwd, yaw = cmd or (1500, 0)
+            rate = max(-60.0, min(60.0, yaw * 0.25))
+            ctx.heading = (ctx.heading + rate * dt) % 360.0
+            v, h = boat_speed(fwd), math.radians(ctx.heading)
+            self.xy = (self.xy[0] + v * math.sin(h) * dt, self.xy[1] + v * math.cos(h) * dt)
+            ctx.speed, ctx.now = v, ctx.now + dt
+            for box in DOCK:
+                g = rect_gap(self.centre(), ctx.heading, box)
+                if g < self.gap:
+                    self.gap, self.gap_at = g, (self.task.phase, round(ctx.now, 1))
+        return state
+
+
+def check(state, w, bay=2):
+    assert state == DONE, (w.task.phase, w.ctx.now, w.task.result)
+    assert w.task.result['bay'] == bay
+    assert w.gap > 0.05, w.gap_at
+    x = (2 - bay) * -PITCH_M                    # the bay's centre line (bay 1 west)
+    assert all(abs(c[0] - x) < 0.3 and c[1] > -FINGER_M + 0.5 for c in w.held)
+    assert [r['fields']['slip'] for r in w.task.take_reports()] == [str(bay)]
+
+
+@pytest.mark.parametrize('start', [((0.0, -10.0), 0.0), ((-6.0, -9.0), 30.0),
+                                   ((7.0, -12.0), 300.0), ((3.0, -6.0), 200.0)])
+def test_docks_in_the_green_bay(start):
+    state, w = run(start)
+    check(state, w)
+    assert w.task.result['held_s'] == 5.0
+
+
+def run(start, cfg=MarinaConfig(), **kw):
+    w = World(start, MarinaTask(CFG, cfg), **kw)
+    return w.run(), w
+
+
+@pytest.mark.parametrize('when', [5.0, 25.0])
+def test_with_the_gps_drifting(when):
+    check(*run(((0.0, -10.0), 0.0), drift=(when, (0.8, -0.6))))
+
+
+def test_the_green_bay_elsewhere():
+    green1 = [((-PITCH_M, 0.08), 'green'), ((0.0, 0.08), 'red'), ((PITCH_M, 0.08), 'red')]
+    check(*run(((0.0, -10.0), 0.0), indicators=green1), bay=1)
+
+
+def test_no_free_bay_is_skipped():
+    reds = [(xy, 'red') for xy, _ in INDICATORS]
+    state, w = run(((0.0, -10.0), 0.0), indicators=reds)
+    assert state == SKIPPED and w.task.result['no_free_bay']
+
+
+def test_found_from_the_hint():
+    # 30 m away and facing away: nothing in view; the hint says 30 m behind, 1 m right
+    state, w = run(((0.0, -40.0), 180.0), MarinaConfig(hint=(-31.0, 0.0)))
+    check(state, w)

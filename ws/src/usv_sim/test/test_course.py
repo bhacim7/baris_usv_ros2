@@ -102,7 +102,8 @@ def test_roboboat_2027_has_the_readiness_tasks_and_the_2027_course():
     comp = course_mod.load(course_mod.select(read('roboboat_2027'), mission='roboboat_2027'))
     assert comp.mission == {'roboboat.mission': 'roboboat_2027',
                             'roboboat.plan': ['task1', 'marina', 'task5', 'task2'],
-                            'roboboat.safe_passage.entry_hint': '11,0'}
+                            'roboboat.safe_passage.entry_hint': '11,0',
+                            'roboboat.marina.hint': '34,-75'}
 
 
 def test_select_start_and_mission():

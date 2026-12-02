@@ -813,6 +813,22 @@ parmaklar ve iskele kenarı duvar olarak çıkarılır; pencereler sırayı seç
 numaralı şamandıralarında da gösterge var, pencere yok). İki gösterge görülünce 2 ve 3 sayılır
 (tahmin; `complete` değil). Parkura `marina` başlangıcı (2. bölmenin 10 m önü, ona bakar) ve
 `marina` görevi (yalnız marina) eklendi: `start:=marina` yeter.
+Gazebo'da (2 Aralık, `start:=marina`, tekne duruyor): üç gösterge 10 m'den doğru renkleriyle
+haritada (206-250 görülme, aralar 2,04 / 2,01 m). Bir pencere sönükken "mavi"ydi (yanlış sınıf);
+pencere rengine de beacon'daki gibi yanık oranı eşiği kondu.
+
+**10b + 10c yazıldı (2 Aralık): `usv_core/marina_task.py`.** `find` (ipucu, başlangıca göre; yoksa
+bakılmamış su; marinanın bir kısmı görüldüyse önüne gidip üçünü de görmek) → `approach` (seçilen
+bölmenin ekseninde, parmakların 4 m önüne; parmaklar ve iskele kenarı planlayıcıda duvar) → `align`
+(yerinde dön) → `dock` (yavaş, %35, eksen boyunca; burun iskeleye 0,4 m kalınca dur; eksenden 0,3 m
+saparsa geri çık, en çok 3 deneme) → `hold` (5 s; yanaşma raporu: bölme numarası) → `out` (tornistan,
+parmakların 1,5 m ötesine). Bölme kameranın o an gördüğü göstergelere ve pencerelere göre
+yerleştirilir (`Placer`, burada "kutuların çoğunun uyduğu kayma" ile; göstergeler 2 m, pencereler
+0,5 m arayla olduğundan tek kutu neyin ne olduğunu söylemez). Task 1'in yerleştirmesi değişmedi
+(benzetimde birebir aynı sonuç). Kaba tekne modeliyle 9 test (dört yönden, GPS kayarken, yeşil
+başka bölmedeyken, boş bölme yokken, ipucuyla uzaktan): hepsi yanaşıp çıkıyor, gövde (gerçek
+boy) parmaklara değmiyor, içeride eksenden 0,3 m'den az. Parkur ipucu: yarışma görevinde
+`34,-75`, marina görevinde `4,0`.
 
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne

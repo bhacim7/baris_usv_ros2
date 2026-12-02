@@ -34,11 +34,12 @@ def roboboat_params():
     with open(CONFIG) as f:
         rb = yaml.safe_load(f)['/**']['ros__parameters']['roboboat']
     flat = {'roboboat.' + k: v for k, v in rb.items()
-            if k not in ('hint', 'drive', 'debris', 'safe_passage')}
+            if k not in ('hint', 'drive', 'debris', 'safe_passage', 'marina')}
     flat.update({'roboboat.hint.' + k: v for k, v in rb['hint'].items()})
     flat.update({'roboboat.drive.' + k: v for k, v in rb['drive'].items()})
     flat.update({'roboboat.debris.' + k: v for k, v in rb['debris'].items()})
     flat.update({'roboboat.safe_passage.' + k: v for k, v in rb['safe_passage'].items()})
+    flat.update({'roboboat.marina.' + k: v for k, v in rb['marina'].items()})
     return flat
 
 
@@ -140,6 +141,17 @@ def test_safe_passage_settings_from_yaml_and_override():
         'roboboat.safe_passage.entry_hint': '11, -2', 'roboboat.safe_passage.ring_m': 2.5,
     }.get(name, default))
     assert cfg.entry_hint == (11.0, -2.0) and cfg.ring_m == 2.5
+
+
+def test_marina_settings_from_yaml_and_override():
+    from usv_core.marina_task import MarinaConfig
+    from usv_nodes.navigator_io import marina_config_from
+    params = roboboat_params()
+    assert marina_config_from(lambda name, default: params.get(name, default)) == \
+        MarinaConfig()
+    cfg = marina_config_from(lambda name, default: {
+        'roboboat.marina.hint': '34,-75', 'roboboat.marina.tries': 2}.get(name, default))
+    assert cfg.hint == (34.0, -75.0) and cfg.tries == 2
 
 
 def test_hints_and_task_order_from_parameters():

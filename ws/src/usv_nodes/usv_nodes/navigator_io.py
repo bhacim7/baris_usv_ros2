@@ -20,6 +20,8 @@ RoboBoat profile (phase 6 R2):
   debris_config_from(lookup) usv_core.roboboat_tasks.DebrisConfig from roboboat.debris.*
   safe_passage_config_from(lookup) usv_core.safe_passage_task.SafePassageConfig (2027 Task
                             1) from roboboat.safe_passage.*
+  marina_config_from(lookup) usv_core.marina_task.MarinaConfig (2027 Task 3) from
+                            roboboat.marina.*
   parse_hint(text)          'ahead,left' (metres; from what is the setting's business) ->
                             tuple; '' = no hint
   landmark_to_dict(lm)      one usv_interfaces/Landmark as the dict usv_core.world_map
@@ -38,6 +40,7 @@ from usv_core.nav_config import NavConfig, WAYPOINT_NAMES
 from usv_core.roboboat_drive import DriveConfig
 from usv_core.roboboat_run import HINTED, RunConfig
 from usv_core.roboboat_tasks import DebrisConfig
+from usv_core.marina_task import MarinaConfig
 from usv_core.safe_passage_task import SafePassageConfig
 
 UNKNOWN_CLASS = 255             # fake_perception / perception: class id not decided
@@ -141,6 +144,21 @@ def safe_passage_config_from(lookup):
         ring_m=float(lookup(prefix + 'ring_m', d.ring_m)),
         look_share=float(lookup(prefix + 'look_share', d.look_share)),
         lookahead_m=float(lookup(prefix + 'lookahead_m', d.lookahead_m)))
+
+
+def marina_config_from(lookup):
+    """Return the MarinaConfig of the roboboat.marina.* parameters."""
+    d = MarinaConfig()
+    prefix = 'roboboat.marina.'
+    return MarinaConfig(
+        hint=parse_hint(lookup(prefix + 'hint', '')),
+        before_m=float(lookup(prefix + 'before_m', d.before_m)),
+        hold_s=float(lookup(prefix + 'hold_s', d.hold_s)),
+        stop_m=float(lookup(prefix + 'stop_m', d.stop_m)),
+        hull_length_m=float(lookup(prefix + 'hull_length_m', d.hull_length_m)),
+        dock_share=float(lookup(prefix + 'dock_share', d.dock_share)),
+        off_line_m=float(lookup(prefix + 'off_line_m', d.off_line_m)),
+        tries=int(lookup(prefix + 'tries', d.tries)))
 
 
 def run_config_from(lookup):

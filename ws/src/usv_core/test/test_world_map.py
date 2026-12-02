@@ -451,3 +451,15 @@ def test_no_drift_taken_off_in_a_fast_turn():
     for k in range(60):
         m.add_frame(frame((1.0, 0.0)), 2.0 + k / 30.0, yaw_rate_dps=40.0)
     assert m.drift == pytest.approx((0.0, 0.0), abs=1e-6)
+
+
+def test_an_unlit_window_with_a_few_wrong_classes_is_off():
+    """Check a window seen 2.5 s unlit with one frame in 40 called blue stays 'off' (12-02)."""
+    m = fresh_map()
+    for k in range(75):
+        cls = 'window_blue' if k % 40 == 39 else 'window_off'
+        m.add(sighting(cls, 5.0, 2.0), now=k / 30.0)
+    assert m.snapshot()[0]['color'] == 'off'
+    for k in range(75):                          # now lit red
+        m.add(sighting('window_red', 5.0, 2.0), now=3.0 + k / 30.0)
+    assert m.snapshot()[0]['color'] == 'red'

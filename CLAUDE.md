@@ -60,7 +60,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   araçlar: `ws/tools/dev/passage_replay.py`, `ws/tools/dev/passage_sim.py` (A/B için kodu ayrı
   bir klasöre kopyala: araçlar `ws/src`'yi kendi yerlerinden bulur).
 - Adım 10 (marina Core) başladı (2 Aralık): kararlar docs/roboboat-2027.md Adım 10. 10a
-  (`usv_core/marina_model.py`, `start:=marina`) yazıldı, test bekliyor. Sıradaki 10b.
+  (`usv_core/marina_model.py`, `start:=marina`; `61ba454`). 10b+10c yazıldı
+  (`usv_core/marina_task.py`), Gazebo'da `start:=marina` ile denenecek; sonra 10d (rapor aracı).
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.
 - Ana makinede (Claude) çekirdek testleri: `~/gcs-venv/bin/python` (numpy, pytest var; cv2

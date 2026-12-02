@@ -17,7 +17,7 @@ How a sighting (one measured box, usv_core.detection.measure_boxes) is used:
     1 s off). One frame does not change the colour; a real change shows within
     beacon_window_s.
       window  read from the last beacon_window_s seconds before it was last seen: the most
-              common lit colour, 'off' only if it was never lit in that time. (Its
+              common lit colour, 'off' if it was hardly ever lit in that time (LIT_SHARE). (Its
               two-colour sequence needs the sightings in time order: Landmark.lights.)
       beacon  read from the last beacon_window_s it was WATCHED (time out of view does not
               count, so a glimpse in the dark second does not turn a known red off): see
@@ -262,7 +262,9 @@ class Landmark:
         if self.kind in LIGHT_KINDS:
             recent = [c for t, c in self.lights if t >= self.last_seen - self.light_window_s]
             lit = [c for c in recent if c != 'off']
-            if lit:
+            # A few lit frames among many dark ones are wrong classes (window_blue on an
+            # unlit marina window, 2026-12-02), not a light
+            if len(lit) >= max(LIT_MIN, LIT_SHARE * len(recent)):
                 return Counter(lit).most_common(1)[0][0]
             return 'off' if recent else ''
         if not self.colors:

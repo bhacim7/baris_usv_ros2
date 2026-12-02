@@ -188,6 +188,7 @@ class MissionManager:
         if self.phase == WAIT_START:
             self.run_started = now
             self.memory['start_xy'] = ctx.boat_xy
+            self.memory['start_heading'] = ctx.heading      # hints are given from here
             self._event(now, 'run_started', start_xy=ctx.boat_xy)
             self._advance(now, ctx)
         if self.memory.get('start_xy') is None and ctx.boat_xy is not None:
