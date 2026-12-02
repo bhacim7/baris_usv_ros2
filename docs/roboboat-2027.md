@@ -855,6 +855,19 @@ Düzeltmeler (Barış'la, 2 Aralık):
 - Testler gerçekçi kamerayla: küçük göstergeler uzakta seyrek, derinlik hatası, gerçek harita
   kodu; 15 test (gizli 3. gösterge, GPS kayması, dört gürültü) geçiyor.
 
+**10d (2 Aralık): `ws/tools/marina_report.py` ve ölçüm.** Kayıttan, Gazebo'nun gerçek konumuyla: her
+bölmeye girişte hangi bölme, ne kadar içeride kaldı, burnun iskeleye en yakını, eksenden sapma;
+gövdenin (gerçek boy) parmaklara ve iskeleye en yakın mesafesi. Düzeltmelerden sonraki koşular:
+
+| Koşu | Görev süresi | Bölme | İçeride | Eksenden sapma | Burun–iskele | Parmağa en yakın |
+|---|---|---|---|---|---|---|
+| `mr2_s1` | 41 s | 2 | 12,1 s | -0,01..+0,02 m | 0,20 m | 0,33 m |
+| `mr2_s2` | 30 s | 2 | 10,2 s | -0,12..+0,00 m | 0,17 m | 0,25 m |
+
+Geri çekilme yok, temas yok. Burun hedeflenen 0,4 m yerine 0,17-0,20 m'de durdu: durunca tekne
+~0,2 m daha süzülüyor (`stop_m` büyütülebilir). Önceki `mr_s1` aynı araçla: bölmeye hiç
+girmedi, parmağa 0,11 m. Rüzgâr ve akıntı simülasyonda yok.
+
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne
   0,78 m: her yanda ~0,35 m pay), sonra geri çıkış.
