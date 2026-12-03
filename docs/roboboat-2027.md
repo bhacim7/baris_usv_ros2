@@ -1093,6 +1093,52 @@ teması yok. Sorunlar:
   yanlış), 2 Aralık'taki deneme gibi. Arama, EXIT'in nasıl değiştiğini el kitabı söyleyince
   yazılacak; `fleet_s5` `time_scale` ile tekrar bakacak.
 
+**Parça 7 ölçümü (`fleet_s5`, 3 Aralık; rally yok, tam koşu, `time_scale` 2,5):** Barış, Marine
+marinadan eve dönerken kapattı. İki tekne de Task 1 ve marinayı bitirdi; şamandıra ve iskele
+teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları gerekmedi); mesaj 0,2 s.
+- **Marine:** Task 1 321 s (duvar saati), yanlış geçiş 0, transit 53 m; marina bölme 2 (yeşil),
+  iskeleye 0,14 m, merkez çizgisinden ±0,07 m.
+- **Azure Task 1:** 428 s (eski 360 s sınırla yine kesilirdi; 900 s ile bitti), transit 87 m, iki
+  "yanlış" geçiş: `green_b` 12,0 m ve 15,7 m uzaktan sancakta. Oynatma (`passage_replay`):
+  `fleet_s4`'tekiyle aynı desen. ENTRY'den sonra green_c'nin yanına bakmak istedi (doğru yön),
+  o nokta 159 s'de ~9 m'den "bakıldı" sayıldı; sonraki nokta kuzeybatıda seçildi (tekne kırmızı
+  b'nin batısından geçtiği için orası önde ve yakın), tekne alanın kuzeyinden dolaşıp green_b'nin
+  kuzeyinden doğuya geçti (yeşil sancakta: iki uzak "yanlış"), EXIT'i kuzeyden buldu. 263–311 s
+  arası EXIT'in yanında ~50 s (Gazebo'da ~15 s) dur-dön-git (pivot) yaptı, hız 0,1–0,3 m/s.
+  Algılama sorun değil: kayıtlardan bir beacon Gazebo'da 11–13 m'den renkli onaylanıyor (s3, s4,
+  s5); fleet_s4'te EXIT hiç onaylanmamıştı çünkü tekne ona 13 m'den hiç yaklaşmadı.
+- **Azure marina: kırmızı bölmeye (bölme 1) yanaştı.** Azure'un haritasında marina ~3,4 m kaymıştı
+  (yeşil gösterge haritada (−206,3, 882,3), gerçekte (−203,5, 884,2); sıra boyunca 2,8 m, bölme
+  aralığı 2,03 m). Haritadaki görünüm doğruydu (bölme 2 yeşil, bölme 3 tekneli), ama göstergeleri
+  kameraya göre yerleştiren `Placer` ve son metrelerde bölmeyi ölçen `_measure` kutuları yalnız
+  türe göre eşliyor (`indicator`), renge bakmıyor: haritadaki yeşile en yakın gösterge kutusu
+  bölme 1'in kırmızısıydı, tekne onu "seçilen bölme" diye izledi. RoboCommand'a giden rapor da
+  bölme 2 der (yanlış). Kayma yarım bölmeyi (1 m) aşınca bu her zaman olabilir.
+- Hayalet kırmızı yine Marine'in başlangıcının ~10 m kuzeyinde ((−231,7, 813,6); s2, s4'te de
+  aynı yer, az görülme). Simülasyondan; etkisi görülmedi.
+
+**Yapılacaklar (Barış "düzeltmelere devam" deyince; öncelik sırasıyla):**
+1. **Marina, renkle eşleme** (en önemli: yanlış bölme puan kaybı ve yanlış rapor). `_measure`
+   yalnız seçilen bölmenin rengindeki gösterge kutusunu alsın (`indicator_green`); `Placer`
+   marinada göstergeleri renkleriyle eşlesin. Bölmeye girmeden (birkaç metre önce) kameradaki
+   göstergenin rengi kontrol edilsin: kırmızıysa dur, sırayı kameradaki yeşile göre yeniden
+   kur. Test: haritası sıra boyunca 1,5–3 m kaymış marina (test_marina_task'ta `drift` ile).
+2. **Task 1 EXIT arama** (Adım 9'un açık 1'i; iki Gazebo koşusunda tekrarladı, kaba benzetimde
+   görünmüyor). Önce farkın sebebi: `passage_sim` Primer'da tekne nereden geçiyor, Gazebo'da
+   neden red_b'nin batısına düşüyor. Sonra aday kural: alanın bilinen ucundaki (ENTRY'den en
+   uzak) şamandıraların ötesine bakmak, bakılacak noktayı yalnız varınca ya da gerçekten
+   görülünce değiştirmek (dönüş ortasında değişince red_b / red_a çevresinde döngü). Ölçüt:
+   Gazebo kayıtları oynatılarak (`passage_replay`) ve `passage_sim` Core/Advanced/Disruptive
+   200'er koşu; 2 Aralık'taki deneme gibi fark yoksa geri alınır.
+3. **Uzak "yanlış" geçişler:** hakem (`side_path.Referee`) 12–16 m'den geçişi de sayıyor,
+   planlayıcı saymıyor (uzaktakini kurala katmıyor). İkisi aynı kuralı kullanmalı; hangi mesafe
+   sayılır el kitabından (§9'a soru). O zamana kadar rapor uzak geçişleri ayrı göstersin.
+4. **EXIT yanında dur-dön-git** (`fleet_s5` 263–311 s): pivot eşiği (50°) ve bakılacak noktanın
+   her planda kayması; oynatmayla sebebi bulunacak.
+5. Gazebo saati (`use_sim_time`): `time_scale` geçici; `sim_bridge` ve sahte algılamanın
+   saatleri düğüm saatine geçirilince kalkar.
+6. Hayalet kırmızı (simülasyon): nereden geldiği (`fake_perception`) düşük öncelik.
+
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
 - D8'in sınırı: GPS, tanıdık hiçbir şey görünmezken kayarsa o arada ilk görülenler haritada

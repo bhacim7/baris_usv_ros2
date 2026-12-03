@@ -4,7 +4,7 @@ Kodda ya da simülasyonda varsaydığımız, ama gerçeğini Barış'ın vermesi
 gereken her şey burada. Barış "benden beklenen ne var?" diye sorunca Claude bu listeyi özetler.
 Bir madde bitince işaretlenir ya da silinir; Claude her adımda yeni maddeleri ekler.
 
-Son güncelleme: 1 Aralık 2026.
+Son güncelleme: 3 Aralık 2026.
 
 ## Veri seti ve etiketleme
 - [ ] **Sınıf adları simülasyondakiyle aynı olmalı** (`ws/src/usv_core/usv_core/classes.py`,
@@ -59,8 +59,16 @@ Son güncelleme: 1 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
+- [ ] **Sıradaki oturum:** "düzeltmelere devam" demen (yapılacaklar: `docs/roboboat-2027.md`
+      Adım 11b sonu; ilk iş marina renk eşlemesi). Sonra `fleet_s6` koşusu.
 - [ ] 2027 el kitabı (1 Aralık'ta hâlâ yoktu) çıkınca `docs/roboboat-2027.md` §9'daki sorulara bakmak (ör. çadırda kendi
       RTK baz istasyonumuz serbest mi?).
+
+## El kitabında bakılacaklar (Adım 11b'den)
+- [ ] Task 1: bir şamandırayı yanlış taraftan "geçmek" hangi mesafeye kadar sayılıyor? (fleet_s5:
+      12–16 m uzaktan geçiş hakemimizde yanlış sayıldı.)
+- [ ] Task 1: EXIT nasıl yer değiştiriyor (Advanced/Disruptive)? Arama buna göre yazılacak.
+- [ ] Task 5: RoboCommand rally'yi iki tekneye aynı noktaya mı gönderiyor?
 
 ## Simülasyonda varsaydıklarımız (el kitabı ya da sen düzeltirsen değişir)
 - 2027 parkuru Primer görselinden, ölçek 0,08 m/piksel tahmin; Task 1 rastgele alanı 30×22 m.
