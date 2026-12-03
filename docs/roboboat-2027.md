@@ -1059,6 +1059,32 @@ teması yok. Sorunlar:
   Testte fleet_s3'ün geometrisi (Marine'in yavaş dönüşüyle): eski payla 1,35 m, yeniyle 2,69 m.
 - Aynı görev yeniden istenirse yığındaki/kuyruktaki eski kopyası atılır (`request_merged`).
 
+**Parça 6 ölçümü (`fleet_s4`, 3 Aralık):** rally'ler iki tekneye aynı noktaya (Barış zamanladı).
+- Çarpışma fırsatı oldu ve önlendi: rally'lerden sonra (772 s) Marine'in tam önünde (−1°) 4,1 m'de
+  Azure vardı (`fleet_s3`'tekinin aynısı); Marine ileri gitmeden yerinde döndü, Azure arkasına
+  geçince kalktı. En yakın 3,8 m.
+- Azure'un Task 1'i süre dolduğu için atlandı (360 s; ENTRY turu tamam, EXIT'e giderken). Azure
+  EXIT'i hiç görmedi (haritasında yok), aramada kuzeye gidip dolaştı. Süreler duvar saatiyle
+  sayılıyor; iki tekneyle Gazebo ~%34 hızda, 360 s ≈ Gazebo'da 120 s. fleet_s1/s3'te de Task 1
+  342–348 s sürmüştü.
+- Marine'in rally'si `task1_red_a`'ya sürttü: rally geldiğinde kırmızının 1,9 m yanındaydı;
+  haritada kırmızı 1,2 m kaymıştı. Kameranın kutusu haritadaki kırmızıya 1,5 m'den yakın olduğu
+  için "o" sayıldı (ayrı engel değil), ama 1,0 m'den uzak olduğu için kırmızıyı da yerine çekmedi:
+  sürüş kayık yere göre planladı. (Diğer tekneyle ilgisi yok.)
+
+**Parça 6 düzeltmeleri (3 Aralık, Barış'la):**
+- `DriveTo(see)` (rally, yerinde durma, eve dönüş): 8 m içinde görülen kutu, nesnesini 1,5 m'den
+  yerine çeker (önce 1,0 m; açıklama sınırı da 1,5 m, arada boşluk kalmasın). Yeni manevra değil:
+  engelin çizildiği yer, her karede %30 kayarak kameranın gördüğü yere gelir; harita aynı kalır.
+  Görev sürüşleri (Task 1, marina) değişmedi. Testte 1,2 m kayık haritayla: önce 0,30 m'den
+  geçiyordu, şimdi temiz.
+- `sim.launch.py time_scale:=` (boş = tek tekne 1, iki tekne 2,5): navigator'ın süreleri ve
+  beklemeleri (görev ve koşu süreleri, rally ve marina beklemesi) o kadar uzun. Asıl çözüm bütün
+  düğümlerin Gazebo saatini kullanması (`use_sim_time`); `sim_bridge` ve sahte algılama kendi
+  saatleriyle çalıştığı için sonraya.
+- Sıradaki ayrı iş: **EXIT arama** (görülmeyen EXIT için ENTRY–kırmızı/yeşil hattının ötesine
+  düzenli bakmak; Adım 9'dan kalan).
+
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
 - D8'in sınırı: GPS, tanıdık hiçbir şey görünmezken kayarsa o arada ilk görülenler haritada

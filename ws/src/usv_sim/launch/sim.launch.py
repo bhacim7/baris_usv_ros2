@@ -45,6 +45,12 @@ GCS link (RoboBoat 2027 step 5a):
                                boat); talk to it with ws/tools/gcs_cli.py
     follow:=task1              (step 11b, with boats:=azure,marine) Marine waits until
                                Azure says task1 finished (its telemetry, kd), then starts
+    time_scale:=2.5            the navigator's timeouts and holds (TIMED) this many times
+                               longer; empty = 1 for one boat, 2.5 for two. Our nodes count
+                               the wall clock and Gazebo runs slower than that (RTF ~68 %
+                               one boat, ~34 % two): fleet_s4 (2026-12-03) Azure's task1 was
+                               cut at 360 s by the wall clock, ~120 s in Gazebo. (Gazebo's
+                               clock for all nodes, use_sim_time, would be the real fix)
 
 Map measurements (phase 6 R1.6):
     survey:=true               no navigator; survey_drive drives the course's survey route
@@ -104,6 +110,28 @@ CHAIN_SWITCHES = {'true_distance': 'detection_true_distance',
 # What ws/tools/run_report.py reads, plus what is handy to replay (in the boat's namespace)
 RECORD_TOPICS = ('nav_status', 'thrusters/pwm', 'sim/navsat', 'sim/imu', 'fix', 'heading',
                  'buoys', 'detections', 'map', 'speed', 'imu', 'map/markers')
+
+
+# Navigator settings counted by the wall clock that time_scale:= stretches
+TIMED = ('roboboat.task_timeout_s', 'roboboat.mission_run_timeout_s', 'roboboat.run_timeout_s',
+         'roboboat.rally_hold_s', 'roboboat.marina.hold_s')
+
+
+def scaled_times(navigator_yaml, overrides, scale):
+    """Return {name: value * scale} for TIMED, from the overrides else navigator.yaml."""
+    with open(navigator_yaml) as f:
+        params = yaml.safe_load(f)['/**']['ros__parameters']
+    out = {}
+    for name in TIMED:
+        value = overrides.get(name)
+        if value is None:
+            node = params
+            for part in name.split('.'):
+                node = node.get(part, {}) if isinstance(node, dict) else {}
+            value = node if isinstance(node, (int, float)) else None
+        if value is not None:
+            out[name] = float(value) * scale
+    return out
 
 
 def setup(context):
@@ -211,6 +239,11 @@ def setup(context):
         raise RuntimeError('follow:= needs link:=true: the boats hear each other over it')
     navigator_overrides['start_manual'] = \
         LaunchConfiguration('auto').perform(context).lower() != 'true'
+    scale_text = LaunchConfiguration('time_scale').perform(context).strip()
+    time_scale = float(scale_text) if scale_text else (2.5 if len(names) > 1 else 1.0)
+    if time_scale != 1.0:
+        navigator_overrides.update(scaled_times(navigator_config, navigator_overrides,
+                                                time_scale))
 
     # The declination perception adds is a per-venue setting on the boat (+6 Istanbul,
     # -6 Sarasota); here it follows the course, i.e. a correctly set compass.
@@ -360,6 +393,9 @@ def setup(context):
         radio.append(ExecuteProcess(
             cmd=['python3', os.path.join(share, 'scripts', 'fake_radio.py'), 'gcs', *names],
             output='screen'))
+    if time_scale != 1.0:
+        radio.append(LogInfo(msg=f'time_scale {time_scale:g}: timeouts and holds '
+                             f'{time_scale:g}x by the wall clock (Gazebo runs slower)'))
     return radio + [
         LogInfo(msg=f'Boat {p.name} (number {p.number}, {p.computer}); can: '
                 + (', '.join(p.capabilities()) or 'nothing extra'))
@@ -421,6 +457,10 @@ def generate_launch_description():
                               description='a task, e.g. task1: with boats:=azure,marine '
                               'link:=true the later boats start once the first has finished '
                               'it (step 11b); empty = all start at once'),
+        DeclareLaunchArgument('time_scale', default_value='',
+                              description="the navigator's timeouts and holds this many times "
+                              'longer (Gazebo runs slower than the wall clock); empty = 1 for '
+                              'one boat, 2.5 for two'),
         DeclareLaunchArgument('map_drift', default_value='',
                               description='true / false: the mapper takes the GPS drift off '
                               '(D8); empty = only for the 2027 mission'),

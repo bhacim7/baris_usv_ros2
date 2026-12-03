@@ -101,6 +101,9 @@ GATE_TURN_TOL_DEG = 10.0
 GATE_FREEZE_M = 1.0           # the gate is not refined in the last metre before its line
 OBJECT_MATCH_M = 1.0          # avoid: a detection places a map object of its kind within
 PLACE_ALPHA = 0.3             # ... a share at a time (one frame's box jumps 0.5-0.9 m)
+# DriveTo see: a box this near the boat places its object from EXPLAINED_M (fleet_s4: the
+# map 1.2 m off, past OBJECT_MATCH_M, so the box was neither the object nor an obstacle)
+NEAR_SEEN_M = 8.0
 HALF_BEAM_M = 0.39            # half the hull's width (0.78 m)
 HALF_LENGTH_M = 0.85          # half the hull's length (1.7 m)
 GAP_MARGIN_M = 0.15           # kept clear of each side of a gap in a gate
@@ -200,25 +203,30 @@ def detections_xy(ctx):
             for d in ctx.detections if d['position_ok'] and not d.get('edge')]
 
 
-def placed_objects(ctx, shift=(0.0, 0.0), memory=None):
+def placed_objects(ctx, shift=(0.0, 0.0), memory=None, near_match_m=None):
     """
     Return [(kind, (east, north))] of the map's confirmed landmarks, placed for this frame.
 
     Each goes to where this frame's camera sees one of its kind within OBJECT_MATCH_M, else
     to its map place moved by shift (PassGate: the camera's shift of its gate, the GPS
-    drift since mapped). With memory (a dict kept by the move, by landmark id) it moves
+    drift since mapped). near_match_m: a box within NEAR_SEEN_M of the boat places its
+    object from this far (the camera is good near; DriveTo see). With memory (a dict kept by
+    the move, by landmark id) it moves
     there PLACE_ALPHA of the way each frame, so one frame's box does not make the path
     jump. Only confirmed landmarks: a single frame's boxes can be mislabelled (t2c_s1 saw
     digits on the channel buoys).
     """
-    seen = [(kind_of(name), xy) for name, xy in detections_xy(ctx)]
+    here = ctx.boat_xy
+    seen = [(kind_of(name), xy,
+             near_match_m if near_match_m and here is not None and _dist(xy, here) <= NEAR_SEEN_M
+             else OBJECT_MATCH_M) for name, xy in detections_xy(ctx)]
     out = []
     for lm in ctx.landmarks:
         if not lm['confirmed']:
             continue
         kind = kind_of(lm['kind'])                # indicator_red / _green -> indicator
         xy = (lm['east'] + shift[0], lm['north'] + shift[1])
-        near = [p for k, p in seen if k == kind and _dist(xy, p) <= OBJECT_MATCH_M]
+        near = [p for k, p, match in seen if k == kind and _dist(xy, p) <= match]
         if near:
             xy = min(near, key=lambda p: _dist(xy, p))
         if memory is not None:
@@ -458,7 +466,8 @@ class DriveTo(Move):
         if not self.avoid:
             return straight
         reach = _dist(here, self.goal) + AVOID_RANGE_M
-        placed = placed_objects(ctx, memory=self.placed)
+        placed = placed_objects(ctx, memory=self.placed,
+                                near_match_m=EXPLAINED_M if self.see else None)
         if self.see:
             placed += [(kind, xy) for kind, xy in seen_objects(ctx, placed, self.seen)]
         objects = [(kind, xy) for kind, xy in placed if _dist(xy, here) <= reach]

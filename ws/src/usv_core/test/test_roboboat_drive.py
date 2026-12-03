@@ -117,6 +117,26 @@ def test_drive_to_with_see_goes_round_what_the_camera_sees(see):
         assert closest < 0.39 + 0.26                        # as in fleet_s1: into it
 
 
+@pytest.mark.parametrize('see', [False, True])
+def test_drive_to_with_see_puts_a_near_object_where_the_camera_sees_it(see):
+    """
+    The map's object 1.2 m off: near and in view, it goes where the camera sees it.
+
+    fleet_s4 (2026-12-03): Marine's map had task1_red_a 1.2 m off; the camera box was within
+    EXPLAINED_M of it, so not an obstacle of its own, but past OBJECT_MATCH_M, so the map's
+    place stayed: the rally drove 0.8 m past the real one and touched it.
+    """
+    real = (0.3, 10.0)
+    landmarks = [lm(1, 'beacon', real[0] + 1.2, real[1])]          # the map's, 1.2 m off
+    state, track, _ = drive(DriveTo(CFG, (0.0, 20.0), see=see), (0.0, 0.0), 0.0,
+                            landmarks=landmarks, seen=ahead([('beacon_red', real)]))
+    closest = min(math.dist(p, real) for p in track)
+    if see:
+        assert state == DONE and closest > 0.39 + 0.26 + 0.3, closest
+    else:
+        assert closest < 0.39 + 0.26                        # the map's place: into it
+
+
 def test_drive_to_goes_round_the_other_boat_always():
     """Not only with see (fleet_s2: every move plans round the other boat)."""
     other = {'name': 'azure', 'number': 1, 'xy': (0.2, 10.0), 'age_s': 0.5}
