@@ -77,7 +77,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   rally sonrası çarpışma → çok yakın kuralı (4 m ileride: ileri gaz yok), tekneye 3,2 m pay,
   aynı görev yığında tek; parça 6: `fleet_s4` (çarpışma önlendi; Azure Task 1'de süre doldu,
   Marine rally'de kırmızıya sürttü) → DriveTo see yakın kutuya 1,5 m'den güvenir, launch
-  `time_scale` (iki tekne 2,5); sıradaki EXIT arama, sonra `fleet_s5`.
+  `time_scale` (iki tekne 2,5); EXIT arama incelendi, kod değişmedi (Azure'u süre
+  kesti, arama değil); sıradaki `fleet_s5`.
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.

@@ -1082,8 +1082,16 @@ teması yok. Sorunlar:
   beklemeleri (görev ve koşu süreleri, rally ve marina beklemesi) o kadar uzun. Asıl çözüm bütün
   düğümlerin Gazebo saatini kullanması (`use_sim_time`); `sim_bridge` ve sahte algılama kendi
   saatleriyle çalıştığı için sonraya.
-- Sıradaki ayrı iş: **EXIT arama** (görülmeyen EXIT için ENTRY–kırmızı/yeşil hattının ötesine
-  düzenli bakmak; Adım 9'dan kalan).
+- **EXIT arama incelendi (3 Aralık), kod değişmedi.** `fleet_s4` Azure'u `passage_replay` ile
+  oynatıldı: ENTRY turundan sonra doğru yöne (green_c, doğu) bakmak istedi; o nokta 9,6 m'den
+  "bakıldı" sayıldı (green_c ve EXIT daha ötede, görülmediler), keşif kuzeybatıya, bilinen
+  şamandıraların (hepsi batı yarıda) ötesine döndü; bakılacak nokta dönüş ortasında değişince
+  yol red_b ve red_a çevresinde döngü yaptı. Ama süre açısından: Primer düzeni kaba benzetimde
+  Gazebo saatiyle ortalama 94 s, en çok 134 s (200 koşu, hepsi bitti); Azure'un 360 s'si iki
+  tekneli Gazebo'da ~108 s. Yani Azure'u kesen arama değil, duvar saatiyle sayılan süreydi
+  (`time_scale` ile 900 s). `LOOK_M` 10 → 8 benzetimde fark etmedi (Core 0/0, Advanced 9 → 7
+  yanlış), 2 Aralık'taki deneme gibi. Arama, EXIT'in nasıl değiştiğini el kitabı söyleyince
+  yazılacak; `fleet_s5` `time_scale` ile tekrar bakacak.
 
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
