@@ -181,6 +181,9 @@ class NavigatorNode(Node):
                 f'navigator: RoboBoat 2027 mission, plan {list(m.cfg.plan)}, task timeout '
                 f'{m.cfg.task_timeout_s:.0f} s, run timeout {m.cfg.run_timeout_s:.0f} s, '
                 f'boat can: {", ".join(sorted(m.capabilities)) or "nothing extra"}')
+            if m.cfg.exclusive:
+                self.get_logger().info(f'IVC: one boat at a time in {list(m.cfg.exclusive)} '
+                                       '(WAIT:<task> while the other boat is on it)')
             if m.cfg.start_after:
                 boat, task = m.cfg.start_after.split(':')
                 self.get_logger().info(f'IVC: waiting for {boat} to finish {task} before '
@@ -230,7 +233,7 @@ class NavigatorNode(Node):
     def on_peer(self, msg):
         self.nav.peers[msg.number] = {'name': msg.name, 'number': msg.number,
                                       'lat': msg.latitude, 'lon': msg.longitude,
-                                      'heard': self.now_s()}
+                                      'task': msg.task, 'heard': self.now_s()}
         m = self.nav.run
         if not m.waiting:
             return

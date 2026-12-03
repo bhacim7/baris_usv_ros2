@@ -90,7 +90,7 @@ class RoboBoatNavigator(NavigatorBase):
         self.course_found = set()
         self.last_course_time = None
         # 2027 step 11b: the other boats as heard (the node fills it: number -> {name, number,
-        # lat, lon, heard}) and this boat's number on the link
+        # lat, lon, task, heard}) and this boat's number on the link
         self.peers = {}
         self.boat_number = 1
         self.status = {'current_task': self.run.phase, 'angle_error': None,
@@ -181,8 +181,9 @@ class RoboBoatNavigator(NavigatorBase):
             self.mixer.mix(*command)
 
     def _peers(self, now, origin):
-        """Return the other boats for the run: name, number, place in the map, age."""
+        """Return the other boats for the run: name, number, task, place in the map, age."""
         return [{'name': p['name'], 'number': p['number'], 'age_s': now - p['heard'],
+                 'task': p.get('task', ''),
                  'xy': enu(p['lat'], p['lon'], *origin) if origin is not None else None}
                 for p in self.peers.values()]
 

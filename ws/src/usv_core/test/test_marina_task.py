@@ -236,3 +236,14 @@ def test_told_to_leave_once_docked_it_backs_out_and_is_done():
     again = MarinaTask(CFG, MarinaConfig())               # resumed after the rally
     again.start(w.ctx)
     assert again.step(w.ctx)[0] == DONE and again.take_reports() == []
+
+
+def test_the_other_boat_on_the_way_is_kept_off():
+    """fleet_s2: Marine went in beside Azure and they got stuck; the way keeps off a peer."""
+    other = (0.3, -15.0)                       # straight between the boat and bay 2
+    near = []
+    w = World(((0.0, -25.0), 0.0), MarinaTask(CFG, MarinaConfig(hint=(24.0, 0.0))))
+    w.ctx.peers = [{'name': 'azure', 'number': 1, 'xy': other, 'age_s': 0.3}]
+    state = w.run(stop=lambda w: near.append(math.dist(w.centre(), other)) and False)
+    check(state, w)
+    assert min(near) > 1.8, min(near)          # 0.3 m without it (straight over it)

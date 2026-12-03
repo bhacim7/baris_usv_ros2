@@ -28,7 +28,8 @@ from dataclasses import dataclass
 import math
 
 from usv_core import safe_passage, side_path
-from usv_core.roboboat_drive import BACK_PWM, Circle, detections_xy, DriveTo, Move
+from usv_core.roboboat_drive import (BACK_PWM, Circle, detections_xy, DriveTo, Move,
+                                     peer_marks)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.world_map import kind_of
 
@@ -456,7 +457,7 @@ class SafePassage:
         self.look_at = None                   # the unseen point being gone to
         self.looked_at = None                 # when the coverage was last updated
         self.circled_exit = None
-        self.side = SideDrive(self.cfg, self._buoys, self.drive_cfg, self.task.lookahead_m)
+        self.side = SideDrive(self.cfg, self._keep_off, self.drive_cfg, self.task.lookahead_m)
         self.started = ctx.now
         self._enter(ctx, 'transit' if self.memory.get('entry_circled') else 'find')
 
@@ -685,6 +686,10 @@ class SafePassage:
             return last[0], [(xy, BUOY_M) for xy, _ in self._buoys(ctx)
                              if math.dist(xy, last[0]) > NEW_M]
         return place
+
+    def _keep_off(self, ctx):
+        """Return what the way between buoys keeps off: the buoys and the other boats."""
+        return self._buoys(ctx) + peer_marks(ctx)
 
     def _buoys(self, ctx):
         """Return [(xy, role)] of all that is known: beacons by role, the rest 'object'."""

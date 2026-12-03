@@ -4,7 +4,8 @@ usv_core.mission: the RoboBoat 2027 mission manager (step 6a).
 Run: cd /ws/src/usv_core && python3 -m pytest test/test_mission.py -v
 """
 
-from usv_core.mission import HOME, Idle, MissionConfig, MissionManager, Pending, Request
+from usv_core.mission import (CLAIM_S, HOME, Idle, MissionConfig, MissionManager, Pending,
+                              Request)
 from usv_core.roboboat_run import DONE, RunContext, RUNNING
 
 
@@ -224,3 +225,78 @@ def test_start_after_waits_for_the_other_boat():
     assert m.shown() == 'WAIT_PEER'
     m.jump('a', now=11)                                   # GCS: start it by hand
     assert run(m, 11, 11)[0][1] == 'a'
+
+
+# --------------------------------------------------------------------------- exclusive tasks
+def run_peers(m, t0, t1, peers, number=2, dt=0.1):
+    """run() with the other boats as heard: peers(t) -> [{name, number, task, age_s}]."""
+    t, out = t0, []
+    while t <= t1 + 1e-9:
+        ctx = RunContext(now=t, boat_xy=(0.0, 0.0), peers=peers(t), boat_number=number)
+        out.append((t, m.shown(), m.step(ctx, True)))
+        t = round(t + dt, 6)
+    return out
+
+
+def test_an_exclusive_task_waits_while_the_other_boat_is_on_it():
+    """fleet_s2 (2026-12-03): both boats went into the marina at once and got stuck."""
+    rec = []
+    m = MissionManager(MissionConfig(plan=('a',), exclusive=('a',), task_timeout_s=5.0),
+                       {'a': factory(3, rec)})
+
+    def on_it(t):
+        return [{'name': 'azure', 'number': 1, 'task': 'a' if t < 20 else 'b', 'age_s': 0.3}]
+    trace = run_peers(m, 0, 30, on_it)
+    starts = [t for kind, t in rec if kind == 'start']
+    assert len(starts) == 1 and 20.0 <= starts[0] < 20.0 + 0.3   # once it has left a
+    assert {s for t, s, _ in trace if 1 < t < 20} == {'WAIT:a'}
+    assert 'task_timeout' not in [k for _, k, _ in m.events]     # waiting 20 s > 5 s
+    kinds = [k for _, k, _ in m.events]
+    assert kinds.count('task_waiting') == 1 and 'task_clear' in kinds and m.phase == HOME
+
+
+def test_an_exclusive_task_does_not_wait_for_nobody():
+    """A boat alone, or the other boat not heard lately: at once, no claim."""
+    for peers in ([], [{'name': 'azure', 'number': 1, 'task': 'a', 'age_s': 9.0}]):
+        rec = []
+        m = MissionManager(MissionConfig(plan=('a',), exclusive=('a',)), {'a': factory(3, rec)})
+        run_peers(m, 0, 1, lambda t: peers)
+        assert [t for kind, t in rec if kind == 'start'] == [0.0]
+
+
+def test_two_boats_claiming_one_task_the_lower_number_goes_first():
+    """Both reach task a together: they hear each other's WAIT:a; 1 goes, 2 after it."""
+    recs = {1: [], 2: []}
+    boats = {n: MissionManager(MissionConfig(plan=('a',), exclusive=('a',)),
+                               {'a': factory(40, recs[n])}) for n in (1, 2)}
+    names = {1: 'azure', 2: 'marine'}
+    t = 0.0
+    shown = {1: 'WAIT_START', 2: 'WAIT_START'}
+    while t < 10.0:
+        for n, m in boats.items():
+            other = 3 - n                                 # what it heard: the last status
+            peers = [{'name': names[other], 'number': other, 'task': shown[other],
+                      'age_s': 0.3}]
+            m.step(RunContext(now=t, boat_xy=(0.0, 0.0), peers=peers, boat_number=n), True)
+        shown = {n: m.shown() for n, m in boats.items()}
+        t = round(t + 0.1, 6)
+    start1 = [t for kind, t in recs[1] if kind == 'start']
+    assert start1 and CLAIM_S <= start1[0] < CLAIM_S + 0.3
+    start2 = [t for kind, t in recs[2] if kind == 'start']
+    assert len(start2) == 1 and start2[0] >= start1[0] + 4.0  # once boat 1 has done a
+    assert shown == {1: HOME, 2: HOME}
+
+
+def test_set_task_does_not_wait_and_a_rally_still_cuts_in():
+    rec = []
+    m = MissionManager(MissionConfig(plan=('a',), exclusive=('a',)),
+                       {'a': factory(3, rec), 'rally': factory(2, rec)})
+    on_it = [{'name': 'azure', 'number': 1, 'task': 'a', 'age_s': 0.3}]
+    run_peers(m, 0, 3, lambda t: on_it)
+    assert m.shown() == 'WAIT:a' and not [k for k, _ in rec if k == 'start']
+    m.request(Request('rally', urgent=True), now=3.05)    # a rally while waiting: at once
+    trace = run_peers(m, 3.1, 6, lambda t: on_it)
+    assert trace[0][1] == 'rally' and trace[-1][1] == 'WAIT:a'   # then waits again
+    m.jump('a', now=6.05)                                 # the operator: go now
+    run_peers(m, 6.1, 6.1, lambda t: on_it)
+    assert m.shown() == 'a' and ('start', 6.1) in rec

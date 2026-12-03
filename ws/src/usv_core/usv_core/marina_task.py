@@ -39,7 +39,7 @@ import math
 
 from usv_core import marina_model
 from usv_core.roboboat_drive import (BACK_PWM, detections_xy, DriveTo, PathFollower,
-                                     seen_objects)
+                                     peer_marks, seen_objects)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.safe_passage_task import Coverage, Placer, SideDrive
 from usv_core.world_map import kind_of
@@ -107,7 +107,7 @@ class MarinaTask:
         self.bay = None                       # the number of the bay chosen
         self.look_at = None
         self.tries = 0
-        self.side = SideDrive(self.cfg, self._buoys, self.drive_cfg, walls=self._walls,
+        self.side = SideDrive(self.cfg, self._keep_off, self.drive_cfg, walls=self._walls,
                               leg_m=LEG_M, open_cost=0.0)
         self.fallback = None          # DriveTo while side_path finds no way
         self.seen = []                # seen_objects' memory (what the map does not explain)
@@ -428,6 +428,10 @@ class MarinaTask:
                 e, n = lm['east'] + sx, lm['north'] + sy
             out.append(dict(lm, east=e, north=n))
         return out
+
+    def _keep_off(self, ctx):
+        """Return what the way keeps off: _buoys and the other boats (fleet_s2)."""
+        return self._buoys(ctx) + peer_marks(ctx)
 
     def _buoys(self, ctx):
         """

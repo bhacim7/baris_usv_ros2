@@ -1009,7 +1009,35 @@ iki tekneye aynı nokta da çalışmalı.
 - GCS: tekne kutusunda `DONE` satırı (bitirilen görevler, `kd`), tekne bir görevi bitirince
   günlüğe "FINISHED task1 (the other boat hears it)".
 
+**Parça 4 ölçümü (`fleet_s2`, 3 Aralık):** uzun koşu, genelde iyi. Mesaj 0,3 s. Marine'in
+Task 1'i temiz (EXIT turu tamam, yanlış geçiş 0, temas yok). Sorunlar:
+- **Marinada çarpışma:** Azure marinada yanaşırken (henüz yanaşmamıştı, pruva iskeleye 1,12 m)
+  Barış rally gönderdi; Azure çıktı, rally'yi yaptı, 710 s'de marinaya döndü. Marine 733 s'de
+  Task 1'i bitirip o da marinaya başladı. İkisi ~10 m aralıkla yan yana gidip ikisi de
+  2. bölmeyi seçti; 871 s'de merkezleri 1,1–1,4 m'ye indi ve koşu sonuna kadar takılı kaldılar.
+  Marina yolu (SideDrive) diğer tekneyi bilmiyordu; görevler de birbirini beklemiyordu.
+- **Rally aynı nokta denenemedi** (zamanlama: Marine 15 s bekleyip ayrıldığında Azure yoldaydı).
+  Ama bir hata çıktı: Azure 40 m uzaktan Marine'e yol verdi ve Marine gittikten sonra da
+  bütün beklemesini noktanın 5,8 m ötesinde geçirdi (yol verme hiç geri alınmıyordu).
+- Hayalet kırmızı: Marine başlangıçta beklerken simülasyon ZED'i 33 m'deki kırmızıyı 13 m
+  ölçtü (≈(−231, 814)). Simülasyonun derinlik hatası; açık kalanlara yazıldı.
+
+**Parça 4 düzeltmeleri (3 Aralık, iki katman; Barış'ın iki önerisi birlikte):**
+- **Bir görevde bir tekne** (asıl kural): `roboboat.exclusive` = `[task1, marina, task2,
+  task4]`. Tekne böyle bir göreve geçerken önce onu "ister" (durum `WAIT:marina`, 1,5 s, öbür
+  tekne duysun diye; telemetri 0,3 s'de bir). Son 5 s içinde duyulan diğer tekne o görevi
+  yapıyorsa, ya da aynı anda isteyip numarası küçükse (Azure 1), bitirene kadar yerinde bekler
+  (hold); görevin süresi beklerken işlemez. Duyulmayan tekne beklettirmez (tek tekne hiç
+  beklemez). GCS `set_task` beklemez (operatör karar verdi); beklerken gelen rally hemen yapılır,
+  sonra bekleme sürer. Rally bu listede yok (aynı nokta kuralı var).
+- **Konumlar açılıştan beri** (emniyet ağı): her `DriveTo` (yalnız rally/hold/home değil) diğer
+  tekneyi engel sayar; Task 1 ve marina yolları da (SideDrive) diğer tekneden 2,4 m uzak durur
+  (`'wide'`). Testte marina yolunun ortasındaki tekneye 2,2 m'den fazla yaklaşmıyor (önce 0,3 m).
+- **Rally yol vermesi geri alınır:** yol verilen tekne gidince (noktaya 7 m'den uzak ya da 3 s
+  duyulmuyor) tekne asıl noktaya gider ve bekleme baştan başlar (`back_at`).
+
 **Açık kalanlar:**
+- Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
 - D8'in sınırı: GPS, tanıdık hiçbir şey görünmezken kayarsa o arada ilk görülenler haritada
   kayık yerleşir. Görevler kameraya göre sürdüğü için şimdilik sonucu temas değil; haritanın
   kendisini düzeltmek (genç landmark'ları yaşlılara göre yeniden yerleştirmek) sonra.

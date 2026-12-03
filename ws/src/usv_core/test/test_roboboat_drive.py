@@ -117,14 +117,16 @@ def test_drive_to_with_see_goes_round_what_the_camera_sees(see):
         assert closest < 0.39 + 0.26                        # as in fleet_s1: into it
 
 
-def test_drive_to_with_see_goes_round_the_other_boat():
+def test_drive_to_goes_round_the_other_boat_always():
+    """Not only with see (fleet_s2: every move plans round the other boat)."""
     other = {'name': 'azure', 'number': 1, 'xy': (0.2, 10.0), 'age_s': 0.5}
-    state, track, _ = drive(DriveTo(CFG, (0.0, 20.0), see=True), (0.0, 0.0), 0.0,
-                            peers=[other])
-    assert state == DONE
-    assert min(math.dist(p, other['xy']) for p in track) > 0.95 + 0.39
+    for see in (True, False):
+        state, track, _ = drive(DriveTo(CFG, (0.0, 20.0), see=see), (0.0, 0.0), 0.0,
+                                peers=[other])
+        assert state == DONE
+        assert min(math.dist(p, other['xy']) for p in track) > 0.95 + 0.39
     stale = dict(other, age_s=10.0)                          # not heard: not planned round
-    _, track, _ = drive(DriveTo(CFG, (0.0, 20.0), see=True), (0.0, 0.0), 0.0, peers=[stale])
+    _, track, _ = drive(DriveTo(CFG, (0.0, 20.0)), (0.0, 0.0), 0.0, peers=[stale])
     assert min(math.dist(p, other['xy']) for p in track) < 0.95
 
 

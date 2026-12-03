@@ -142,6 +142,14 @@ def test_start_after_from_parameters():
             parse_start_after(bad)
 
 
+def test_exclusive_tasks_from_parameters_and_yaml():
+    from usv_nodes.navigator_io import mission_config_from
+    assert mission_config_from(lambda k, d: d)[1].exclusive == ()
+    params = roboboat_params()
+    _, cfg = mission_config_from(lambda name, default: params.get(name, default))
+    assert cfg.exclusive == ('task1', 'marina', 'task2', 'task4')
+
+
 def test_safe_passage_settings_from_yaml_and_override():
     from usv_core.safe_passage_task import SafePassageConfig
     from usv_nodes.navigator_io import safe_passage_config_from

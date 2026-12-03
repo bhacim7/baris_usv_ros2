@@ -14,6 +14,13 @@ TaskRequest), some of them urgent (2027 Task 4 delivery, Task 5 rally):
               where it was (the hold task, if there is one: on the water it would drift;
               fleet_s1 waited 346 s). A GCS set_task still starts a task by hand; set_task
               WAIT_START waits again
+  exclusive   (two boats, fleet_s2: both went into the marina at once and got stuck
+              together) tasks one boat at a time: on starting one the boat first claims it
+              (status WAIT:<task>, CLAIM_S, so the other boat hears it) and keeps station
+              while another boat heard in the last PEER_STALE_S is doing that task, or
+              claims it too and has the lower number. A boat not heard does not stop it (a
+              boat alone starts at once); the task's timeout does not run while waiting;
+              set_task (jump) does not wait: the operator decided
 
   plan        the tasks of the mission, in order (course file: mission roboboat_2027)
   request     a task asked during the run; urgent: the current task is put aside (pushed
@@ -47,6 +54,9 @@ from dataclasses import dataclass, field
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 
 WAIT_START, HOME, WAIT_PEER = 'WAIT_START', 'HOME', 'WAIT_PEER'
+CLAIM = 'WAIT:'               # status prefix while claiming / waiting for an exclusive task
+CLAIM_S = 1.5                 # claimed this long before starting (telemetry every 0.3 s)
+PEER_STALE_S = 5.0            # a boat not heard for longer does not keep a task
 
 
 @dataclass(frozen=True)
@@ -56,6 +66,7 @@ class MissionConfig:
     timeouts: dict = field(default_factory=dict)      # task name -> its own timeout (s)
     run_timeout_s: float = 1200.0                     # then HOME; 0 = never
     start_after: str = ''                             # 'boat:task' to wait for; '' = none
+    exclusive: tuple = ()                             # tasks one boat at a time
 
 
 @dataclass
@@ -124,6 +135,7 @@ class MissionManager:
         self.ended = []                   # tasks this run has finished with (done or skipped)
         self.waiting = cfg.start_after    # the other boat's task to wait for; '' = go
         self._waiting_task = None         # keeps station meanwhile
+        self.gate = None                  # an exclusive task not started yet: {since, by}
 
     # ------------------------------------------------------------------ outside
     def request(self, req, now=None):
@@ -210,7 +222,9 @@ class MissionManager:
 
     def shown(self):
         """Return the phase as the GCS shows it: WAIT_PEER while waiting for the other boat."""
-        return WAIT_PEER if self.phase == WAIT_START and self.waiting else self.phase
+        if self.phase == WAIT_START and self.waiting:
+            return WAIT_PEER
+        return CLAIM + self.phase if self.gate is not None else self.phase
 
     def finished(self):
         """
@@ -243,6 +257,14 @@ class MissionManager:
             self._advance(now, ctx)
         if self.memory.get('start_xy') is None and ctx.boat_xy is not None:
             self.memory['start_xy'] = ctx.boat_xy
+        if self.gate is not None and not self._gate_open(ctx):
+            self.phase_started = now      # the task's timeout runs from its real start
+            if (self.cfg.run_timeout_s > 0 and now - self.run_started > self.cfg.run_timeout_s):
+                self._event(now, 'run_timeout', task=self.phase)
+                self.log(f'Run time is up ({self.cfg.run_timeout_s:.0f} s): going home')
+                self._go_home(now, 'run_timeout', ctx)
+                return None
+            return self._wait(ctx)
         if self._start_pending:
             self._start_pending = False
             self.phase_started = now
@@ -275,6 +297,32 @@ class MissionManager:
         self.log(f'{self.phase}: {state.lower()}' + (f' ({summary(ctx)})' if summary else ''))
         self._advance(now, ctx)
         return None
+
+    def _gate_open(self, ctx):
+        """Return whether the exclusive task may start now (see exclusive above)."""
+        now, task = ctx.now, self.phase
+        fresh = [p for p in getattr(ctx, 'peers', None) or ()
+                 if p.get('age_s', float('inf')) <= PEER_STALE_S]
+        if self.gate['since'] is None:
+            self.gate['since'] = now
+        if fresh and now - self.gate['since'] < CLAIM_S:
+            return False                  # claiming: the other boat hears it first
+        mine = getattr(ctx, 'boat_number', 1)
+        by = next((p for p in fresh if p.get('task') == task or
+                   (p.get('task') == CLAIM + task and p.get('number', 0) < mine)), None)
+        if by is not None:
+            if self.gate['by'] != by.get('name'):
+                self.gate['by'] = by.get('name', '?')
+                self._event(now, 'task_waiting', task=task, behind=self.gate['by'])
+                self.log(f'{task}: {self.gate["by"]} is on it, keeping station until it '
+                         'has finished')
+            return False
+        if self.gate['by'] is not None:
+            self._event(now, 'task_clear', task=task, waited_s=round(now - self.gate['since'], 1))
+            self.log(f'{task}: clear after {now - self.gate["since"]:.0f} s, starting')
+        self.gate = None
+        self._waiting_task = None
+        return True
 
     def _wait(self, ctx):
         """Keep station while the other boat goes first (neutral without a hold task)."""
@@ -313,13 +361,19 @@ class MissionManager:
         self.current = (req, task)
         self.phase = req.task
         self.phase_started = now
+        self.gate = None
+        self._start_pending = False
         if self.run_started is None:
             self.run_started = now
         self._event(now, 'task_started', task=req.task, source=req.source,
                     request_id=req.request_id)
         self.log(f'Task {req.task}' + (f' ({req.source})' if req.source not in ('', 'plan')
                                        else ''))
-        if ctx is not None:
+        if req.task in self.cfg.exclusive and req.source != 'jump':
+            self.gate = {'since': None, 'by': None}
+            self._waiting_task = None     # keep station where it is now
+            self._start_pending = True    # start() once the gate is open (step)
+        elif ctx is not None:
             task.start(ctx)
         else:
             self._start_pending = True    # start() once the next cycle brings a context

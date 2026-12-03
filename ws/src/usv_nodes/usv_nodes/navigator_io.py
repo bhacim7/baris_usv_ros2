@@ -124,7 +124,8 @@ def mission_config_from(lookup):
 
     roboboat.mission: 'readiness' (the frozen 2026 run) or 'roboboat_2027' (the mission
     manager, plan roboboat.plan); roboboat.mission_run_timeout_s; roboboat.start_after
-    ('boat:task': wait until the other boat has finished that task; '' = start at once).
+    ('boat:task': wait until the other boat has finished that task; '' = start at once);
+    roboboat.exclusive (tasks one boat at a time, two boats: usv_core.mission).
     """
     name = str(lookup('roboboat.mission', 'readiness'))
     if name not in ('readiness', 'roboboat_2027'):
@@ -134,7 +135,9 @@ def mission_config_from(lookup):
         plan=plan,
         task_timeout_s=float(lookup('roboboat.task_timeout_s', 360.0)),
         run_timeout_s=float(lookup('roboboat.mission_run_timeout_s', 1200.0)),
-        start_after=parse_start_after(lookup('roboboat.start_after', '')))
+        start_after=parse_start_after(lookup('roboboat.start_after', '')),
+        exclusive=tuple(str(t).strip() for t in lookup('roboboat.exclusive', [''])
+                        if str(t).strip()))
 
 
 def parse_start_after(text):

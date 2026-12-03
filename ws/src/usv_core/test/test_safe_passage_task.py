@@ -261,3 +261,13 @@ def test_turning_back_it_stops_and_turns_on_the_spot():
     assert commands[0] == (BACK_PWM, 0)             # stops first
     spin = [c for c in commands if c[0] == CFG.base_pwm and abs(c[1]) == CFG.spot_turn_pwm]
     assert len(spin) > 40 and len({c[1] for c in spin}) == 1     # one way round
+
+
+def test_the_way_keeps_off_the_other_boat():
+    """fleet_s2: the side path keeps 'wide' off a boat heard lately, not off a stale one."""
+    state, w = passage(PRIMER, PRIMER_START)
+    w.ctx.peers = [{'name': 'azure', 'number': 1, 'xy': (3.0, 4.0), 'age_s': 0.3},
+                   {'name': 'old', 'number': 3, 'xy': (9.0, 9.0), 'age_s': 9.0}]
+    keep = w.task._keep_off(w.ctx)
+    assert ((3.0, 4.0), 'wide') in keep and not [r for xy, r in keep if xy == (9.0, 9.0)]
+    assert len(keep) == len(w.task._buoys(w.ctx)) + 1

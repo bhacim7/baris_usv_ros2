@@ -71,7 +71,10 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   `roboboat.start_after` / launch `follow:=task1` (WAIT_PEER) + `ws/tools/fleet_report.py`
   (`096646b`); parça 3: `fleet_s1` (mesaj 0,2 s; Marine'in rally'si kayık harita yüzünden
   şamandıraya çarptı) ve düzeltmeleri (DriveTo `see`, aynı rally noktası, marina yanaşıldıysa
-  biter, WAIT_PEER yerinde durur, raporlar, GCS DONE); sıradaki `fleet_s2`. Sonra Adım 12.
+  biter, WAIT_PEER yerinde durur, raporlar, GCS DONE; `52d8033`); parça 4: `fleet_s2`
+  marinada çarpıştılar → `roboboat.exclusive` (bir görevde bir tekne, `WAIT:<görev>`), her
+  planlayıcı diğer tekneyi engel sayar, rally yol vermesi geri alınır; sıradaki `fleet_s3`.
+  Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.
 - Ana makinede (Claude) çekirdek testleri: `~/gcs-venv/bin/python` (numpy, pytest var; cv2

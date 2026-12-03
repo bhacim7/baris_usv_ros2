@@ -142,6 +142,25 @@ def test_two_boats_one_rally_point_the_later_one_holds_off_it():
     assert 'marine was there' in task.summary(ctx)
 
 
+def test_rally_point_is_taken_once_the_other_boat_has_left():
+    """fleet_s2: Azure held 5.8 m off for its whole hold after Marine had gone."""
+    lat, lon = latlon(0.0, 20.0, *ORIGIN)
+    for gone in ({'xy': (15.0, 25.0)}, {'age_s': 9.0}):  # moved off; or not heard any more
+        task = Rally(CFG, lat, lon, hold_s=10.0)
+        ctx = ctx_at((0.0, 0.0))
+        there = {'name': 'marine', 'number': 2, 'xy': (0.5, 20.5), 'age_s': 0.3}
+        ctx.peers = [there]
+        task.start(ctx)
+        sail(task.step, ctx, 30.0)
+        assert task.result['yielded_to'] == 'marine' and 'back_at' not in task.result
+        ctx.peers = [dict(there, **gone)]
+        states, track = sail(task.step, ctx, 60.0)
+        assert states[-1] == DONE and 'back_at' in task.result
+        assert math.dist(track[-1], (0.0, 20.0)) < 2.0 + 1.0    # held at the point itself
+        assert task.result['arrived_at'] > task.result['back_at']  # the hold started over
+        assert 'until it left' in task.summary(ctx)
+
+
 def test_rally_point_kept_by_the_first_one_there():
     lat, lon = latlon(0.0, 10.0, *ORIGIN)
     task = Rally(CFG, lat, lon)

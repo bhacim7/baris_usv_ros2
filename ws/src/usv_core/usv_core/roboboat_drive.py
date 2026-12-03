@@ -12,8 +12,9 @@ So every move steers the same way, and a steering fix is made in one place.
             nothing is found. (It was A* on a grid with a square 1.0 m inflation, and the
             channel's run-on had no avoiding at all: t2f_s1 ran into the first debris
             buoy past the channel's end.) With see (the 2027 rally, hold and home) also
-            round what the camera sees that no placed map object explains (seen_objects)
-            and round the other boats (ctx.peers): fleet_s1 (2026-12-03) Marine's map had
+            round what the camera sees that no placed map object explains (seen_objects).
+            Always round the other boats heard lately (ctx.peers; fleet_s2: every move,
+            not only see; none on the readiness run). fleet_s1 (2026-12-03) Marine's map had
             a beacon 3 m off where the GPS drifted while nothing known was in view; the
             camera saw the real one from 7.7 m to 1.1 m, but no map object within
             OBJECT_MATCH_M, so the rally ran into it and was held 16 s
@@ -253,6 +254,16 @@ def peer_places(ctx):
             if p.get('xy') is not None and p.get('age_s', 0.0) <= PEER_FRESH_S]
 
 
+def peer_marks(ctx):
+    """
+    Return the other boats heard lately as [(xy, 'wide')] for a side path (side_path).
+
+    'wide' keeps KEEPS_M + WIDE_EXTRA_M off the centre (2.4 m: two hulls of 1.2 m and room);
+    fleet_s2 (2026-12-03) the two boats went into the marina side by side and got stuck.
+    """
+    return [(xy, 'wide') for xy in peer_places(ctx)]
+
+
 def refine(position, class_name, ctx, alpha=0.5, match_m=MATCH_M):
     """
     Move a map position towards this frame's nearest detection of that class.
@@ -405,7 +416,7 @@ class DriveTo(Move):
         super().__init__(cfg, drive, lookahead_m)
         self.straight_lookahead = lookahead_m or self.drive.lookahead_m
         self.goal, self.arrive_m, self.replan_s, self.avoid = goal, arrive_m, replan_s, avoid
-        self.see = see                # also the camera's unexplained boxes and the peers
+        self.see = see                # also the camera's unexplained boxes
         self.seen = []                # seen_objects' memory
         self.path = None
         self.planned_at = None
@@ -450,7 +461,7 @@ class DriveTo(Move):
         if self.see:
             placed += [(kind, xy) for kind, xy in seen_objects(ctx, placed, self.seen)]
         objects = [(kind, xy) for kind, xy in placed if _dist(xy, here) <= reach]
-        peers = [xy for xy in peer_places(ctx) if self.see and _dist(xy, here) <= reach]
+        peers = [xy for xy in peer_places(ctx) if _dist(xy, here) <= reach]   # always
         for keep in (KEEP_OTHER_M, KEEP_GATE_M):
             circles = [(xy, OBSTACLE_RADIUS_M.get(kind, SEEN_RADIUS_M) + keep)
                        for kind, xy in objects]
