@@ -294,3 +294,19 @@ def test_pass_gate_is_not_fooled_by_mislabelled_boxes():
     assert move.result['gap_offset'] == pytest.approx(-0.32, abs=0.05)
     closest = min(math.hypot(p[0] - black[0], p[1] - black[1]) for p in track)
     assert closest > 0.49 + 0.2
+
+
+def test_drive_to_starting_nearer_the_other_boat_than_its_keep_leads_off_it():
+    """
+    Already inside the other boat's keep, the way leads off it.
+
+    fleet_s3: Azure left for home with Marine 1.2 m off. Not none found and the straight
+    line. Close ahead is the mission manager's (too close: no thrust forward, astern).
+    """
+    other = {'name': 'marine', 'number': 2, 'xy': (1.0, 1.2), 'age_s': 0.5}
+    gaps = []
+    for peers in ([other], []):
+        state, track, _ = drive(DriveTo(CFG, (8.0, 8.0)), (0.0, 0.0), 0.0, peers=peers)
+        assert state == DONE
+        gaps.append(min(math.dist(p, other['xy']) for p in track))
+    assert gaps[0] > gaps[1] + 0.1, gaps

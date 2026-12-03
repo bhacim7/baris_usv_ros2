@@ -21,6 +21,14 @@ TaskRequest), some of them urgent (2027 Task 4 delivery, Task 5 rally):
               claims it too and has the lower number. A boat not heard does not stop it (a
               boat alone starts at once); the task's timeout does not run while waiting;
               set_task (jump) does not wait: the operator decided
+  too close   (fleet_s3: leaving a rally both at once, Marine drove into Azure turning on
+              the spot and pushed it 40 s) whatever the task: another boat heard lately
+              within CLOSE_M and ahead (AHEAD_DEG either side of the bow): no thrust forward,
+              turning still allowed; within BACK_OFF_M astern; held so for STUCK_S, the
+              higher number backs off so the two cannot wait on each other for ever
+  same task   a request for a task already put aside takes its place (it starts from the
+              beginning either way): fleet_s3 asked marina / task1 again while waiting and
+              the stack held task1 and marina twice
 
   plan        the tasks of the mission, in order (course file: mission roboboat_2027)
   request     a task asked during the run; urgent: the current task is put aside (pushed
@@ -50,6 +58,7 @@ reports are built from them (step 6d). ROS-free, unit tested (test/test_mission.
 
 from collections import deque
 from dataclasses import dataclass, field
+import math
 
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 
@@ -57,6 +66,12 @@ WAIT_START, HOME, WAIT_PEER = 'WAIT_START', 'HOME', 'WAIT_PEER'
 CLAIM = 'WAIT:'               # status prefix while claiming / waiting for an exclusive task
 CLAIM_S = 1.5                 # claimed this long before starting (telemetry every 0.3 s)
 PEER_STALE_S = 5.0            # a boat not heard for longer does not keep a task
+CLOSE_M = 4.0                 # another boat this near (antenna to antenna) and ahead ...
+AHEAD_DEG = 60.0              # ... this far either side of the bow: no thrust forward
+BACK_OFF_M = 2.5              # nearer still: astern
+STUCK_S = 8.0                 # held up this long: the higher number backs off
+ASTERN_PWM = 1400
+PEER_FRESH_S = 3.0            # heard this lately: where it is now
 
 
 @dataclass(frozen=True)
@@ -136,6 +151,7 @@ class MissionManager:
         self.waiting = cfg.start_after    # the other boat's task to wait for; '' = go
         self._waiting_task = None         # keeps station meanwhile
         self.gate = None                  # an exclusive task not started yet: {since, by}
+        self.blocked = None               # (by whom, since when) while another boat is ahead
 
     # ------------------------------------------------------------------ outside
     def request(self, req, now=None):
@@ -165,6 +181,7 @@ class MissionManager:
                 return True
             self._interrupt(req, now)
         else:
+            self._drop(req.task, now)
             self.queue.append(req)
             if self.phase == HOME:        # nothing was left: do it now
                 self._advance(now)
@@ -172,11 +189,20 @@ class MissionManager:
 
     def _interrupt(self, req, now, ctx=None):
         """Put the current task aside (not HOME) and begin the urgent request."""
-        if self.current is not None and self.phase != HOME:
+        self._drop(req.task, now)
+        if self.current is not None and self.phase != HOME and self.phase != req.task:
             self.stack.append(self.current)
             self._event(now, 'task_suspended', task=self.phase)
             self.log(f'{self.phase} put aside for urgent {req.task}')
         self._begin(req, now, ctx)
+
+    def _drop(self, task, now):
+        """Take a task out of the stack and the queue: it is asked again (same task)."""
+        before = len(self.stack) + len(self.queue)
+        self.stack = [(r, t) for r, t in self.stack if r.task != task]
+        self.queue = deque(r for r in self.queue if r.task != task)
+        if len(self.stack) + len(self.queue) < before:
+            self._event(now, 'request_merged', task=task)
 
     def _refusal(self, name):
         if name not in self.factories:
@@ -246,6 +272,38 @@ class MissionManager:
         ctx.memory = self.memory
         if not active:
             return None
+        return self._mind_peers(ctx, self._step(ctx))
+
+    def _mind_peers(self, ctx, command):
+        """Hold back the forward thrust while another boat is close ahead (too close)."""
+        if command is None or ctx.boat_xy is None:
+            return command
+        ahead = None
+        for p in getattr(ctx, 'peers', None) or ():
+            xy = p.get('xy')
+            if xy is None or p.get('age_s', math.inf) > PEER_FRESH_S:
+                continue
+            d = math.dist(xy, ctx.boat_xy)
+            bearing = math.degrees(math.atan2(xy[0] - ctx.boat_xy[0], xy[1] - ctx.boat_xy[1]))
+            off = (bearing - ctx.heading + 180.0) % 360.0 - 180.0
+            if d < CLOSE_M and abs(off) < AHEAD_DEG and (ahead is None or d < ahead[1]):
+                ahead = (p, d)
+        if ahead is None:
+            self.blocked = None
+            return command
+        peer, d = ahead
+        name = peer.get('name', '?')
+        if self.blocked is None or self.blocked[0] != name:
+            self.blocked = (name, ctx.now)
+            self._event(ctx.now, 'peer_ahead', task=self.phase, peer=name, distance=round(d, 1))
+            self.log(f'{self.phase}: {name} {d:.1f} m ahead, holding back')
+        astern = d < BACK_OFF_M or (ctx.now - self.blocked[1] > STUCK_S and
+                                    getattr(ctx, 'boat_number', 1) > peer.get('number', 0))
+        if astern:
+            return (min(ASTERN_PWM, command[0]), command[1])
+        return (min(1500, command[0]), command[1])     # turning (or astern) still allowed
+
+    def _step(self, ctx):
         now = ctx.now
         if self.phase == WAIT_START and self.waiting:
             return self._wait(ctx)        # the other boat goes first (run time not running)

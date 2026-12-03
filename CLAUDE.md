@@ -73,7 +73,9 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   şamandıraya çarptı) ve düzeltmeleri (DriveTo `see`, aynı rally noktası, marina yanaşıldıysa
   biter, WAIT_PEER yerinde durur, raporlar, GCS DONE; `52d8033`); parça 4: `fleet_s2`
   marinada çarpıştılar → `roboboat.exclusive` (bir görevde bir tekne, `WAIT:<görev>`), her
-  planlayıcı diğer tekneyi engel sayar, rally yol vermesi geri alınır; sıradaki `fleet_s3`.
+  planlayıcı diğer tekneyi engel sayar, rally yol vermesi geri alınır; parça 5: `fleet_s3`
+  rally sonrası çarpışma → çok yakın kuralı (4 m ileride: ileri gaz yok), tekneye 3,2 m pay,
+  aynı görev yığında tek; sıradaki `fleet_s4`.
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.

@@ -4,8 +4,8 @@ usv_core.mission: the RoboBoat 2027 mission manager (step 6a).
 Run: cd /ws/src/usv_core && python3 -m pytest test/test_mission.py -v
 """
 
-from usv_core.mission import (CLAIM_S, HOME, Idle, MissionConfig, MissionManager, Pending,
-                              Request)
+from usv_core.mission import (ASTERN_PWM, CLAIM_S, HOME, Idle, MissionConfig, MissionManager,
+                              Pending, Request, STUCK_S)
 from usv_core.roboboat_run import DONE, RunContext, RUNNING
 
 
@@ -300,3 +300,42 @@ def test_set_task_does_not_wait_and_a_rally_still_cuts_in():
     m.jump('a', now=6.05)                                 # the operator: go now
     run_peers(m, 6.1, 6.1, lambda t: on_it)
     assert m.shown() == 'a' and ('start', 6.1) in rec
+
+
+def test_another_boat_close_ahead_no_thrust_forward():
+    """fleet_s3: leaving a rally both at once, Marine drove into Azure and pushed it 40 s."""
+    m = MissionManager(MissionConfig(plan=('a',)), {'a': factory(1000, [])})
+
+    def cmd(peer_xy, heading=0.0, t=0.0, number=2, age=0.3):
+        peers = [{'name': 'azure', 'number': 1, 'xy': peer_xy, 'age_s': age}]
+        return m.step(RunContext(now=t, boat_xy=(0.0, 0.0), heading=heading, peers=peers,
+                                 boat_number=number), True)
+    assert cmd((0.0, 10.0)) == (1600, 1500)               # far: as the task says
+    assert cmd((0.5, 3.5), t=1.0) == (1500, 1500)         # close ahead: no thrust forward
+    assert cmd((0.0, 2.0), t=2.0) == (ASTERN_PWM, 1500)   # nearer still: astern
+    assert cmd((0.0, -3.0), t=3.0) == (1600, 1500)        # behind: go on
+    assert cmd((3.0, 0.5), t=4.0) == (1600, 1500)         # abeam: go on
+    assert cmd((0.0, 3.0), heading=90.0, t=5.0) == (1600, 1500)
+    assert cmd((0.0, 3.0), t=6.0, age=9.0) == (1600, 1500)   # not heard lately
+    assert cmd((0.0, 3.5), t=10.0) == (1500, 1500)
+    assert cmd((0.0, 3.5), t=10.0 + STUCK_S + 1) == (ASTERN_PWM, 1500)   # 2 gives way
+    m.blocked = None
+    assert cmd((0.0, 3.5), t=30.0, number=1) == (1500, 1500)
+    assert cmd((0.0, 3.5), t=30.0 + STUCK_S + 1, number=1) == (1500, 1500)
+    assert [k for _, k, _ in m.events].count('peer_ahead') == 3     # once per meeting
+
+
+def test_a_task_asked_again_is_not_put_aside_twice():
+    """fleet_s3: marina, task1, marina asked while waiting; the stack held both twice."""
+    rec = []
+    m = MissionManager(MissionConfig(plan=('a',)),
+                       {'a': factory(50, rec), 'b': factory(50, rec)})
+    run(m, 0, 2)
+    m.request(Request('b', urgent=True), now=2.5)
+    run(m, 3, 4)
+    m.request(Request('a', urgent=True), now=4.5)          # a again: a is put aside already
+    run(m, 5, 6)
+    m.request(Request('b', urgent=True), now=6.5)
+    run(m, 7, 7)
+    assert m.phase == 'b' and m.upcoming() == ['a']
+    assert 'request_merged' in [k for _, k, _ in m.events]

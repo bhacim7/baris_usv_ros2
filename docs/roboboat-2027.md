@@ -1036,6 +1036,29 @@ Task 1'i temiz (EXIT turu tamam, yanlış geçiş 0, temas yok). Sorunlar:
 - **Rally yol vermesi geri alınır:** yol verilen tekne gidince (noktaya 7 m'den uzak ya da 3 s
   duyulmuyor) tekne asıl noktaya gider ve bekleme baştan başlar (`back_at`).
 
+**Parça 5 ölçümü (`fleet_s3`, 3 Aralık):** bir görevde bir tekne çalıştı: Marine marinada 50 +
+76 s bekledi (`WAIT:marina`), Azure çıkınca (540,9 s) 0,2 s sonra başladı; ikisi de bölme 2'ye
+temiz yanaştı (iskeleye 0,19–0,22 m). Azure'a sonradan gönderilen marina da 13 s bekleyip
+(yanaşılmış sayıldığı için) hemen bitti. Aynı nokta rally'si (60 s): Marine 5 m ötede bekledi,
+Azure noktada; ikisinin beklemesi üst üste bindiği için geri dönüş bu koşuda denenmedi. Şamandıra
+teması yok. Sorunlar:
+- **Rally'den sonra yine çarpıştılar** (1074 s, merkezler 1,2 m; 40 s itişme). İki bekleme 3 s
+  arayla bitti: Azure eve dönmek için yerinde dönmeye başladı, Marine 4,5 m kuzeyinden Task 1'e
+  (güneybatı) kalktı. Marine'in yolu Azure'u görüyordu ama tam 2,4 m sınırından geçiyordu; Marine
+  Azure'a dönük durduğundan (167°) yola dönerken (10 s'de 205°'ye) içeri kesti ve Azure'a girdi.
+  Temastan sonra hiçbir kural ileri gazı kesmedi.
+- Bekleme sırasında gönderilen ek istekler (marina, task1, marina) yığına aynı görevleri ikişer
+  kez koydu.
+
+**Parça 5 düzeltmeleri (3 Aralık):**
+- **Çok yakın kuralı** (her görevde, görev yöneticisinde): son 3 s içinde duyulan diğer tekne
+  4 m'den yakın ve pruvanın ±60°'sindeyse ileri gaz yok (dönmek serbest); 2,5 m'den yakınsa geri;
+  8 s böyle kalırlarsa numarası büyük olan geri çekilir (birbirini sonsuza dek beklemesinler).
+- Diğer tekneye pay büyüdü: yollarda 3,2 m (`'boat'`, önce 2,4), `DriveTo`'da 1,6 m + pay; zaten
+  o paydan yakınken yol diğer tekneden uzaklaşacak şekilde planlanır (düz çizgi yerine).
+  Testte fleet_s3'ün geometrisi (Marine'in yavaş dönüşüyle): eski payla 1,35 m, yeniyle 2,69 m.
+- Aynı görev yeniden istenirse yığındaki/kuyruktaki eski kopyası atılır (`request_merged`).
+
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
 - D8'in sınırı: GPS, tanıdık hiçbir şey görünmezken kayarsa o arada ilk görülenler haritada

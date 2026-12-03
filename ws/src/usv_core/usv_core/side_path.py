@@ -33,6 +33,9 @@ import math
 
 NEAR_M = 7.0
 WIDE_EXTRA_M = 0.8            # more room round a buoy given as role 'wide'
+# Round another boat (role 'boat'): 3.2 m off its antenna; fleet_s3: 2.4 m was the path's
+# edge, the turn onto it cut inside and they met
+BOAT_EXTRA_M = 1.6
 WIDE_M = 10.0                 # tried first: room for what the map has wrong
 HEADINGS = 16
 SECTOR = 2.0 * math.pi / HEADINGS
@@ -163,7 +166,7 @@ class Search:
         self.roles = [role for _, role in buoys]
         self.colored = [i for i, r in enumerate(self.roles) if r in ('red', 'green')]
         # The goal's own buoy is kept off by its ring, not by keep
-        self.obstacles = [(p, keep + (WIDE_EXTRA_M if role == 'wide' else 0.0))
+        self.obstacles = [(p, keep + {'wide': WIDE_EXTRA_M, 'boat': BOAT_EXTRA_M}.get(role, 0.0))
                           for p, role in buoys
                           if not (ring_m > 0.0 and math.dist(p, goal) < 0.5)]
         xs = [p[0] for p in self.points] + [start[0], goal[0]]

@@ -137,7 +137,7 @@ EXPLAINED_M = 1.5             # a box this near a placed map object is that obje
 SEEN_KEEP_S = 2.0             # a box not explained stays an obstacle this long (in the last
 SEEN_MERGE_M = 0.5            # metres the camera loses it below its view); boxes this
 SEEN_RADIUS_M = 0.25          # close are one; drawn this big when its kind has no radius
-PEER_RADIUS_M = 0.95          # the other boat: half its length and a margin
+PEER_RADIUS_M = 1.6           # the other boat: its length (it turns on the spot) and room
 PEER_FRESH_S = 3.0            # a boat not heard this long is not planned round
 
 
@@ -256,12 +256,13 @@ def peer_places(ctx):
 
 def peer_marks(ctx):
     """
-    Return the other boats heard lately as [(xy, 'wide')] for a side path (side_path).
+    Return the other boats heard lately as [(xy, 'boat')] for a side path (side_path).
 
-    'wide' keeps KEEPS_M + WIDE_EXTRA_M off the centre (2.4 m: two hulls of 1.2 m and room);
-    fleet_s2 (2026-12-03) the two boats went into the marina side by side and got stuck.
+    'boat' keeps KEEPS_M + BOAT_EXTRA_M off its antenna (3.2 m). fleet_s2 (2026-12-03) the
+    two boats went into the marina side by side and got stuck; fleet_s3 with 2.4 m the path
+    ran along that edge and the turn onto it cut inside.
     """
-    return [(xy, 'wide') for xy in peer_places(ctx)]
+    return [(xy, 'boat') for xy in peer_places(ctx)]
 
 
 def refine(position, class_name, ctx, alpha=0.5, match_m=MATCH_M):
@@ -466,7 +467,10 @@ class DriveTo(Move):
             circles = [(xy, OBSTACLE_RADIUS_M.get(kind, SEEN_RADIUS_M) + keep)
                        for kind, xy in objects]
             circles += [(b, BUMP_RADIUS_M + keep) for b in self.bumps]
-            circles += [(p, PEER_RADIUS_M + keep) for p in peers]
+            # Already nearer than that (it came to us): just short of here, so the way leads
+            # off it rather than none being found and the line going straight on
+            circles += [(p, max(0.1, min(PEER_RADIUS_M + keep, _dist(p, here) - 0.3)))
+                        for p in peers]
             path = plan_through(straight, Obstacles(circles), self.path)
             if path is not None:
                 return path

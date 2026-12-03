@@ -16,7 +16,7 @@ import math
 
 import pytest
 from usv_core.nav_config import NavConfig
-from usv_core.roboboat_drive import BACK_PWM
+from usv_core.roboboat_drive import BACK_PWM, peer_marks
 from usv_core.roboboat_run import DONE, RunContext, RUNNING
 from usv_core.safe_passage_task import Coverage, SafePassage, SafePassageConfig, SideDrive
 from usv_core.side_path import Referee
@@ -264,10 +264,43 @@ def test_turning_back_it_stops_and_turns_on_the_spot():
 
 
 def test_the_way_keeps_off_the_other_boat():
-    """fleet_s2: the side path keeps 'wide' off a boat heard lately, not off a stale one."""
+    """fleet_s2: the side path keeps off a boat heard lately ('boat'), not off a stale one."""
     state, w = passage(PRIMER, PRIMER_START)
     w.ctx.peers = [{'name': 'azure', 'number': 1, 'xy': (3.0, 4.0), 'age_s': 0.3},
                    {'name': 'old', 'number': 3, 'xy': (9.0, 9.0), 'age_s': 9.0}]
     keep = w.task._keep_off(w.ctx)
-    assert ((3.0, 4.0), 'wide') in keep and not [r for xy, r in keep if xy == (9.0, 9.0)]
+    assert ((3.0, 4.0), 'boat') in keep and not [r for xy, r in keep if xy == (9.0, 9.0)]
     assert len(keep) == len(w.task._buoys(w.ctx)) + 1
+
+
+def test_leaving_beside_the_other_boat_the_turn_does_not_cut_into_it():
+    """
+    Leaving beside the other boat, the turn onto the path does not cut into it.
+
+    fleet_s3 (2026-12-03), at 1064 s: Marine 4.5 m north of Azure, facing it (167 deg), off
+    to Task 1's ENTRY 30 m south-west; with 2.4 m the path ran along that edge, the turn onto
+    it cut inside and Marine drove into Azure.
+    """
+    azure = (0.0, 0.0)
+    ctx = RunContext(now=0.0, boat_xy=(0.2, 4.5), heading=167.0, speed=0.0, map_origin=ORIGIN,
+                     memory={}, peers=[{'name': 'azure', 'number': 1, 'xy': azure,
+                                        'age_s': 0.3}])
+    side = SideDrive(CFG, peer_marks, lookahead_m=2.0)
+    side.start(ctx)
+    side.aim((-24.0, -14.0), 2.5, clockwise=True)
+    near, dt = [], 0.04
+    while ctx.now < 60.0:
+        state, cmd = side.step(ctx)
+        if state != RUNNING:
+            break
+        fwd, yaw = cmd or (1500, 0)
+        # Turning under way as slowly as Marine did there (167 to 205 deg in 10 s); with the
+        # old 2.4 m this comes within 1.35 m (fleet_s3: 1.2 m, touching)
+        ctx.heading = (ctx.heading + max(-60.0, min(60.0, yaw * 0.05)) * dt) % 360.0
+        v, h = boat_speed(fwd), math.radians(ctx.heading)
+        ctx.boat_xy = (ctx.boat_xy[0] + v * math.sin(h) * dt,
+                       ctx.boat_xy[1] + v * math.cos(h) * dt)
+        ctx.speed, ctx.now = v, ctx.now + dt
+        near.append(math.dist(side.here(ctx), azure))
+    assert state == DONE
+    assert min(near) > 2.4, min(near)            # hull centre to antenna: two hulls apart
