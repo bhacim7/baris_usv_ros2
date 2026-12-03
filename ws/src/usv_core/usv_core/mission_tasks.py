@@ -11,14 +11,21 @@ The first tasks of the 2027 mission manager (step 6c): rally, hold, home.
 
 Keeping station (Hold): the boat has no brakes and drifts, so it is a band, not a point:
 inside hold_m the thrusters are neutral; drifted out past leave_m it drives back (DriveTo,
-round obstacles on the map) to within hold_m. ASSUMED 2.0 / 4.0 m, to be measured.
+round obstacles on the map, what the camera sees that the map does not explain, and the
+other boats: see) to within hold_m. ASSUMED 2.0 / 4.0 m, to be measured.
+
+Two boats at one rally point (2027 step 11b; whether RoboCommand sends both boats to one
+point is not known yet, so it is allowed for): the boat that has not got there yet and finds
+the other one heard within SHARE_M of the point and nearer it than itself holds SHARE_M off
+the point instead, on its own side (yielded_to in the result). The first one there keeps
+the point; the rule is the same on both boats, so they agree without a message.
 Every task here notes what happened in `result` (arrived, times driven back), for the
 RoboCommand reports (step 6d). ROS-free, unit tested (test/test_mission_tasks.py).
 """
 
 import math
 
-from usv_core.roboboat_drive import DriveTo
+from usv_core.roboboat_drive import DriveTo, PEER_FRESH_S
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.world_map import enu
 
@@ -27,6 +34,7 @@ HOLD_M = 2.0
 # nothing says the judges will send an end)
 RALLY_HOLD_S = 15.0
 LEAVE_M = 4.0
+SHARE_M = 5.0                 # a rally point another boat holds: this far off it
 
 
 class Hold:
@@ -60,7 +68,7 @@ class Hold:
             if self.arrived_at is not None:
                 self.result['returns'] += 1
             self.move = DriveTo(self.cfg, self.point, arrive_m=self.hold_m,
-                                drive=self.drive_cfg)
+                                drive=self.drive_cfg, see=True)
             self.move.start(ctx)
         if self.move is not None:
             state, cmd = self.move.step(ctx)
@@ -80,7 +88,9 @@ class Hold:
         if self.arrived_at is None:
             return 'not there yet'
         returns = self.result.get('returns', 0)
-        return f'held {ctx.now - self.arrived_at:.0f} s, driven back {returns} times'
+        gave = self.result.get('yielded_to')
+        return (f'held {ctx.now - self.arrived_at:.0f} s, driven back {returns} times'
+                + (f', {SHARE_M:.0f} m off the point ({gave} was there)' if gave else ''))
 
 
 class Rally(Hold):
@@ -103,7 +113,28 @@ class Rally(Hold):
         self._place(ctx)
         if self.point is None:
             return RUNNING, None              # no map origin yet: wait, neutral
+        self._share(ctx)
         return super().step(ctx)
+
+    def _share(self, ctx):
+        """Give way to another boat already at the point: hold SHARE_M off it."""
+        if self.arrived_at is not None or 'yielded_to' in self.result or \
+                ctx.boat_xy is None:
+            return
+        mine = math.dist(ctx.boat_xy, self.point)
+        for peer in ctx.peers or ():
+            xy = peer.get('xy')
+            if xy is None or peer.get('age_s', 0.0) > PEER_FRESH_S:
+                continue
+            theirs = math.dist(xy, self.point)
+            if theirs < SHARE_M and theirs < mine:
+                away = ((ctx.boat_xy[0] - self.point[0]) / (mine or 1.0),
+                        (ctx.boat_xy[1] - self.point[1]) / (mine or 1.0))
+                self.point = (self.point[0] + SHARE_M * away[0],
+                              self.point[1] + SHARE_M * away[1])
+                self.result['yielded_to'] = peer.get('name', '?')
+                self.move = None              # plan to the new point
+                return
 
 
 class Home(Hold):

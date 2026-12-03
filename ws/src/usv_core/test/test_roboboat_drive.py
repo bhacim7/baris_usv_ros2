@@ -33,7 +33,7 @@ def boat_speed(fwd):
 
 
 def drive(move, boat, heading, seconds=120.0, dt=0.04, landmarks=(), seen=None,
-          held=None, commands=None):
+          held=None, commands=None, peers=()):
     """
     Drive a move on the rough boat; seen(t, xy) -> detections dicts for that frame.
 
@@ -42,7 +42,7 @@ def drive(move, boat, heading, seconds=120.0, dt=0.04, landmarks=(), seen=None,
     centre, which the moves steer (DriveConfig.centre_ahead_m ahead).
     """
     ctx = RunContext(now=0.0, boat_xy=boat, heading=heading, speed=0.0,
-                     landmarks=list(landmarks), map_origin=ORIGIN)
+                     landmarks=list(landmarks), map_origin=ORIGIN, peers=list(peers))
     move.start(ctx)
     track, state = [move.here(ctx)], RUNNING
     while ctx.now < seconds:
@@ -85,6 +85,47 @@ def test_drive_to_goes_round_a_wall_of_buoys():
     # Hull centre to buoy centre: 0.39 m half beam + 0.10 m buoy radius = 0.49 m is a touch
     closest = min(math.hypot(p[0] - b['east'], p[1] - b['north']) for p in track for b in wall)
     assert closest > 0.5
+
+
+def ahead(things, reach=10.0, half_fov=50.0):
+    """Return seen(t, xy) for the drive: boxes of things (name, xy) in the camera's view."""
+    state = {'heading': 0.0}
+
+    def seen(t, xy):
+        out = []
+        for name, p in things:
+            d = math.dist(xy, p)
+            off = (math.degrees(math.atan2(p[0] - xy[0], p[1] - xy[1])) - state['heading']
+                   + 180.0) % 360.0 - 180.0
+            if 0.8 < d <= reach and abs(off) <= half_fov:
+                out.append(detection(name, p))
+        return out
+    return seen
+
+
+@pytest.mark.parametrize('see', [False, True])
+def test_drive_to_with_see_goes_round_what_the_camera_sees(see):
+    """fleet_s1: the map had the beacon 3 m off; the camera saw the real one."""
+    real = (0.3, 10.0)
+    landmarks = [lm(1, 'beacon', real[0] + 2.5, real[1] + 1.0)]    # the map's, 2.7 m off
+    state, track, _ = drive(DriveTo(CFG, (0.0, 20.0), see=see), (0.0, 0.0), 0.0,
+                            landmarks=landmarks, seen=ahead([('beacon_green', real)]))
+    closest = min(math.dist(p, real) for p in track)
+    if see:
+        assert state == DONE and closest > 0.39 + 0.26      # half beam + float: clear
+    else:
+        assert closest < 0.39 + 0.26                        # as in fleet_s1: into it
+
+
+def test_drive_to_with_see_goes_round_the_other_boat():
+    other = {'name': 'azure', 'number': 1, 'xy': (0.2, 10.0), 'age_s': 0.5}
+    state, track, _ = drive(DriveTo(CFG, (0.0, 20.0), see=True), (0.0, 0.0), 0.0,
+                            peers=[other])
+    assert state == DONE
+    assert min(math.dist(p, other['xy']) for p in track) > 0.95 + 0.39
+    stale = dict(other, age_s=10.0)                          # not heard: not planned round
+    _, track, _ = drive(DriveTo(CFG, (0.0, 20.0), see=True), (0.0, 0.0), 0.0, peers=[stale])
+    assert min(math.dist(p, other['xy']) for p in track) < 0.95
 
 
 def gate(red, green):

@@ -199,8 +199,27 @@ def test_from_far_off_as_after_task1():
     check(state, w)
 
 
-def test_told_to_leave_in_the_bay_it_backs_out_first():
-    """An urgent rally while docked: out of the bay before anything else (decided 12-02)."""
+def test_told_to_leave_going_in_it_backs_out_and_starts_over():
+    """An urgent rally before it has docked: out of the bay first (decided 12-02), find."""
+    w = World(((0.0, -10.0), 0.0), MarinaTask(CFG, MarinaConfig()))
+    seen = {}
+
+    def step(w):
+        if w.task.phase == 'dock' and 'told' not in seen:
+            assert not w.task.safe_to_leave()
+            w.task.leave()
+            seen['told'] = w.ctx.now
+        if 'told' in seen and w.task.safe_to_leave():
+            return True
+    w.run(seconds=120.0, stop=step)
+    assert 'told' in seen and w.task.phase == 'find' and w.gap > 0.05
+    assert not w.ctx.memory.get('marina_docked')
+    _, out = w.task._bay_local(w.ctx, w.task._centre(w.ctx))
+    assert out > FINGER_M + 1.0                           # clear of the fingers
+
+
+def test_told_to_leave_once_docked_it_backs_out_and_is_done():
+    """A rally in the hold (fleet_s1): docked is docked; started again later, done at once."""
     w = World(((0.0, -10.0), 0.0), MarinaTask(CFG, MarinaConfig()))
     seen = {}
 
@@ -209,9 +228,11 @@ def test_told_to_leave_in_the_bay_it_backs_out_first():
             assert not w.task.safe_to_leave()
             w.task.leave()
             seen['told'] = w.ctx.now
-        if 'told' in seen and w.task.safe_to_leave():
-            return True
-    w.run(seconds=120.0, stop=step)
-    assert 'told' in seen and w.task.phase == 'find' and w.gap > 0.05
+    state = w.run(seconds=120.0, stop=step)
+    assert 'told' in seen and state == DONE and w.gap > 0.05
+    assert w.task.result['held_s'] < 5.0                  # the hold was cut short
     _, out = w.task._bay_local(w.ctx, w.task._centre(w.ctx))
-    assert out > FINGER_M + 1.0                           # clear of the fingers
+    assert out > FINGER_M + 1.0
+    again = MarinaTask(CFG, MarinaConfig())               # resumed after the rally
+    again.start(w.ctx)
+    assert again.step(w.ctx)[0] == DONE and again.take_reports() == []

@@ -11,7 +11,12 @@ So every move steers the same way, and a steering fix is made in one place.
             the side kept; a straight line when it is clear; straight at the goal when
             nothing is found. (It was A* on a grid with a square 1.0 m inflation, and the
             channel's run-on had no avoiding at all: t2f_s1 ran into the first debris
-            buoy past the channel's end.)
+            buoy past the channel's end.) With see (the 2027 rally, hold and home) also
+            round what the camera sees that no placed map object explains (seen_objects)
+            and round the other boats (ctx.peers): fleet_s1 (2026-12-03) Marine's map had
+            a beacon 3 m off where the GPS drifted while nothing known was in view; the
+            camera saw the real one from 7.7 m to 1.1 m, but no map object within
+            OBJECT_MATCH_M, so the rally ran into it and was held 16 s
   PassGate  through a gate: a straight line from approach_m before it, square to it, to
             exit_m past it. Starts from the map's gate; whenever the camera sees the gate's
             poles / buoys, their positions in THAT frame replace it. A frame's detections
@@ -126,6 +131,13 @@ BACK_PWM = 1350
 MAX_STUCK = 3                 # back-offs before the move gives up (SKIPPED)
 BUMP_AHEAD_M = 0.9            # a bump is put this far ahead of the hull's centre
 BUMP_RADIUS_M = 0.15
+# DriveTo(see=True)
+EXPLAINED_M = 1.5             # a box this near a placed map object is that object
+SEEN_KEEP_S = 2.0             # a box not explained stays an obstacle this long (in the last
+SEEN_MERGE_M = 0.5            # metres the camera loses it below its view); boxes this
+SEEN_RADIUS_M = 0.25          # close are one; drawn this big when its kind has no radius
+PEER_RADIUS_M = 0.95          # the other boat: half its length and a margin
+PEER_FRESH_S = 3.0            # a boat not heard this long is not planned round
 
 
 @dataclass(frozen=True)
@@ -216,6 +228,29 @@ def placed_objects(ctx, shift=(0.0, 0.0), memory=None):
             memory[lm['id']] = xy
         out.append((kind, xy))
     return out
+
+
+def seen_objects(ctx, placed, memory):
+    """
+    Return [(kind, (east, north))] of the camera's boxes no placed map object explains.
+
+    placed: placed_objects' output this frame. A box within EXPLAINED_M of a placed object
+    is that object; the others are kept in memory (a list kept by the move) for SEEN_KEEP_S,
+    those within SEEN_MERGE_M of each other as one (the newest place).
+    """
+    for name, xy in detections_xy(ctx):
+        if any(_dist(xy, p) <= EXPLAINED_M for _, p in placed):
+            continue
+        memory[:] = [m for m in memory if _dist(m[2], xy) > SEEN_MERGE_M]
+        memory.append((ctx.now, kind_of(name), xy))
+    memory[:] = [m for m in memory if ctx.now - m[0] <= SEEN_KEEP_S]
+    return [(kind, xy) for _, kind, xy in memory]
+
+
+def peer_places(ctx):
+    """Return the (east, north) of the other boats heard lately (ctx.peers)."""
+    return [p['xy'] for p in getattr(ctx, 'peers', None) or ()
+            if p.get('xy') is not None and p.get('age_s', 0.0) <= PEER_FRESH_S]
 
 
 def refine(position, class_name, ctx, alpha=0.5, match_m=MATCH_M):
@@ -366,10 +401,12 @@ class Move:
 class DriveTo(Move):
 
     def __init__(self, cfg, goal, arrive_m=1.5, replan_s=0.2, avoid=True, drive=None,
-                 lookahead_m=None):
+                 lookahead_m=None, see=False):
         super().__init__(cfg, drive, lookahead_m)
         self.straight_lookahead = lookahead_m or self.drive.lookahead_m
         self.goal, self.arrive_m, self.replan_s, self.avoid = goal, arrive_m, replan_s, avoid
+        self.see = see                # also the camera's unexplained boxes and the peers
+        self.seen = []                # seen_objects' memory
         self.path = None
         self.planned_at = None
 
@@ -409,11 +446,16 @@ class DriveTo(Move):
         if not self.avoid:
             return straight
         reach = _dist(here, self.goal) + AVOID_RANGE_M
-        objects = [(kind, xy) for kind, xy in placed_objects(ctx, memory=self.placed)
-                   if _dist(xy, here) <= reach]
+        placed = placed_objects(ctx, memory=self.placed)
+        if self.see:
+            placed += [(kind, xy) for kind, xy in seen_objects(ctx, placed, self.seen)]
+        objects = [(kind, xy) for kind, xy in placed if _dist(xy, here) <= reach]
+        peers = [xy for xy in peer_places(ctx) if self.see and _dist(xy, here) <= reach]
         for keep in (KEEP_OTHER_M, KEEP_GATE_M):
-            circles = [(xy, OBSTACLE_RADIUS_M.get(kind, 0.25) + keep) for kind, xy in objects]
+            circles = [(xy, OBSTACLE_RADIUS_M.get(kind, SEEN_RADIUS_M) + keep)
+                       for kind, xy in objects]
             circles += [(b, BUMP_RADIUS_M + keep) for b in self.bumps]
+            circles += [(p, PEER_RADIUS_M + keep) for p in peers]
             path = plan_through(straight, Obstacles(circles), self.path)
             if path is not None:
                 return path

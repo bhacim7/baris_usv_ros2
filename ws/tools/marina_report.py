@@ -84,13 +84,17 @@ def main():
     course = report.load_course(args.course, '', '')
     frame = dock_frame(course)
     truth, tasks, _ = report.read(report.bag_file(args.bag), args.boat, course.origin)
-    start = next((t for t, name in tasks if name == 'marina'), None)
-    if start is None or not truth:
+    # A marina put aside (a rally) and resumed is several stretches: all of them count
+    stretches = [(t, tasks[k + 1][0] if k + 1 < len(tasks) else truth[-1][0])
+                 for k, (t, name) in enumerate(tasks) if name == 'marina']
+    if not stretches or not truth:
         sys.exit('no marina task (or no ground truth) in the bag')
-    end = next((t for t, name in tasks if t > start and name != 'marina'), truth[-1][0])
-    run = [p for p in truth if start <= p[0] <= end]
+    start, end = stretches[0][0], stretches[-1][1]
+    run = [p for p in truth if any(a <= p[0] <= b for a, b in stretches)]
     after = next((n for t, n in tasks if t >= end), 'nothing (stopped in marina)')
-    print(f'== {args.bag}: marina task {end - start:.0f} s by the wall clock; after it: '
+    took = sum(b - a for a, b in stretches)
+    parts = f' in {len(stretches)} stretches (put aside between)' if len(stretches) > 1 else ''
+    print(f'== {args.bag}: marina task {took:.0f} s by the wall clock{parts}; after it: '
           f'{after}')
 
     print('\n-- in a bay (hull centre between two fingers, inside their ends)')

@@ -18,8 +18,9 @@ Both share the GCS services, manual / auto and the emergency latch (usv_core.nav
        /usv/map           usv_interfaces/LandmarkArray  world map (mapper), roboboat
        /usv/detections    usv_interfaces/DetectionArray camera frames (perception), roboboat
        /usv/relay_state   std_msgs/Int8              -1 unknown, 0 off, 1 on
-       /usv/peers         usv_interfaces/Peer        the other boat (telemetry_bridge),
-                                                     roboboat.start_after only
+       /usv/peers         usv_interfaces/Peer        the other boats (telemetry_bridge):
+                                                     roboboat.start_after, rally sharing,
+                                                     planned round (2027 mission)
   out  /usv/thrusters/pwm usv_interfaces/ThrusterPwm every cycle (loop_hz, 25 Hz)
        /usv/nav_status    usv_interfaces/NavStatus   status_hz (10 Hz)
        /usv/mission/waypoints  WaypointArray, latched, on start and on every change
@@ -153,9 +154,10 @@ class NavigatorNode(Node):
             self.create_subscription(TaskRequest, 'task_request', self.on_task_request, 10)
             # What the run reports (gates passed, points reached): to the GCS, RoboCommand
             self.report_pub = self.create_publisher(TaskReport, 'task_report', 10)
-        if self.roboboat and self.mission_name == 'roboboat_2027' and \
-                self.nav.run.cfg.start_after:
-            # Two boats (step 11b): wait until the other one says it finished a task
+        if self.roboboat and self.mission_name == 'roboboat_2027':
+            # Two boats (step 11b): where the other one is (planned round, rally point
+            # shared) and, with start_after, wait until it says it finished a task
+            self.nav.boat_number = int(lookup('boat_number', 1))
             self.create_subscription(Peer, 'peers', self.on_peer, 10)
 
         self.pwm_pub = self.create_publisher(ThrusterPwm, 'thrusters/pwm', 10)
@@ -226,6 +228,9 @@ class NavigatorNode(Node):
                                  source=msg.source, request_id=msg.request_id))
 
     def on_peer(self, msg):
+        self.nav.peers[msg.number] = {'name': msg.name, 'number': msg.number,
+                                      'lat': msg.latitude, 'lon': msg.longitude,
+                                      'heard': self.now_s()}
         m = self.nav.run
         if not m.waiting:
             return

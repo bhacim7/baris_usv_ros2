@@ -964,9 +964,59 @@ bir kopyası diğer tekneye de gider (önemsiz).
   çıkışı ile Marine'in kalkışı arasındaki gecikme, iki tekne arası en yakın mesafe (ne zaman,
   hangi görevlerde).
 
-**Sıradaki, parça 3:** Gazebo: Azure task1 → marina; Marine Azure'un task1'ini bekleyip task1 →
-marina; ikisi farklı görevdeyken her birine ayrı noktaya rally. Diğer tekneyi planlayıcıda
-hareketli engel saymak, en yakın mesafe ölçülünce gerekirse.
+**Parça 3 ölçümü (`fleet_s1`, 2 Aralık):** `boats:=azure,marine link:=true follow:=task1`.
+İki tekneyle Gazebo yarı hızda (RTF %34), süreler duvar saatiyle ~2 kat.
+- Haberleşme: Azure task1'den 347,6 s'de çıktı, Marine 347,8 s'de kalktı (**0,2 s**).
+- Azure: task1 temiz (yanlış 0); marina bölme 2, ±0,03 m. Rally bölmede beklerken geldi:
+  tekne çıktı, rally'den sonra marina baştan başladı ve **bölme 1'e (kırmızı) yanaştı**
+  (bölme 2'nin penceresi, ilk yanaşmada yandığı için dolu görünüyordu).
+- Marine: task1'in ENTRY turu tamam, yanlış 0; rally'de **`task1_green_c`'ye çarptı, 16 s
+  takıldı**. Koşu Marine task1'deyken kapandı.
+- Sebep: rally sırasında Marine'in GPS'i, tanıdık hiçbir şey görünmezken ~2 m kaydı. O sırada
+  ilk kez görülen şamandıralar haritaya ~3 m kuzeye kaymış yerleşti (D8'in bilinen sınırı,
+  sonra kendi kendini besledi). Kamera gerçek şamandırayı 7,7 m'den 1,1 m'ye kadar gördü;
+  ama sürüş (DriveTo) yalnız 1 m içindeki harita nesnesini kameraya göre yerleştiriyordu,
+  haritada karşılığı olmayan kutuyu hiç saymıyordu. Azure da marinaya çıkarken task1 EXIT'e
+  sürttü (0,07 m, hızı 1,3'ten 1,0 m/s'ye düştü; haritada EXIT 1,1 m kaymıştı). Task 1
+  raporu yalnız Task 1 sürelerine baktığı için ikisini de göstermedi.
+- Tekneler birbirine hiç yaklaşmadı (başlangıçta yan yana 6 m, sonra en yakın 8,1 m).
+
+**Kesmenin iki tekneye nasıl geleceği (Barış'ın sorusu, 3 Aralık):** kesin bilgi yok. Primer:
+Core = "istenen GPS noktasında toplan"; Advanced/Disruptive = iki tekne birlikte bir Mission
+Badge yapar (rally değil). RoboCommand protokolü yayımlanmadı; bizim düzenimizde GCS görevi
+tek tekneye verir (`allocation.py`). Karar: uyarlanabilir kalsın. Her tekneye ayrı nokta da,
+iki tekneye aynı nokta da çalışmalı.
+
+**Parça 3 düzeltmeleri (3 Aralık):**
+- `DriveTo(see=True)` (rally, hold, home): kameranın gördüğü ama yerleştirilmiş hiçbir harita
+  nesnesinin açıklamadığı kutular 2 s engel (`seen_objects`); diğer tekneler de engel
+  (`ctx.peers`, 0,95 m + pay; 3 s duyulmayan sayılmaz). Hazırlık koşusu (dondurulmuş) eskisi
+  gibi (`see=False`). Testte: haritası 2,7 m kaymış şamandıraya `see=False` çarpıyor,
+  `see=True` temiz geçiyor.
+- Marina yolu da kameranın açıklanmamış kutularından uzak duruyor (marinanın kendi
+  göstergeleri/pencereleri hariç).
+- Aynı rally noktası: noktaya henüz varmamış tekne, diğerini noktanın 5 m yakınında ve
+  noktaya kendisinden yakın duyarsa 5 m ötede, kendi tarafında bekler (`yielded_to`). İlk
+  varan noktayı tutar; kural iki teknede aynı, mesaj gerekmez.
+- Marina: yanaşma raporlandıysa (bölmeye girdi) yanaşma yapılmış sayılır
+  (`memory['marina_docked']`); bekleme rally ile kesilse de görev biter, sonra tekrar
+  başlarsa hemen biter.
+- `WAIT_PEER`: tekne beklerken yerinde durur (hold görevi; suda sürüklenir).
+- Raporlar: `fleet_report` başlangıçtaki yan yana duruşu ayrı söyler, iki teknenin bütün koşu
+  boyunca şamandıra temaslarını görevle birlikte yazar (eşik `fleet_s1`'den: Marine 0,15 m'de
+  takılıydı, `rally_s1` ENTRY'yi 0,20 m'den tam hızla geçti). `marina_report` kesilen
+  marinanın bütün parçalarını gösterir.
+- GCS: tekne kutusunda `DONE` satırı (bitirilen görevler, `kd`), tekne bir görevi bitirince
+  günlüğe "FINISHED task1 (the other boat hears it)".
+
+**Açık kalanlar:**
+- D8'in sınırı: GPS, tanıdık hiçbir şey görünmezken kayarsa o arada ilk görülenler haritada
+  kayık yerleşir. Görevler kameraya göre sürdüğü için şimdilik sonucu temas değil; haritanın
+  kendisini düzeltmek (genç landmark'ları yaşlılara göre yeniden yerleştirmek) sonra.
+- İkinci yanaşmanın kırmızı bölmeye gitmesi: yeni kuralla bu yola girilmiyor, ama yanaşma
+  tekrarında (retry) da aynı olabilir mi bakılacak.
+- Gerçekte YOLO diğer tekneyi görebilir; simülasyonda kameralar diğer tekneyi görmüyor.
+- Task 5 Advanced (rozet paylaştırma) RoboCommand protokolü ve rozet seviyeleri çıkınca.
 
 ### Adım 12. Task 2: Emergency Response Sprint, Core (Gazebo)
 - Yeşil numaralı RoboBuoy'dan başla, doğru renkteki Polyform şamandıranın etrafında tur, çıkış

@@ -89,6 +89,10 @@ class RoboBoatNavigator(NavigatorBase):
         self.course = None                  # latest CourseView
         self.course_found = set()
         self.last_course_time = None
+        # 2027 step 11b: the other boats as heard (the node fills it: number -> {name, number,
+        # lat, lon, heard}) and this boat's number on the link
+        self.peers = {}
+        self.boat_number = 1
         self.status = {'current_task': self.run.phase, 'angle_error': None,
                        'control_error': None, 'adviced_course': None, 'target_dist': None,
                        'target_lat': None, 'target_lon': None}
@@ -167,13 +171,20 @@ class RoboBoatNavigator(NavigatorBase):
                          detections=perception.detections,
                          detections_time=perception.detections_time,
                          boat_xy=boat_xy, map_origin=perception.origin,
-                         course=self.course)
+                         course=self.course, peers=self._peers(now, perception.origin),
+                         boat_number=self.boat_number)
         command = self.run.step(ctx, self.mission_active)
         self._collect_reports(gps)
         if command is None:
             self.mixer.mix(1500, 0)
         else:
             self.mixer.mix(*command)
+
+    def _peers(self, now, origin):
+        """Return the other boats for the run: name, number, place in the map, age."""
+        return [{'name': p['name'], 'number': p['number'], 'age_s': now - p['heard'],
+                 'xy': enu(p['lat'], p['lon'], *origin) if origin is not None else None}
+                for p in self.peers.values()]
 
     def _collect_reports(self, gps):
         """Turn what the run did this cycle into reports for the GCS (and RoboCommand)."""

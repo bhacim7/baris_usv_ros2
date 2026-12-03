@@ -2602,6 +2602,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._rc = None
         self._reports_seen = {}
         self._boat_state = {}             # number -> what the last telemetry said
+        self._told = {}                   # number -> the tasks it has said it finished (kd)
         self._profiles = boat_profiles()
         self._rc_timer = QtCore.QTimer(self)
         self._rc_timer.timeout.connect(self._robocommand_tick)
@@ -2828,6 +2829,17 @@ class MainWindow(QtWidgets.QMainWindow):
                               " background-color: rgba(0, 0, 0, 40); border-radius: 3px;")
         g.addWidget(lbl_val, row, 1, 1, 3)
         ui["NEXT"] = lbl_val
+
+        # 2027 step 11b: the tasks it has finished with: what the other boat hears (kd)
+        lbl_title = QtWidgets.QLabel("DONE")
+        lbl_title.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+        lbl_title.setStyleSheet("color:#cfd8dc; font-size:14px; font-weight:bold; border:none;")
+        g.addWidget(lbl_title, row + 1, 0)
+        lbl_val = QtWidgets.QLabel("-")
+        lbl_val.setStyleSheet("color:#69f0ae; font-weight:bold; font-size:13px; border:none;"
+                              " background-color: rgba(0, 0, 0, 40); border-radius: 3px;")
+        g.addWidget(lbl_val, row + 1, 1, 1, 3)
+        ui["DONE"] = lbl_val
 
         return ui
 
@@ -3463,6 +3475,14 @@ class MainWindow(QtWidgets.QMainWindow):
         if "task_queue" in d:
             ui["NEXT"].setText(" → ".join(t for t in str(d["task_queue"]).split(">") if t)
                                    or "-")
+        if "tasks_done" in d and "DONE" in ui:
+            done = [t for t in str(d["tasks_done"]).split(">") if t]
+            ui["DONE"].setText(" ✓ ".join(done) or "-")
+            told = self._told.setdefault(bid, [])
+            for t in done:
+                if t not in told:
+                    told.append(t)
+                    self._boat_log(bid, f"FINISHED {t} (the other boat hears it)")
         s("MANUAL", "mod")
         s("TIME", "t_ms")
         s("FPS", "FPS")

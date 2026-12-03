@@ -8,10 +8,12 @@ TaskRequest), some of them urgent (2027 Task 4 delivery, Task 5 rally):
 
     WAIT_START -> plan tasks, requests in between ... -> HOME
 
-  start_after  (two boats, step 11b) the boat stays in WAIT_START, neutral, until it is
-              released: the navigator does so when the other boat says it has finished
-              the task named ('azure:task1'); status shows WAIT_PEER. A GCS set_task still
-              starts a task by hand; set_task WAIT_START waits again
+  start_after  (two boats, step 11b) the boat stays in WAIT_START until it is released:
+              the navigator does so when the other boat says it has finished the task
+              named ('azure:task1'); status shows WAIT_PEER. Meanwhile it keeps station
+              where it was (the hold task, if there is one: on the water it would drift;
+              fleet_s1 waited 346 s). A GCS set_task still starts a task by hand; set_task
+              WAIT_START waits again
 
   plan        the tasks of the mission, in order (course file: mission roboboat_2027)
   request     a task asked during the run; urgent: the current task is put aside (pushed
@@ -121,6 +123,7 @@ class MissionManager:
         self.deferred = None              # an urgent request waiting for the task to get clear
         self.ended = []                   # tasks this run has finished with (done or skipped)
         self.waiting = cfg.start_after    # the other boat's task to wait for; '' = go
+        self._waiting_task = None         # keeps station meanwhile
 
     # ------------------------------------------------------------------ outside
     def request(self, req, now=None):
@@ -231,7 +234,7 @@ class MissionManager:
             return None
         now = ctx.now
         if self.phase == WAIT_START and self.waiting:
-            return None                   # the other boat goes first (run time not running)
+            return self._wait(ctx)        # the other boat goes first (run time not running)
         if self.phase == WAIT_START:
             self.run_started = now
             self.memory['start_xy'] = ctx.boat_xy
@@ -272,6 +275,15 @@ class MissionManager:
         self.log(f'{self.phase}: {state.lower()}' + (f' ({summary(ctx)})' if summary else ''))
         self._advance(now, ctx)
         return None
+
+    def _wait(self, ctx):
+        """Keep station while the other boat goes first (neutral without a hold task)."""
+        if 'hold' not in self.factories:
+            return None
+        if self._waiting_task is None:
+            self._waiting_task = self.factories['hold']({})
+            self._waiting_task.start(ctx)
+        return self._waiting_task.step(ctx)[1]
 
     def _advance(self, now, ctx=None):
         """Start what comes next: a task put aside, a request, the plan, else HOME."""

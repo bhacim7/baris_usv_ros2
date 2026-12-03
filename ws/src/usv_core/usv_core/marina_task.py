@@ -24,7 +24,11 @@ Task 3, Navigate the Marina, Core (RoboBoat 2027, step 10): dock in the free bay
   out       astern, straight out, until clear of the fingers; done
 
 An urgent request (a rally) while in the bay waits: the mission manager calls leave(), the
-boat backs out, then the request takes over; the task starts over later (find).
+boat backs out, then the request takes over. Once the boat has docked (the docking reported,
+memory marina_docked) the task is done, even if the hold was cut short: started again
+later it ends at once (fleet_s1, 2026-12-03: a rally in the hold sent it back to the
+marina, where the bay it had docked in now showed a lit window and it went into the
+neighbour); before that it starts over (find).
 
 The hull's real length is used here (1.18 m, decided 2026-12-02); the 1.7 m kept round
 buoys elsewhere would not fit the 2 m bay. ROS-free, unit tested (test/test_marina_task.py).
@@ -34,7 +38,8 @@ from dataclasses import dataclass
 import math
 
 from usv_core import marina_model
-from usv_core.roboboat_drive import BACK_PWM, detections_xy, DriveTo, PathFollower
+from usv_core.roboboat_drive import (BACK_PWM, detections_xy, DriveTo, PathFollower,
+                                     seen_objects)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.safe_passage_task import Coverage, Placer, SideDrive
 from usv_core.world_map import kind_of
@@ -105,9 +110,15 @@ class MarinaTask:
         self.side = SideDrive(self.cfg, self._buoys, self.drive_cfg, walls=self._walls,
                               leg_m=LEG_M, open_cost=0.0)
         self.fallback = None          # DriveTo while side_path finds no way
+        self.seen = []                # seen_objects' memory (what the map does not explain)
         self.follower = PathFollower(self.cfg, DOCK_LOOKAHEAD_M)
         self.leaving = self._leave_now = False
+        self.held_from = None
         self._enter(ctx, 'find')
+        if self.memory.get('marina_docked'):
+            self.log('marina: docked already (put aside after docking): done')
+            self.result['held_s'] = 0.0
+            self._enter(ctx, 'done')
 
     def step(self, ctx):
         if ctx.boat_xy is None:
@@ -146,6 +157,8 @@ class MarinaTask:
         if phase in ('find', 'approach'):
             self.side.goal = None
             self.side.start(ctx)
+        if phase == 'hold':
+            self.held_from = ctx.now
         if phase == 'dock':
             self.off_since = None
             self.follower.reset()
@@ -253,6 +266,7 @@ class MarinaTask:
         off, out = self._bay_local(ctx, here)
         if out <= self._stop_out() + 0.05:
             self._enter(ctx, 'hold')
+            self.memory['marina_docked'] = True
             self.result['off_line_m'] = round(off, 2)
             self.reports.append({'type': 'docking', 'lat': ctx.lat or None,
                                  'lon': ctx.lon or None,
@@ -292,12 +306,19 @@ class MarinaTask:
 
     def _out(self, ctx):
         self._measure(ctx)
-        if self._out_done(ctx) and self.leaving and 'held_s' not in self.result:
+        docked = 'held_s' in self.result or self.memory.get('marina_docked')
+        if self._out_done(ctx) and self.leaving and not docked:
             self._enter(ctx, 'find')          # clear: the urgent task takes over
             return RUNNING, None
         if self._out_done(ctx):
-            return (DONE if 'held_s' in self.result else SKIPPED), None
+            if docked and 'held_s' not in self.result:
+                # the hold cut short by an urgent task: how long it lasted
+                self.result['held_s'] = round(ctx.now - (self.held_from or ctx.now), 1)
+            return (DONE if docked else SKIPPED), None
         return RUNNING, (BACK_PWM, 0)
+
+    def _done(self, ctx):
+        return DONE, None
 
     # ------------------------------------------------------------------ helpers
     def _out_done(self, ctx):
@@ -409,9 +430,18 @@ class MarinaTask:
         return out
 
     def _buoys(self, ctx):
-        """Return what to keep off on the way: everything but the marina's own marks."""
-        return [((lm['east'], lm['north']), 'object') for lm in self._landmarks(ctx)
-                if lm['confirmed'] and lm['kind'] not in MARINA_KINDS]
+        """
+        Return what to keep off on the way: everything but the marina's own marks.
+
+        Also what the camera sees that no map object explains: fleet_s1 (2026-12-03) Azure
+        set off from Task 1's EXIT with the EXIT 1.1 m off in its map and brushed it.
+        """
+        out = [((lm['east'], lm['north']), 'object') for lm in self._landmarks(ctx)
+               if lm['confirmed'] and lm['kind'] not in MARINA_KINDS]
+        placed = [('', xy) for xy, _ in out]
+        out += [(xy, 'object') for kind, xy in seen_objects(ctx, placed, self.seen)
+                if kind not in MARINA_KINDS]
+        return out
 
     def _walls(self, ctx):
         if self.view is None:

@@ -301,7 +301,8 @@ def setup(context):
                              output='screen',
                              parameters=[navigator_config, navigator_overrides,
                                          {'boat_capabilities':
-                                          ','.join(profile.capabilities())},
+                                          ','.join(profile.capabilities()),
+                                          'boat_number': profile.number},
                                          # follow:= (step 11b): the boats after the first
                                          # wait until it has finished that task
                                          {'roboboat.start_after':

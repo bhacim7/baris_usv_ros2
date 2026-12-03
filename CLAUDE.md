@@ -68,8 +68,10 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   ertelenir, `ws/tools/rally_report.py`); `rally_s1` temiz: Task 5 Core çalışıyor. Adım 11b
   (iki tekne, tekneler arası haberleşme; Task 5'in iki tekneli tarafı): parça 1 telemetride
   `kd` + `peers` topic (`0d88391`, Gazebo'da Marine Azure'u duydu), parça 2 navigator
-  `roboboat.start_after` / launch `follow:=task1` (WAIT_PEER) + `ws/tools/fleet_report.py`;
-  sıradaki parça 3 Gazebo iki tekne koşusu. Sonra Adım 12 (Task 2 Core).
+  `roboboat.start_after` / launch `follow:=task1` (WAIT_PEER) + `ws/tools/fleet_report.py`
+  (`096646b`); parça 3: `fleet_s1` (mesaj 0,2 s; Marine'in rally'si kayık harita yüzünden
+  şamandıraya çarptı) ve düzeltmeleri (DriveTo `see`, aynı rally noktası, marina yanaşıldıysa
+  biter, WAIT_PEER yerinde durur, raporlar, GCS DONE); sıradaki `fleet_s2`. Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.
 - Ana makinede (Claude) çekirdek testleri: `~/gcs-venv/bin/python` (numpy, pytest var; cv2

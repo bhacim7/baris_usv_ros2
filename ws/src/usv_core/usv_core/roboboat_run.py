@@ -63,6 +63,10 @@ class RunContext:
     boat_xy: tuple = None           # the fix in the map's east / north metres (None: no map)
     map_origin: tuple = None        # the map's origin (lat, lon), for the camera detections
     course: object = None           # usv_core.roboboat_course.CourseView, updated at 2 Hz
+    # 2027 step 11b: the other boats (telemetry_bridge's peers): [{name, number, xy (map
+    # east / north), age_s}]; and this boat's number on the link (who yields at a rally)
+    peers: list = field(default_factory=list)
+    boat_number: int = 1
 
 
 class Pending:
