@@ -83,7 +83,9 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   listesi docs/roboboat-2027.md Adım 11b sonunda. 7 Aralık: 1. madde (marina renkle eşleme)
   yazıldı (`1a57b80`); 2–4 incelendi, kod değişmedi (Primer 600 gürültüyle Gazebo'daki sorunu
   gösteriyor: `ws/tools/dev/passage_sim.py 600 0.5 primer`; denenen çareler rastgele alanları
-  bozdu); sıradakini Barış seçecek (5 use_sim_time ya da Adım 12).
+  bozdu; Barış host'ta 60 koşuyla doğruladı: 9/60). Barış ara verdi; "devam edelim" deyince
+  sıradakini seçecek: 5 `use_sim_time`, dur-dön-git için yol tarafını koruma denemesi ya da
+  Adım 12 (Task 2); sonra `fleet_s6` (marina renk düzeltmesini Gazebo'da görmek).
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.

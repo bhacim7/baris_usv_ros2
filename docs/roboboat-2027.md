@@ -1123,18 +1123,15 @@ teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları ge
    marinada göstergeleri renkleriyle eşlesin. Bölmeye girmeden (birkaç metre önce) kameradaki
    göstergenin rengi kontrol edilsin: kırmızıysa dur, sırayı kameradaki yeşile göre yeniden
    kur. Test: haritası sıra boyunca 1,5–3 m kaymış marina (test_marina_task'ta `drift` ile).
-2. **Task 1 EXIT arama** (7 Aralık incelendi, aşağıda; Adım 9'un açık 1'i; iki Gazebo koşusunda tekrarladı, kaba benzetimde
-   görünmüyor). Önce farkın sebebi: `passage_sim` Primer'da tekne nereden geçiyor, Gazebo'da
-   neden red_b'nin batısına düşüyor. Sonra aday kural: alanın bilinen ucundaki (ENTRY'den en
-   uzak) şamandıraların ötesine bakmak, bakılacak noktayı yalnız varınca ya da gerçekten
-   görülünce değiştirmek (dönüş ortasında değişince red_b / red_a çevresinde döngü). Ölçüt:
-   Gazebo kayıtları oynatılarak (`passage_replay`) ve `passage_sim` Core/Advanced/Disruptive
-   200'er koşu; 2 Aralık'taki deneme gibi fark yoksa geri alınır.
-3. **Uzak "yanlış" geçişler** (7 Aralık: tutarsızlık değil, aşağıda): hakem (`side_path.Referee`) 12–16 m'den geçişi de sayıyor,
-   planlayıcı saymıyor (uzaktakini kurala katmıyor). İkisi aynı kuralı kullanmalı; hangi mesafe
-   sayılır el kitabından (§9'a soru). O zamana kadar rapor uzak geçişleri ayrı göstersin.
-4. **EXIT yanında dur-dön-git** (7 Aralık: mekanizma bulundu, aşağıda) (`fleet_s5` 263–311 s): pivot eşiği (50°) ve bakılacak noktanın
-   her planda kayması; oynatmayla sebebi bulunacak.
+2. ~~**Task 1 EXIT arama**~~ (7 Aralık incelendi, aşağıda; kod değişmedi): Primer 600 gürültüyle
+   Gazebo'daki sorunu gösteriyor; denenen iki çare rastgele alanları bozdu. Çözüm el kitabını
+   (alan düzeni, EXIT'in yeri) bekliyor; o zamana kadar açık.
+3. ~~**Uzak "yanlış" geçişler**~~ (7 Aralık: tutarsızlık değil): hakem de planlayıcı da RobotX
+   kuralını uyguluyor (yanından geçerken o taraftaki en yakın şamandıra, uzaklık ne olursa olsun).
+   Hangi mesafeye kadar sayıldığı el kitabından (§9 sorusu, `baris-yapacaklar.md`).
+4. **EXIT yanında dur-dön-git** (7 Aralık: mekanizma bulundu, aşağıda; çözülmedi): eşit maliyetli
+   iki yol arasında gidip gelme. Aday: yolun "hangi taraftan dolaştığını" planlar arasında
+   korumak; Primer + Core/Advanced/Disruptive 2400 koşuyla ölçülecek.
 5. Gazebo saati (`use_sim_time`): `time_scale` geçici; `sim_bridge` ve sahte algılamanın
    saatleri düğüm saatine geçirilince kalkar.
 6. Hayalet kırmızı (simülasyon): nereden geldiği (`fake_perception`) düşük öncelik.
@@ -1179,6 +1176,11 @@ teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları ge
   ne değişiyor. El kitabıyla yazılacak; her deneme Primer + üç seviyeyle birlikte ölçülecek.
   Eşit maliyetli iki yol arasında gidip gelme (dur-dön-git) ayrıca çözülmeli: aday, yolun
   "hangi taraftan dolaştığını" planlar arasında korumak (şimdiki `STRAY_COST` yetmiyor).
+- **Barış'ın host denemesi (7 Aralık):** `passage_sim.py 60 0.5 primer` → 9/60 koşuda sayılan
+  yanlış geçiş (600'deki 82'yle aynı oran, %14–15), temas 0, 0,5 m'den yakın 3, transit ortalama
+  54 s, en çok 135 s (seed 21), toplam en çok 196 s. Yanlış geçişler 4,8–9,9 m'den, hepsi
+  83–154 s arasında, yani alanın ucundan EXIT'e dönüşte. Benzetim tekrarlanabilir: aynı seed aynı
+  sonucu veriyor, sonraki denemeler bu 60'la hızlıca karşılaştırılabilir.
 
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
