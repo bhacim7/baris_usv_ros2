@@ -81,7 +81,9 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   kesti, arama değil); `fleet_s5` (tam koşu) incelendi: Azure marinada kırmızı bölmeye
   yanaştı (göstergeler renksiz eşleniyor), Task 1'de EXIT aramada kuzeyden dolaştı. Yapılacaklar
   listesi docs/roboboat-2027.md Adım 11b sonunda. 7 Aralık: 1. madde (marina renkle eşleme)
-  yazıldı; sıradaki 2. madde EXIT arama.
+  yazıldı (`1a57b80`); 2–4 incelendi, kod değişmedi (Primer 600 gürültüyle Gazebo'daki sorunu
+  gösteriyor: `ws/tools/dev/passage_sim.py 600 0.5 primer`; denenen çareler rastgele alanları
+  bozdu); sıradakini Barış seçecek (5 use_sim_time ya da Adım 12).
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.

@@ -13,6 +13,11 @@ hull's distance to each float, the laps round the true ENTRY and EXIT.
 
     python3 ws/tools/dev/passage_sim.py RUNS SIGMA LEVEL [LEVEL ...]  # e.g. 200 0.5 core
 
+LEVEL primer: the Primer layout (the 2027 course's, rotated) RUNS times, each with other noise
+(GPS, camera). The random fields are each run once, and they hid what Gazebo showed (fleet_s4,
+fleet_s5, 2026-12-03/07: going round the far end of the field for the EXIT): on the Primer
+82 of 600 runs pass a buoy on the wrong side, 0-3 of 600 on the Core fields.
+
 Not the Gazebo simulation: a quick way to compare two versions of the code on the same
 fields and the same noise. Runs on the host too (uses replay.py's stand-ins for cv2).
 """
@@ -186,7 +191,10 @@ class Run:
 
 def one(args):
     seed, level, sigma = args
-    run = Run(*field(seed, level), seed * 7 + 1, sigma)
+    if level == 'primer':              # one layout, the noise seeded by the run number
+        run = Run(*field(0, 'core'), seed + 1, sigma)
+    else:
+        run = Run(*field(seed, level), seed * 7 + 1, sigma)
     state = run.run()
     wrong = [p for p in run.referee.wrong if p['at'][0] == 'transit']
     return {'seed': seed, 'state': state, 'time': run.ctx.now, 'gap': run.gap,

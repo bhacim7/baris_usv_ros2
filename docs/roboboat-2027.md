@@ -1123,17 +1123,17 @@ teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları ge
    marinada göstergeleri renkleriyle eşlesin. Bölmeye girmeden (birkaç metre önce) kameradaki
    göstergenin rengi kontrol edilsin: kırmızıysa dur, sırayı kameradaki yeşile göre yeniden
    kur. Test: haritası sıra boyunca 1,5–3 m kaymış marina (test_marina_task'ta `drift` ile).
-2. **Task 1 EXIT arama** (Adım 9'un açık 1'i; iki Gazebo koşusunda tekrarladı, kaba benzetimde
+2. **Task 1 EXIT arama** (7 Aralık incelendi, aşağıda; Adım 9'un açık 1'i; iki Gazebo koşusunda tekrarladı, kaba benzetimde
    görünmüyor). Önce farkın sebebi: `passage_sim` Primer'da tekne nereden geçiyor, Gazebo'da
    neden red_b'nin batısına düşüyor. Sonra aday kural: alanın bilinen ucundaki (ENTRY'den en
    uzak) şamandıraların ötesine bakmak, bakılacak noktayı yalnız varınca ya da gerçekten
    görülünce değiştirmek (dönüş ortasında değişince red_b / red_a çevresinde döngü). Ölçüt:
    Gazebo kayıtları oynatılarak (`passage_replay`) ve `passage_sim` Core/Advanced/Disruptive
    200'er koşu; 2 Aralık'taki deneme gibi fark yoksa geri alınır.
-3. **Uzak "yanlış" geçişler:** hakem (`side_path.Referee`) 12–16 m'den geçişi de sayıyor,
+3. **Uzak "yanlış" geçişler** (7 Aralık: tutarsızlık değil, aşağıda): hakem (`side_path.Referee`) 12–16 m'den geçişi de sayıyor,
    planlayıcı saymıyor (uzaktakini kurala katmıyor). İkisi aynı kuralı kullanmalı; hangi mesafe
    sayılır el kitabından (§9'a soru). O zamana kadar rapor uzak geçişleri ayrı göstersin.
-4. **EXIT yanında dur-dön-git** (`fleet_s5` 263–311 s): pivot eşiği (50°) ve bakılacak noktanın
+4. **EXIT yanında dur-dön-git** (7 Aralık: mekanizma bulundu, aşağıda) (`fleet_s5` 263–311 s): pivot eşiği (50°) ve bakılacak noktanın
    her planda kayması; oynatmayla sebebi bulunacak.
 5. Gazebo saati (`use_sim_time`): `time_scale` geçici; `sim_bridge` ve sahte algılamanın
    saatleri düğüm saatine geçirilince kalkar.
@@ -1150,6 +1150,35 @@ teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları ge
   dört başlangıç, 232 koşu: eski kod 32'sinde komşu bölmeye yanaştı (fleet_s5'in aynısı), yenisi
   hiçbirinde; ortak kalan tek hata 3,6 m'lik uçta marinayı bulamayıp atlamak. Dört örnek
   `test_marina_task`'a girdi (eski kodda dördü de kırmızıya yanaşıyor).
+
+**Yapılacaklar 2–4 incelendi (7 Aralık), kod değişmedi** (yalnız `passage_sim.py primer`).
+- **Benzetimde yakalandı:** rastgele alanlar her biri bir kez koştuğu için göstermiyordu. Primer
+  düzeni (2027 parkurundaki, döndürülmüş) 600 ayrı gürültüyle: 82 koşuda sayılan yanlış geçiş
+  (128 geçiş), transit p90 89 s, en çok 134 s (Core alanlarında 3/600). Gazebo'daki yol aynı:
+  ENTRY → green_c'ye bakış → red_b'nin batısı → kuzeybatı; benzetim de bazen alanın ucunu geçiyor.
+- **Mekanizma:** ucun ötesinden EXIT'e dönerken tekne green_b'nin hemen yanında; planlayıcı için
+  iki yol neredeyse eşit: yerinde dönüp kısa yol (10 m + 20 m `SWEEP_COST_M`) ya da red_a çevresinde
+  ~30 m döngü. Tekne ilerledikçe ucuz olan değişiyor, yol atlıyor, her atlamada dur-dön (fleet_s5
+  263–311 s'nin aynısı). Madde 3 düzeltme: uzak "yanlış" geçiş tutarsızlık değil; hakem de
+  planlayıcı da RobotX kuralını uyguluyor (o taraftaki en yakın şamandıra, uzaklık ne olursa olsun).
+- **Denenen iki çare, 2400'er koşu (Primer 600 + Core/Advanced/Disruptive 600'er):**
+
+  | | Primer yanlışlı koşu | Core | Advanced | Disruptive | temas (toplam) |
+  |---|---|---|---|---|---|
+  | şimdiki | 82 | 3 | 29 | 38 | 8 |
+  | bilinen son şamandıranın 7 m ötesine bakma | 3 | 7 | 15 | 49 | 18 |
+  | 8 m | 16 | 2 | 24 | 42 | 16 |
+  | 9 m | 44 | 5 | 33 | 40 | 12 |
+  | yerinde dönüşten sonra 8 s yeni dönüş yok | 85 | 3 | 28 | 50 | 13 |
+
+  7 m Primer'ı düzeltiyor ama rastgele alanlarda temas iki katına çıkıyor; sınır değiştikçe
+  sonuç düzensiz (Primer geometrisine ayar). Bekleme Disruptive'i bozuyor (renk değişince hemen
+  yeniden plan gerekiyor). İkisi de geri alındı, 2 Aralık'taki gibi.
+- **Sonuç:** sorun gerçek ve ölçülebilir (`passage_sim.py 600 0.5 primer`), ama çözüm alanın nasıl
+  kurulduğunu bilmeye bağlı: EXIT alanın ucunda mı, alan ne kadar geniş, Advanced/Disruptive'te
+  ne değişiyor. El kitabıyla yazılacak; her deneme Primer + üç seviyeyle birlikte ölçülecek.
+  Eşit maliyetli iki yol arasında gidip gelme (dur-dön-git) ayrıca çözülmeli: aday, yolun
+  "hangi taraftan dolaştığını" planlar arasında korumak (şimdiki `STRAY_COST` yetmiyor).
 
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
