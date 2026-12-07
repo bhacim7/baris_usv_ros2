@@ -1118,7 +1118,7 @@ teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları ge
   aynı yer, az görülme). Simülasyondan; etkisi görülmedi.
 
 **Yapılacaklar (Barış "düzeltmelere devam" deyince; öncelik sırasıyla):**
-1. **Marina, renkle eşleme** (en önemli: yanlış bölme puan kaybı ve yanlış rapor). `_measure`
+1. ~~**Marina, renkle eşleme**~~ (7 Aralık yapıldı, aşağıda; en önemli: yanlış bölme puan kaybı ve yanlış rapor). `_measure`
    yalnız seçilen bölmenin rengindeki gösterge kutusunu alsın (`indicator_green`); `Placer`
    marinada göstergeleri renkleriyle eşlesin. Bölmeye girmeden (birkaç metre önce) kameradaki
    göstergenin rengi kontrol edilsin: kırmızıysa dur, sırayı kameradaki yeşile göre yeniden
@@ -1138,6 +1138,18 @@ teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları ge
 5. Gazebo saati (`use_sim_time`): `time_scale` geçici; `sim_bridge` ve sahte algılamanın
    saatleri düğüm saatine geçirilince kalkar.
 6. Hayalet kırmızı (simülasyon): nereden geldiği (`fake_perception`) düşük öncelik.
+
+**Parça 7 düzeltmesi (7 Aralık): marina renkle eşleme** (yapılacaklar 1).
+- `Placer(colored=('indicator',))`: marinada gösterge kutusu yalnız kendi rengindeki gösterge
+  landmark'ına eşlenir (rengi henüz bilinmeyene her renk).
+- `_measure`: seçilen bölme yalnız yeşil gösterge kutusundan ölçülür; harita 2,6 m'ye kadar kaymış
+  olsa da kameradaki yeşil alınır ("marina: bay 2 is ... m off where the map has it: going by the
+  green indicator", `result['rechosen']`); bölmenin yerinde kırmızı kutu varsa ölçüm alınmaz;
+  pencereler (her binada aynı) yalnız yakında hiç gösterge kutusu yokken.
+- Test: haritanın tamamı sıra boyunca −3,5 … +3,5 m (0,25 m adım) ve dışarı 0 / −1,9 m kaymış,
+  dört başlangıç, 232 koşu: eski kod 32'sinde komşu bölmeye yanaştı (fleet_s5'in aynısı), yenisi
+  hiçbirinde; ortak kalan tek hata 3,6 m'lik uçta marinayı bulamayıp atlamak. Dört örnek
+  `test_marina_task`'a girdi (eski kodda dördü de kırmızıya yanaşıyor).
 
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).

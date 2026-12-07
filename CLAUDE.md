@@ -80,8 +80,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   `time_scale` (iki tekne 2,5); EXIT arama incelendi, kod değişmedi (Azure'u süre
   kesti, arama değil); `fleet_s5` (tam koşu) incelendi: Azure marinada kırmızı bölmeye
   yanaştı (göstergeler renksiz eşleniyor), Task 1'de EXIT aramada kuzeyden dolaştı. Yapılacaklar
-  listesi docs/roboboat-2027.md Adım 11b sonunda; **Barış "düzeltmelere devam" diyene kadar
-  kod yok** (3 Aralık).
+  listesi docs/roboboat-2027.md Adım 11b sonunda. 7 Aralık: 1. madde (marina renkle eşleme)
+  yazıldı; sıradaki 2. madde EXIT arama.
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.

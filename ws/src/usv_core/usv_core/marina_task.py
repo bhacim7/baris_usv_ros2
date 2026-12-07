@@ -61,6 +61,8 @@ SCAN_SHARE = 0.35             # of the spot-turn PWM: slow enough for the map (2
 SCAN_S = 30.0
 BAY_MATCH_M = 1.0             # a box this near the bay's back (as now known) is of that bay
 BAY_ALPHA = 0.3               # a new measurement of the bay's back counts this much
+FREE_CLASS = 'indicator_green'
+RECHOOSE_M = 2.6              # a green indicator this near (a bay's pitch and more) is ours
 OFF_FOR_S = 0.6               # off the line this long (one frame can be 0.4 m off: mr_s2)
 WINDOW_PAIR_M = (0.3, 0.7)    # two window boxes this far apart are one building's
 
@@ -99,7 +101,7 @@ class MarinaTask:
     # ------------------------------------------------------------------ task interface
     def start(self, ctx):
         self.memory = ctx.memory
-        self.placer = Placer(MARINA_KINDS, consensus=True, forget=False)
+        self.placer = Placer(MARINA_KINDS, consensus=True, forget=False, colored=('indicator',))
         self.back = None              # the chosen bay's back from the boat's fix (east, north)
         self.scan = None              # (since when, which way)
         self._frame_at = None
@@ -364,18 +366,30 @@ class MarinaTask:
         line); boxes within BAY_MATCH_M of where the bay's back is now thought to be.
         Between frames self.back stays fixed relative to the fix: the fix moves with the
         boat, the drift in it is the same for the boat and the boxes.
+
+        Only a green indicator is the chosen bay's (a free bay is green): fleet_s5
+        (2026-12-03) the nearest indicator box was the red neighbour's and Azure docked
+        there. A green one up to RECHOOSE_M off is taken instead, saying so (the map's
+        marina was off along its row); the windows, the same on every building, only while
+        no indicator box is near at all.
         """
         if ctx.now - ctx.detections_time > 0.5 or ctx.detections_time == self._frame_at:
             return
         self._frame_at = ctx.detections_time
         now = self._back_now(ctx)
-        boxes = [(kind_of(n), xy) for n, xy in detections_xy(ctx)
-                 if kind_of(n) in MARINA_KINDS and math.dist(xy, now) <= BAY_MATCH_M]
-        inds = [xy for k, xy in boxes if k == 'indicator']
+        found = [(n, xy) for n, xy in detections_xy(ctx) if kind_of(n) in MARINA_KINDS]
+        boxes = [(kind_of(n), xy) for n, xy in found if math.dist(xy, now) <= BAY_MATCH_M]
+        green = [xy for n, xy in found if n == FREE_CLASS and math.dist(xy, now) <= RECHOOSE_M]
         wins = [xy for k, xy in boxes if k == 'window']
         seen = None
-        if inds:
-            seen = min(inds, key=lambda p: math.dist(p, now))
+        if green:
+            seen = min(green, key=lambda p: math.dist(p, now))
+            if math.dist(seen, now) > BAY_MATCH_M and 'rechosen' not in self.result:
+                self.result['rechosen'] = True
+                self.log(f'marina: bay {self.bay} is {math.dist(seen, now):.1f} m off where '
+                         'the map has it: going by the green indicator the camera sees')
+        elif any(k == 'indicator' for k, _ in boxes):
+            return                        # a red one where the bay should be: not ours
         else:
             pairs = [((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0) for i, a in enumerate(wins)
                      for b in wins[i + 1:]

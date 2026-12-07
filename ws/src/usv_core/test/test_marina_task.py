@@ -67,8 +67,10 @@ DOCK = [(x - CUBE_M / 2.0, -FINGER_M, x + CUBE_M / 2.0, 0.0) for x in FINGERS] +
 
 class World:
 
-    def __init__(self, start, task, drift=None, indicators=INDICATORS, hidden=(), seed=1):
+    def __init__(self, start, task, drift=None, indicators=INDICATORS, hidden=(), seed=1,
+                 map_off=(0.0, 0.0)):
         self.task, self.drift, self.off = task, drift, (0.0, 0.0)
+        self.map_off = map_off                  # the whole map this far off (D8's limit)
         self.indicators, self.hidden = indicators, hidden
         self.rng = random.Random(seed)
         self.map = WorldMap(MapConfig(drift_tau_s=1.0, copy_merge_radius_m=2.0))
@@ -108,7 +110,9 @@ class World:
             ctx.detections.append({'class_name': name, 'position_ok': True, 'lat': lat,
                                    'lon': lon, 'distance_m': d, 'edge': abs(off) > 51.0})
         self.map.add_frame(ctx.detections, ctx.now)
-        ctx.landmarks = self.map.snapshot()
+        ctx.landmarks = [dict(lm, east=lm['east'] + self.map_off[0],
+                              north=lm['north'] + self.map_off[1])
+                         for lm in self.map.snapshot()]
 
     def run(self, seconds=200.0, dt=0.04, stop=None):
         """Run the task; stop(world) -> True ends it early (after that step)."""
@@ -247,3 +251,19 @@ def test_the_other_boat_on_the_way_is_kept_off():
     state = w.run(stop=lambda w: near.append(math.dist(w.centre(), other)) and False)
     check(state, w)
     assert min(near) > 1.8, min(near)          # 0.3 m without it (straight over it)
+
+
+@pytest.mark.parametrize('start, off', [(((3.0, -6.0), 200.0), (-1.5, -1.9)),
+                                        (((3.0, -6.0), 200.0), (-3.0, 0.0)),
+                                        (((-6.0, -9.0), 30.0), (3.0, -1.9)),
+                                        (((7.0, -12.0), 300.0), (2.25, -1.9))])
+def test_the_map_off_along_the_row_it_still_docks_in_the_green_bay(start, off):
+    """
+    fleet_s5 (2026-12-03): Azure's marina mapped 2.8 m off along its row; it docked red.
+
+    The indicator boxes were matched by kind, not colour: the nearest to the green one was
+    its red neighbour's. Before the fix each of these docked in the neighbour (32 of 232
+    such runs, 0 now).
+    """
+    w = World(start, MarinaTask(CFG, MarinaConfig()), map_off=off)
+    check(w.run(), w)

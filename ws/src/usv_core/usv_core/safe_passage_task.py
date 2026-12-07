@@ -28,6 +28,7 @@ from dataclasses import dataclass
 import math
 
 from usv_core import safe_passage, side_path
+from usv_core.classes import INDICATOR_COLOR
 from usv_core.roboboat_drive import (BACK_PWM, Circle, detections_xy, DriveTo, Move,
                                      peer_marks)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
@@ -166,10 +167,16 @@ class Placer:
 
     A landmark that should be in view and has not been seen for GONE_S of looking is not
     there (a second copy of a buoy, mapped with another drift): left out until it is seen.
+
+    colored: kinds whose boxes go only to landmarks of their colour (the marina's
+    indicators: fleet_s5, 2026-12-03, with the marina mapped 2.8 m off along its row the
+    nearest indicator box to the green one was its red neighbour's, and Azure docked there).
+    A landmark whose colour is not known yet takes a box of any colour.
     """
 
-    def __init__(self, kinds=('beacon',), consensus=False, forget=True):
+    def __init__(self, kinds=('beacon',), consensus=False, forget=True, colored=()):
         self.kinds = kinds            # the map kinds it places (the marina: indicators, windows)
+        self.colored = colored        # ... of which these by colour too
         self.consensus = consensus    # match by the offset most boxes agree on (_match)
         self.forget = forget          # leave out what should be seen and is not (GONE_S)
         self.shift = (0.0, 0.0)
@@ -196,9 +203,16 @@ class Placer:
         b = self.bias.get(lm['id'], (0.0, 0.0))
         return (lm['east'] + self.shift[0] + b[0], lm['north'] + self.shift[1] + b[1])
 
+    def _fits(self, lm, key):
+        """Return whether a box (key: kind, colour) may be this landmark."""
+        kind, color = key
+        return lm['kind'] == kind and (kind not in self.colored or not lm.get('color')
+                                       or lm['color'] == color)
+
     def _look(self, ctx, beacons, dt):
         boxes = detections_xy(ctx)
-        light = [(kind_of(name), xy) for name, xy in boxes if kind_of(name) in self.kinds]
+        light = [((kind_of(name), INDICATOR_COLOR.get(name, '')), xy) for name, xy in boxes
+                 if kind_of(name) in self.kinds]
         if self.consensus:
             mine = sure = self._match(light, beacons)
         else:
@@ -240,7 +254,7 @@ class Placer:
         are matched wrong).
         """
         pairs = sorted((math.dist(self._where(lm), xy), i, n) for i, lm in landmarks.items()
-                       for n, (k, xy) in enumerate(boxes) if lm['kind'] == k)
+                       for n, (k, xy) in enumerate(boxes) if self._fits(lm, k))
         mine, taken, sure = {}, set(), {}
         for d, i, n in pairs:
             if d <= MATCH_M and i not in mine and n not in taken:
@@ -263,12 +277,13 @@ class Placer:
         places = {i: self._where(lm) for i, lm in landmarks.items()}
         kinds = {i: lm['kind'] for i, lm in landmarks.items()}
         tries = [(xy[0] - places[i][0], xy[1] - places[i][1]) for k, xy in boxes
-                 for i in places if kinds[i] == k and math.dist(xy, places[i]) <= MATCH_M]
+                 for i in places if self._fits(landmarks[i], k)
+                 and math.dist(xy, places[i]) <= MATCH_M]
         best = {}
         for r in sorted(tries, key=lambda r: math.hypot(*r)):
             pairs = sorted((math.dist((xy[0] - r[0], xy[1] - r[1]), places[i]), i, n)
                            for n, (k, xy) in enumerate(boxes) for i in places
-                           if kinds[i] == k)
+                           if self._fits(landmarks[i], k))
             got, used = {}, set()
             for d, i, n in pairs:
                 if d <= FIT_M and i not in got and n not in used:
@@ -278,7 +293,8 @@ class Placer:
                 best = got
         if len(best) == 1:
             (i, xy), = best.items()
-            if any(j != i and kinds[j] == kinds[i]
+            box = next(k for k, b in boxes if b == xy)
+            if any(j != i and kinds[j] == kinds[i] and self._fits(landmarks[j], box)
                    and math.dist(xy, places[j]) < math.dist(xy, places[i]) + SURE_M
                    for j in places):
                 return {}
