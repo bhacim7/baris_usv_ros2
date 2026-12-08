@@ -601,6 +601,7 @@ gerçek zaman oranı %34 (tek tekneyle %68; temiz bir container'da yeniden ölç
 sunucusunun tek çekirdeği (her teknenin gövde kaldırma kuvveti gövde ağı üzerinden
 hesaplanıyor). Düğümlerimiz duvar saatiyle çalıştığı için yavaş simülasyonda zamanlar
 uzar; davranış denemeleri için yeterli, süre ölçümleri aynı oranda karşılaştırılmalı.
+(8 Aralık: artık bütün tekne düğümleri Gazebo saatiyle, `use_sim_time`; Adım 11b Parça 8.)
 
 **6e, ikinci yarı yazıldı (12 Kasım): paylaştırma (`usv_core/allocation.py`, GCS kullanır).**
 RoboCommand'dan gelen görevi GCS kendisi bir tekneye verir, her seferinde aynı kurallarla:
@@ -1129,11 +1130,9 @@ teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları ge
 3. ~~**Uzak "yanlış" geçişler**~~ (7 Aralık: tutarsızlık değil): hakem de planlayıcı da RobotX
    kuralını uyguluyor (yanından geçerken o taraftaki en yakın şamandıra, uzaklık ne olursa olsun).
    Hangi mesafeye kadar sayıldığı el kitabından (§9 sorusu, `baris-yapacaklar.md`).
-4. **EXIT yanında dur-dön-git** (7 Aralık: mekanizma bulundu, aşağıda; çözülmedi): eşit maliyetli
-   iki yol arasında gidip gelme. Aday: yolun "hangi taraftan dolaştığını" planlar arasında
-   korumak; Primer + Core/Advanced/Disruptive 2400 koşuyla ölçülecek.
-5. Gazebo saati (`use_sim_time`): `time_scale` geçici; `sim_bridge` ve sahte algılamanın
-   saatleri düğüm saatine geçirilince kalkar.
+4. ~~**EXIT yanında dur-dön-git**~~ (8 Aralık: yol tutma yazıldı, aşağıda Parça 8b; Primer'da
+   yanlış geçişli koşu −%31, yerinde dönüş −%35; `fleet_s6`'da Gazebo'da görülecek).
+5. ~~Gazebo saati (`use_sim_time`)~~ (8 Aralık yazıldı, aşağıda): `time_scale` kalktı.
 6. Hayalet kırmızı (simülasyon): nereden geldiği (`fake_perception`) düşük öncelik.
 
 **Parça 7 düzeltmesi (7 Aralık): marina renkle eşleme** (yapılacaklar 1).
@@ -1181,6 +1180,51 @@ teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları ge
   54 s, en çok 135 s (seed 21), toplam en çok 196 s. Yanlış geçişler 4,8–9,9 m'den, hepsi
   83–154 s arasında, yani alanın ucundan EXIT'e dönüşte. Benzetim tekrarlanabilir: aynı seed aynı
   sonucu veriyor, sonraki denemeler bu 60'la hızlıca karşılaştırılabilir.
+
+**Parça 8 (8 Aralık): Gazebo saati (`use_sim_time`)** (yapılacaklar 5).
+- `sim.launch.py`: Gazebo'nun `/clock`'u bir kez köprüleniyor (`clock_bridge`, ad alanı yok);
+  tekne tarafındaki bütün düğümler `use_sim_time: true`: `sim_bridge`, `fake_perception`,
+  `heading_source`, `mapper`, `navigator`, `survey_drive`, RViz. Bag kaydı `--use-sim-time`
+  (kayıt zamanı = Gazebo zamanı, başlıklardaki zamanla aynı). `time_scale` ve `TIMED` kalktı.
+- `sim_bridge` (komut zaman aşımı 0,5 s, GPS gecikmesi ve kayması) ve `fake_perception` (kare
+  hızı, ışıkların yanıp sönmesi ve zamanlı değişimleri) `time.monotonic()` yerine düğüm saati.
+  Gazebo sıfırlanınca saat geri gider: adım süresi 0'ın altına inmez.
+- Bilerek duvar saatinde kalanlar: `telemetry_bridge` ve `fake_radio.py` (telsiz bağlantısı;
+  Gazebo duraklatılmışken de GCS komutu, acil durdurma gider). Diğer tekneden gelen bilgi
+  navigator'da kendi (Gazebo) saatiyle "duyuldu" diye damgalanıyor, tutarlı.
+- Sonuçları: süreler, beklemeler ve hızlar artık Gazebo saniyesi. İki tekneyle (RTF ~%34)
+  kamera saniyede 30 kare Gazebo saniyesi başına (önce duvar saatiyle 30, yani Gazebo saniyesi
+  başına ~90), navigator döngüsü de öyle: gerçekteki gibi. GPS kayması da yapılandırmadaki hızda
+  (önce RTF'ye bölünmüş, daha hızlıydı). Gazebo duraklatılınca teknelerin zamanı da durur. Eski
+  koşularla süre karşılaştırması bu yüzden birebir değil; `fleet_s6` yeni başlangıç noktası.
+
+**Parça 8b (8 Aralık): yol tutma, dur-dön-git için** (yapılacaklar 4).
+- `SideDrive(hold_m=)` (`_hold`): yeni plan izlenen yoldan başka türlü gidiyorsa (bir
+  şamandırayı öbür taraftan dolaşıyor: `side_path.same_way`, sardığı açı yarım turdan fazla
+  farklı; ya da izlenen yolun gerekmediği yerde yerinde dönüş istiyor) ve izlenen yol şimdi
+  bilinenle hâlâ geçerliyse (kural ve uzaklık, `Search.cost_of`), yeni plan ancak `HOLD_M` 6 m
+  daha ucuzsa alınır. Hedef 3 m'ye kadar kaymışsa (bakılacak nokta) eski yolun sonundan düz
+  devam ederek ölçülür. Tekne yoldan 2 m'den uzaksa ya da yerinde dönüyorsa tutulmaz.
+- Yalnız Task 1'de açık (`SafePassage`). Marina'nın arama hareketinde yerinde dönüş kamerayı
+  çevirmek için: orada açınca iki marina testi bulamadan 200 s dolaştı.
+- `side_path`: maliyet hesabı `_step_cost` / `_spot` olarak ayrıldı, `cost_of`, `winding`,
+  `same_way` eklendi; aramanın kendisi aynı. Ders: adım uzunluğunu `STEP_M` yerine
+  `math.dist` ile toplamak (1,0000000000000002) A*'ın eşit maliyetli seçimlerini değiştirdi ve
+  Primer 82 → 64, Advanced 29 → 15 oldu: bu ölçümlerde ±%20 tek başına gürültü olabilir.
+- Ölçüm (`passage_sim`, iki bağımsız örnek, 0–599 ve 600–1199; toplam 4800'er koşu):
+
+  | | Primer yanlışlı | Core | Advanced | Disruptive | temas | 0,5 m'den yakın | Primer yerinde dönüş / koşu | Primer transit en çok |
+  |---|---|---|---|---|---|---|---|---|
+  | eski | 82 + 75 | 3 + 3 | 29 + 19 | 38 + 38 | 8 + 15 | 274 + 287 | 1,38 / 1,54 | 134 / 141 s |
+  | `HOLD_M` 6 | 48 + 61 | 5 + 3 | 25 + 27 | 41 + 33 | 19 + 12 | 233 + 238 | 0,93 / 0,98 | 114 / 131 s |
+
+  İlk örnekte `HOLD_M` 3: Primer 59, temas 14; 10: Primer 44, temas 19. Temas farkı iki
+  örnekte ters yönde (8 → 19, 15 → 12): gürültü sınırında. Bakılan temaslar (Disruptive) yol
+  tutulduktan saniyeler sonra, renk değişimi ve dar seviyedeki (keep 1,2 m) yerinde dönüşte;
+  eski kodda da aynı türden. Core'da tek gerileme seed 1162 (136 → 207 s); seed 309'u eski kod
+  360 s'de bitiremiyor, yenisi 324 s'de bitiriyor.
+- Rastgele alanlarda yanlış geçiş değişmedi: EXIT aramasının kendisi (madde 2) el kitabını
+  bekliyor.
 
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).

@@ -46,6 +46,13 @@ BRAKE_S = 1.0                 # astern this long from BRAKE_MPS
 BRAKE_MPS = 1.3
 REPORT_S = 1.0                # a beacon is reported once it has been the same this long
 PATH_JUMP_M = 3.0             # a new path this much longer is another way: not "stuck"
+# A new plan that goes round a buoy on the other side, or wants a turn on the spot the path
+# followed does not, is taken only if it costs this much less than going on (fleet_s5: two
+# ways of about the same cost by the EXIT, the cheaper one changing as the boat moved: stop,
+# turn, go, again and again)
+HOLD_M = 6.0
+HOLD_ON_M = 2.0               # the boat this near the path followed: it is on it
+HOLD_GOAL_M = 3.0             # a goal moved this far: the path followed, then straight on
 WAIT_M = 8.0                  # a beacon not known yet this near ahead: wait ...
 WAIT_S = 3.0                  # ... this long for its light (2 s is a whole flash)
 NEW_M = 1.5                   # a box this far from everything known is something new
@@ -315,21 +322,25 @@ class SideDrive(Move):
 
     aim(goal, ring_m, clockwise) sets where to; buoys(ctx) -> [(xy, role)]; walls(ctx) ->
     side_path walls. DONE when there. `no_way_since` is set while the last search found no
-    path. leg_m: a goal further than this is planned to in legs of that length.
+    path. leg_m: a goal further than this is planned to in legs of that length. hold_m: a
+    new plan that goes another way is taken only if it costs this much less (_hold); None =
+    always the new plan (the marina's search turns on the spot to look on purpose).
     """
 
     def __init__(self, cfg, buoys, drive=None, lookahead_m=2.0, walls=None, leg_m=None,
-                 open_cost=side_path.OPEN_COST):
+                 open_cost=side_path.OPEN_COST, hold_m=None):
         super().__init__(cfg, drive, lookahead_m=lookahead_m)
         self.buoys = buoys
         self.leg_m = leg_m            # a goal further than this: planned to a point this far
         self.open_cost = open_cost
+        self.hold_m = hold_m
         self.walls = walls or (lambda ctx: [])          # walls(ctx) -> side_path walls
         self.goal, self.ring_m, self.clockwise = None, 0.0, False
 
     def start(self, ctx):
         super().start(ctx)
         self.path = self.planner = self.colors = None
+        self.poses = None             # the path followed, with headings (side_path)
         self.pivot = None             # (heading to turn to on the spot, since when)
         self.planned_at = -math.inf
         self.no_way_since = None
@@ -404,7 +415,8 @@ class SideDrive(Move):
                                              self.open_cost)
         if self.planner is None or not self.planner.run(EXPANSIONS):
             return
-        found, level = self.planner.path, self.planner.level
+        planner = self.planner
+        found, level = planner.path, planner.level
         self.planner = None
         if found is None:
             if self.no_way_since is None:
@@ -413,7 +425,11 @@ class SideDrive(Move):
             return
         self.no_way_since = None
         self.result['level'] = max(level, self.result.get('level', 0))
+        held = self._hold(pose, planner, found)
+        if held is not None:
+            found = held
         before = self._left(ctx)
+        self.poses = list(found)
         self.path = [p[:2] for p in found]
         turn = math.remainder(found[0][2] - pose[2], 2.0 * math.pi)
         if abs(math.degrees(turn)) > PIVOT_DEG:
@@ -428,6 +444,48 @@ class SideDrive(Move):
             self.path.append((x + math.cos(h), y + math.sin(h)))
         if self._left(ctx) > before + PATH_JUMP_M:
             self._progress = None
+
+    def _hold(self, pose, planner, found):
+        """
+        Return the rest of the path followed when it is to be kept instead of found, else None.
+
+        Kept while it is still allowed (no step breaks the rule or comes too near, with what
+        is known now) and found goes another way (round a buoy on the other side, or a turn
+        on the spot where the path followed needs none) without costing hold_m less.
+        """
+        if self.hold_m is None or not self.poses or self.pivot is not None:
+            return None
+        k = min(range(len(self.poses)), key=lambda i: math.dist(self.poses[i][:2], pose[:2]))
+        if math.dist(self.poses[k][:2], pose[:2]) > HOLD_ON_M:
+            return None
+        rest = self.poses[k:]
+        goal, ring = planner.goal, planner.ring_m
+        gap = math.dist(rest[-1][:2], goal)
+        if ring > 0.0:
+            if gap > ring + side_path.RING_SLACK_M:
+                return None
+        elif gap > HOLD_GOAL_M:
+            return None
+        elif gap > side_path.GOAL_M:
+            # The goal moved a little (a point to look from): straight on to it at the end
+            h = math.atan2(goal[1] - rest[-1][1], goal[0] - rest[-1][0])
+            n = math.ceil(gap / side_path.STEP_M)
+            x, y = rest[-1][:2]
+            rest = rest + [(x + (goal[0] - x) * i / n, y + (goal[1] - y) * i / n, h)
+                           for i in range(1, n + 1)]
+        cost = planner.cost_of(pose, rest)
+        if not math.isfinite(cost) or planner.cost < cost - self.hold_m:
+            return None
+        spot_new = abs(math.remainder(found[0][2] - pose[2], 2.0 * math.pi))
+        first = rest[1] if len(rest) > 1 and math.dist(rest[0][:2], pose[:2]) < 0.3 else rest[0]
+        way = math.atan2(first[1] - pose[1], first[0] - pose[0]) \
+            if math.dist(first[:2], pose[:2]) > 0.3 else first[2]
+        spot_old = abs(math.remainder(way - pose[2], 2.0 * math.pi))
+        pivot = math.radians(PIVOT_DEG)
+        if (spot_new > pivot) == (spot_old > pivot) and \
+                side_path.same_way([pose] + rest, found, planner.points):
+            return None
+        return rest
 
     def _turn(self, ctx):
         """
@@ -473,7 +531,8 @@ class SafePassage:
         self.look_at = None                   # the unseen point being gone to
         self.looked_at = None                 # when the coverage was last updated
         self.circled_exit = None
-        self.side = SideDrive(self.cfg, self._keep_off, self.drive_cfg, self.task.lookahead_m)
+        self.side = SideDrive(self.cfg, self._keep_off, self.drive_cfg, self.task.lookahead_m,
+                              hold_m=HOLD_M)
         self.started = ctx.now
         self._enter(ctx, 'transit' if self.memory.get('entry_circled') else 'find')
 

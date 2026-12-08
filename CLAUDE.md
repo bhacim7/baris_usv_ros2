@@ -77,15 +77,16 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   rally sonrası çarpışma → çok yakın kuralı (4 m ileride: ileri gaz yok), tekneye 3,2 m pay,
   aynı görev yığında tek; parça 6: `fleet_s4` (çarpışma önlendi; Azure Task 1'de süre doldu,
   Marine rally'de kırmızıya sürttü) → DriveTo see yakın kutuya 1,5 m'den güvenir, launch
-  `time_scale` (iki tekne 2,5); EXIT arama incelendi, kod değişmedi (Azure'u süre
+  `time_scale` (iki tekne 2,5; 8 Aralık'ta yerine `use_sim_time`); EXIT arama incelendi, kod değişmedi (Azure'u süre
   kesti, arama değil); `fleet_s5` (tam koşu) incelendi: Azure marinada kırmızı bölmeye
   yanaştı (göstergeler renksiz eşleniyor), Task 1'de EXIT aramada kuzeyden dolaştı. Yapılacaklar
   listesi docs/roboboat-2027.md Adım 11b sonunda. 7 Aralık: 1. madde (marina renkle eşleme)
   yazıldı (`1a57b80`); 2–4 incelendi, kod değişmedi (Primer 600 gürültüyle Gazebo'daki sorunu
   gösteriyor: `ws/tools/dev/passage_sim.py 600 0.5 primer`; denenen çareler rastgele alanları
-  bozdu; Barış host'ta 60 koşuyla doğruladı: 9/60). Barış ara verdi; "devam edelim" deyince
-  sıradakini seçecek: 5 `use_sim_time`, dur-dön-git için yol tarafını koruma denemesi ya da
-  Adım 12 (Task 2); sonra `fleet_s6` (marina renk düzeltmesini Gazebo'da görmek).
+  bozdu; Barış host'ta 60 koşuyla doğruladı: 9/60). 8 Aralık: 5 `use_sim_time` yazıldı
+  (Parça 8; `time_scale` kalktı); dur-dön-git için yol tutma (`SideDrive.hold_m`, Parça 8b;
+  Primer yanlışlı koşu −%31);
+  sonra `fleet_s6` (marina renk düzeltmesi ve Gazebo saati birlikte).
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.

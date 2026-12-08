@@ -100,6 +100,32 @@ def _segment_dist(p, a, b):
     return math.hypot(p[0] - a[0] - u * ax, p[1] - a[1] - u * ay)
 
 
+def winding(path, xy):
+    """Return the angle (rad, + counter-clockwise) a path [(x, y, ...)] sweeps round xy."""
+    total, last = 0.0, None
+    for p in path:
+        a = math.atan2(p[1] - xy[1], p[0] - xy[0])
+        if last is not None:
+            total += math.remainder(a - last, 2.0 * math.pi)
+        last = a
+    return total
+
+
+def same_way(a, b, points, near_m=15.0):
+    """
+    Return True when two paths with (about) the same ends go round every point on one side.
+
+    Their windings round a point within near_m of either path differ by less than half a
+    turn (a path round the other side of a buoy differs by about a whole one).
+    """
+    for xy in points:
+        if min(math.dist(p[:2], xy) for p in list(a) + list(b)) > near_m:
+            continue
+        if abs(winding(a, xy) - winding(b, xy)) > math.pi:
+            return False
+    return True
+
+
 def arrived(pose, goal, ring_m=0.0, clockwise=False):
     """Return True at the goal: the point, or its ring with the goal on the inner side."""
     d = math.dist(pose[:2], goal)
@@ -179,23 +205,69 @@ class Search:
             for p in prefer:
                 self.prefer.update(self._around(p[0], p[1]))
         self.path = None              # [(x, y, heading)] once found
+        self.cost = math.inf          # and what it cost
         self.failed = False
         self.expanded = 0
         self._cost, self._came, self._done, self._heap = {}, {}, set(), []
         self._count = 0
-        # Turned on the spot beside a buoy, the bow or the stern swings onto it
-        beside = any(math.dist(p, start[:2]) < SWING_M for p in self.points)
         self._push(tuple(start), 0.0, None)
         for way in (1, -1):
-            cost, pose = 0.0, tuple(start)
             for k in range(1, HEADINGS // 2 + 1):
-                turned = (start[0], start[1], start[2] + way * k * SECTOR)
-                cost += SPOT_COST_M * (SWING_FACTOR if beside else 1.0)
-                if self._breaks_rule(relative(pose, self.points),
-                                     relative(turned, self.points)):
-                    cost += SWEEP_COST_M
-                pose = turned
-                self._push(pose, cost, None)
+                self._push(*self._spot(start, way, k))
+
+    def _spot(self, start, way, sectors):
+        """Return (pose, cost) after turning so many sectors on the spot at the start."""
+        # Turned on the spot beside a buoy, the bow or the stern swings onto it
+        beside = any(math.dist(p, start[:2]) < SWING_M for p in self.points)
+        cost, pose = 0.0, tuple(start)
+        for k in range(1, sectors + 1):
+            turned = (start[0], start[1], start[2] + way * k * SECTOR)
+            cost += SPOT_COST_M * (SWING_FACTOR if beside else 1.0)
+            if self._breaks_rule(relative(pose, self.points), relative(turned, self.points)):
+                cost += SWEEP_COST_M
+            pose = turned
+        return pose, cost, None
+
+    def _step_cost(self, pose, nxt, turned, length=STEP_M):
+        """Return what a step costs, or None when it is not allowed (too near, the rule)."""
+        if not self._allowed(nxt, pose):
+            return None
+        rel1 = relative(nxt, self.points)
+        if self._breaks_rule(relative(pose, self.points), rel1):
+            return None
+        step = length + (TURN_COST_M if turned else 0.0)
+        if self.open_cost and rel1 and min(a * a + b * b for a, b in rel1) > OPEN_M ** 2:
+            step += self.open_cost
+        if self.prefer is not None and (round(nxt[0] / STRAY_M),
+                                        round(nxt[1] / STRAY_M)) not in self.prefer:
+            step += STRAY_COST
+        return step
+
+    def cost_of(self, start, poses):
+        """
+        Return what going from start along poses [(x, y, heading)] costs this search.
+
+        The same costs as a path it finds: the turn on the spot to the first leg, then
+        step by step. math.inf when a step breaks the rule or comes too near a buoy.
+        """
+        if not poses:
+            return math.inf
+        first = poses[0]
+        if math.dist(start[:2], first[:2]) > 0.3:
+            first = (start[0], start[1],
+                     math.atan2(first[1] - start[1], first[0] - start[0]))
+            poses = [first] + list(poses)
+        turn = math.remainder(first[2] - start[2], 2.0 * math.pi)
+        sectors = round(abs(turn) / SECTOR)
+        cost = self._spot(start, 1 if turn > 0.0 else -1, sectors)[1] if sectors else 0.0
+        pose = (start[0], start[1], first[2])
+        for nxt in poses[1:]:
+            turned = abs(math.remainder(nxt[2] - pose[2], 2.0 * math.pi)) > 0.1
+            step = self._step_cost(pose, nxt, turned, math.dist(pose[:2], nxt[:2]))
+            if step is None:
+                return math.inf
+            cost, pose = cost + step, nxt
+        return cost
 
     @staticmethod
     def _around(x, y):
@@ -266,30 +338,22 @@ class Search:
             self._came[key] = came
             self.expanded += 1
             if self._arrived(pose):
+                self.cost = cost
                 self.path = [pose]
                 while self._came[key] is not None:
                     key, pose = self._came[key]
                     self.path.append(pose)
                 self.path.reverse()
                 return True
-            rel0 = relative(pose, self.points)
             for turn in (-1, 0, 1):
                 mid = pose[2] + 0.5 * turn * SECTOR
                 nxt = (pose[0] + STEP_M * math.cos(mid), pose[1] + STEP_M * math.sin(mid),
                        pose[2] + turn * SECTOR)
-                if self._key(nxt) in self._done or not self._allowed(nxt, pose):
+                if self._key(nxt) in self._done:
                     continue
-                rel1 = relative(nxt, self.points)
-                if self._breaks_rule(rel0, rel1):
-                    continue
-                step = STEP_M + (TURN_COST_M if turn else 0.0)
-                if self.open_cost and rel1 and \
-                        min(a * a + b * b for a, b in rel1) > OPEN_M ** 2:
-                    step += self.open_cost
-                if self.prefer is not None and (round(nxt[0] / STRAY_M),
-                                                round(nxt[1] / STRAY_M)) not in self.prefer:
-                    step += STRAY_COST
-                self._push(nxt, cost + step, (key, pose))
+                step = self._step_cost(pose, nxt, turn != 0)
+                if step is not None:
+                    self._push(nxt, cost + step, (key, pose))
         return False
 
 
@@ -305,6 +369,7 @@ class Planner:
             + [(KEEPS_M[-1], 0.0)]
         self.level = -1               # the one being searched / that found the path
         self.path = None
+        self.cost = math.inf
         self.finished = False
         self.expanded = 0
         self._next()
@@ -326,6 +391,7 @@ class Planner:
             if self._search.run(expansions):
                 if self._search.path is not None:
                     self.path, self.finished = self._search.path, True
+                    self.cost = self._search.cost
                 else:
                     self._next()
                     expansions -= 1
@@ -333,6 +399,22 @@ class Planner:
             self.expanded += spent
             expansions -= max(1, spent)
         return self.finished
+
+    @property
+    def goal(self):
+        return self._args[1]
+
+    @property
+    def ring_m(self):
+        return self._ring
+
+    @property
+    def points(self):
+        return [xy for xy, _ in self._args[2]]
+
+    def cost_of(self, start, poses):
+        """Return what start -> poses costs at the level that found the path (Search)."""
+        return self._search.cost_of(start, poses)
 
 
 def plan(start, goal, buoys, ring_m=0.0, prefer=None, clockwise=False, walls=()):

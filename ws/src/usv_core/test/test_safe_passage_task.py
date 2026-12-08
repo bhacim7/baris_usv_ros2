@@ -15,6 +15,7 @@ Run: cd /ws/src/usv_core && python3 -m pytest test/test_safe_passage_task.py -v
 import math
 
 import pytest
+from usv_core import side_path
 from usv_core.nav_config import NavConfig
 from usv_core.roboboat_drive import BACK_PWM, peer_marks
 from usv_core.roboboat_run import DONE, RunContext, RUNNING
@@ -304,3 +305,47 @@ def test_leaving_beside_the_other_boat_the_turn_does_not_cut_into_it():
         near.append(math.dist(side.here(ctx), azure))
     assert state == DONE
     assert min(near) > 2.4, min(near)            # hull centre to antenna: two hulls apart
+
+
+def _legs(points):
+    out = []
+    for a, b in zip(points, points[1:]):
+        n = max(1, round(math.dist(a, b)))
+        h = math.atan2(b[1] - a[1], b[0] - a[0])
+        out += [(a[0] + k / n * (b[0] - a[0]), a[1] + k / n * (b[1] - a[1]), h)
+                for k in range(n)]
+    return out + [(*points[-1], out[-1][2])]
+
+
+def _planned(start, goal, buoys, prefer):
+    p = side_path.Planner(start, goal, buoys, prefer=prefer)
+    while not p.run():
+        pass
+    return p
+
+
+@pytest.mark.parametrize('up, more, held', [
+    (2.0, [], True),                               # the other side, about as long: kept
+    (8.0, [], False),                              # going on is 8.8 m longer: the new way
+    (2.0, [((10.0, 2.5), 'off')], False),          # a buoy now known on the way: the new way
+])
+def test_a_new_plan_round_the_other_side_is_taken_only_if_much_shorter(up, more, held):
+    """
+    A new plan round the other side of a buoy is taken only if much shorter.
+
+    fleet_s5 (2026-12-03), 263-311 s: by the EXIT two ways cost about the same, the
+    cheaper one changed as the boat moved, and every change was a stop and a turn.
+    """
+    buoys = [((10.0, 0.05), 'off')] + more
+    side = SideDrive(CFG, lambda ctx: buoys, hold_m=6.0)
+    side.start(RunContext(now=0.0, boat_xy=(0.0, 0.0), heading=0.0, speed=1.0,
+                          map_origin=ORIGIN))
+    side.poses = _legs([(0, 0), (5, up), (15, up), (20, 0)])
+    pose = (0.0, 0.0, side.poses[0][2])
+    below = _legs([(0, 0), (5, -2), (15, -2), (20, 0)])
+    planner = _planned(pose, (20.0, 0.0), buoys, below)
+    assert min(y for x, y, _ in planner.path if 9.0 < x < 11.0) < -1.0
+    rest = side._hold(pose, planner, planner.path)
+    assert (rest is not None) == held
+    if held:
+        assert rest == side.poses

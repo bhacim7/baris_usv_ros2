@@ -198,3 +198,42 @@ def test_walls_are_kept_off():
     assert path is not None
     assert all(side_path._segment_dist(p[:2], wall[0], wall[1]) >= 0.9 for p in path)
     assert max(abs(y) for _, y, _ in path) > 3.0                 # round its end
+
+
+def legs(points):
+    """Return poses 1 m apart along the points (the search's steps), heading along each leg."""
+    out = []
+    for a, b in zip(points, points[1:]):
+        n = max(1, round(math.dist(a, b)))
+        h = math.atan2(b[1] - a[1], b[0] - a[0])
+        out += [(a[0] + k / n * (b[0] - a[0]), a[1] + k / n * (b[1] - a[1]), h)
+                for k in range(n)]
+    return out + [(*points[-1], out[-1][2])]
+
+
+def test_winding_tells_which_side_a_path_goes_round():
+    above, below = legs([(0, 0), (5, 2), (15, 2), (20, 0)]), \
+        legs([(0, 0), (5, -2), (15, -2), (20, 0)])
+    buoy = (10.0, 0.0)
+    assert side_path.winding(above, buoy) < -2.0 and side_path.winding(below, buoy) > 2.0
+    assert not side_path.same_way(above, below, [buoy])
+    higher = legs([(0, 0), (5, 3), (15, 3), (20, 0)])
+    assert side_path.same_way(above, higher, [buoy])
+    assert side_path.same_way(above, below, [(10.0, 30.0)])     # too far to matter
+
+
+def test_the_cost_of_a_found_path_is_what_the_search_paid():
+    start = (-2.5, 0.0, math.pi / 2)
+    p = Planner(start, FIELDS['core 2'][1][0], FIELDS['core 2'], ring_m=2.5)
+    while not p.run():
+        pass
+    assert p.cost_of(start, p.path) == pytest.approx(p.cost)
+
+
+def test_the_cost_of_a_path_that_now_breaks_the_rule_is_infinite():
+    path = legs([(0, 0), (20, 0)])
+    for role, ok in ((GREEN, True), (RED, False)):
+        p = Planner((0.0, 0.0, 0.0), (20.0, 0.0), [((10.0, 2.0), role)])
+        while not p.run():
+            pass
+        assert math.isfinite(p.cost_of((0.0, 0.0, 0.0), path)) == ok
