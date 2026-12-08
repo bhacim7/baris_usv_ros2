@@ -34,10 +34,12 @@ config/sim_bridge.yaml):
 
 Topic and service names are relative to the boat's namespace (sim.launch.py
 boat:=azure|marine): the /usv/... names above are /azure/... on Azure, /marine/... on Marine.
+
+Every time is the node clock: in sim.launch.py Gazebo's (use_sim_time), so the command
+timeout, the GPS delay and drift count simulated seconds however slowly Gazebo runs.
 """
 
 import math
-import time
 
 from nav_msgs.msg import Odometry
 import rclpy
@@ -80,7 +82,7 @@ class SimBridge(Node):
         # One FC output channel per ThrusterPwm field
         self.channels = {name: ServoWriteThinning(min_delta, refresh)
                          for name in THRUSTERS + ('steer',)}
-        self.last_command = None        # time.monotonic() of the last ThrusterPwm
+        self.last_command = None        # now() of the last ThrusterPwm
         self.timed_out = False
 
         self.thrust_pub = {n: self.create_publisher(Float64, f'sim/thrust/{n}', 10)
@@ -95,16 +97,20 @@ class SimBridge(Node):
 
         self.setup_sensors()
 
-        self.last_tick = time.monotonic()
+        self.last_tick = self.now()
         self.create_timer(1.0 / self.rate_hz, self.tick)
         self.create_timer(0.5, self.publish_relay)
         self.get_logger().info(
             f'sim_bridge ready: {self.rate_hz:.0f} Hz outputs, timeout {self.timeout_s} s, '
             f'relay {"on" if self.relay_on else "off"}')
 
+    def now(self):
+        """Seconds on the node clock (Gazebo's with use_sim_time)."""
+        return self.get_clock().now().nanoseconds * 1e-9
+
     # ------------------------------------------------------------------ inputs
     def on_pwm(self, msg):
-        now = time.monotonic()
+        now = self.now()
         self.last_command = now
         if self.timed_out:
             self.timed_out = False
@@ -125,7 +131,7 @@ class SimBridge(Node):
         return response
 
     def on_emergency_stop(self, request, response):
-        self.neutralise(time.monotonic())
+        self.neutralise(self.now())
         self.relay_on = False
         self.publish_relay()
         response.success = True
@@ -135,8 +141,8 @@ class SimBridge(Node):
 
     # ------------------------------------------------------------------ outputs
     def tick(self):
-        now = time.monotonic()
-        dt = now - self.last_tick
+        now = self.now()
+        dt = max(0.0, now - self.last_tick)     # Gazebo reset: the clock went back
         self.last_tick = now
 
         stale = self.last_command is None or (now - self.last_command) > self.timeout_s
@@ -192,11 +198,11 @@ class SimBridge(Node):
         self.create_timer(1.0 / p('heading_fc_rate_hz', 5.0).value, self.publish_heading_fc)
 
     def on_navsat(self, msg):
-        now = time.monotonic()
+        now = self.now()
         self.true_fix = msg
         # The receiver's error wanders with time, whether or not we publish
         if self.last_bias_step is not None:
-            dt = now - self.last_bias_step
+            dt = max(0.0, now - self.last_bias_step)
             for b in self.gps_bias:
                 b.step(dt)
         self.last_bias_step = now
@@ -214,7 +220,7 @@ class SimBridge(Node):
         self.true_yaw = yaw_from_quaternion(q.x, q.y, q.z, q.w)
 
     def publish_fix(self):
-        sample = self.fix_delay.latest(time.monotonic())
+        sample = self.fix_delay.latest(self.now())
         if sample is None:
             return
         out = NavSatFix()

@@ -45,12 +45,6 @@ GCS link (RoboBoat 2027 step 5a):
                                boat); talk to it with ws/tools/gcs_cli.py
     follow:=task1              (step 11b, with boats:=azure,marine) Marine waits until
                                Azure says task1 finished (its telemetry, kd), then starts
-    time_scale:=2.5            the navigator's timeouts and holds (TIMED) this many times
-                               longer; empty = 1 for one boat, 2.5 for two. Our nodes count
-                               the wall clock and Gazebo runs slower than that (RTF ~68 %
-                               one boat, ~34 % two): fleet_s4 (2026-12-03) Azure's task1 was
-                               cut at 360 s by the wall clock, ~120 s in Gazebo. (Gazebo's
-                               clock for all nodes, use_sim_time, would be the real fix)
 
 Map measurements (phase 6 R1.6):
     survey:=true               no navigator; survey_drive drives the course's survey route
@@ -82,6 +76,14 @@ service is /azure/... or /marine/... (/azure/fix, /azure/set_manual).
                                nodes; with link:=true both on the pretend RFD and on UDP
 In Gazebo a boat's model is usv_<boat> (topics /usv_<boat>/...).
 
+Clock: every node on the boat side (sim_bridge, fake_perception, heading_source, mapper,
+navigator, survey_drive, RViz, the bag) runs on Gazebo's clock (use_sim_time, /clock
+bridged once for all boats), so timeouts, holds and rates count simulated seconds however
+slowly Gazebo runs (RTF ~68 % one boat, ~34 % two; fleet_s4 2026-12-03: Azure's task1 was
+cut at 360 s of wall clock, ~120 s in Gazebo). Paused Gazebo = the boats' time stops too.
+telemetry_bridge and the pretend radio stay on the wall clock: they are the radio link,
+which works whatever Gazebo does (an emergency stop also while paused).
+
 Ctrl+C stops everything.
 """
 
@@ -112,26 +114,8 @@ RECORD_TOPICS = ('nav_status', 'thrusters/pwm', 'sim/navsat', 'sim/imu', 'fix', 
                  'buoys', 'detections', 'map', 'speed', 'imu', 'map/markers')
 
 
-# Navigator settings counted by the wall clock that time_scale:= stretches
-TIMED = ('roboboat.task_timeout_s', 'roboboat.mission_run_timeout_s', 'roboboat.run_timeout_s',
-         'roboboat.rally_hold_s', 'roboboat.marina.hold_s')
-
-
-def scaled_times(navigator_yaml, overrides, scale):
-    """Return {name: value * scale} for TIMED, from the overrides else navigator.yaml."""
-    with open(navigator_yaml) as f:
-        params = yaml.safe_load(f)['/**']['ros__parameters']
-    out = {}
-    for name in TIMED:
-        value = overrides.get(name)
-        if value is None:
-            node = params
-            for part in name.split('.'):
-                node = node.get(part, {}) if isinstance(node, dict) else {}
-            value = node if isinstance(node, (int, float)) else None
-        if value is not None:
-            out[name] = float(value) * scale
-    return out
+# Gazebo's clock for the boat-side nodes (see "Clock" above)
+SIM_TIME = {'use_sim_time': True}
 
 
 def setup(context):
@@ -239,11 +223,6 @@ def setup(context):
         raise RuntimeError('follow:= needs link:=true: the boats hear each other over it')
     navigator_overrides['start_manual'] = \
         LaunchConfiguration('auto').perform(context).lower() != 'true'
-    scale_text = LaunchConfiguration('time_scale').perform(context).strip()
-    time_scale = float(scale_text) if scale_text else (2.5 if len(names) > 1 else 1.0)
-    if time_scale != 1.0:
-        navigator_overrides.update(scaled_times(navigator_config, navigator_overrides,
-                                                time_scale))
 
     # The declination perception adds is a per-venue setting on the boat (+6 Istanbul,
     # -6 Sarasota); here it follows the course, i.e. a correctly set compass.
@@ -293,7 +272,9 @@ def setup(context):
     link = LaunchConfiguration('link').perform(context).lower() == 'true'
     with open(os.path.join(config, 'ros_gz_bridge.yaml')) as f:
         bridge_text = f.read()
-    ours = []
+    # Gazebo's /clock, once for all boats (not in a namespace)
+    ours = [Node(package='ros_gz_bridge', executable='parameter_bridge', name='clock_bridge',
+                 arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock'], output='screen')]
     for k, name in enumerate(names):
         profile = profiles[name]
         # Its Gazebo topics live under /usv_<boat>/ (make_course_world.py)
@@ -309,15 +290,16 @@ def setup(context):
                  namespace=name, parameters=[{'config_file': bridge_file}], output='screen'),
             Node(package='usv_sim', executable='sim_bridge', namespace=name, output='screen',
                  parameters=[os.path.join(config, 'sim_bridge.yaml'), bridge_overrides,
-                             {'random_seed': noise['random_seed'] + 1000} if noise else {}],
+                             {'random_seed': noise['random_seed'] + 1000} if noise else {},
+                             SIM_TIME],
                  respawn=True, respawn_delay=2.0),
             Node(package='usv_sim', executable='fake_perception', namespace=name,
                  output='screen',
                  parameters=[os.path.join(config, 'fake_perception.yaml'),
-                             perception_overrides, noise],
+                             perception_overrides, noise, SIM_TIME],
                  respawn=True, respawn_delay=2.0),
             Node(package='usv_nodes', executable='heading_source', namespace=name,
-                 output='screen', parameters=[heading_config],
+                 output='screen', parameters=[heading_config, SIM_TIME],
                  respawn=True, respawn_delay=2.0),
             # The world map, from power-on (written to /ws/bags/map_<course>[_<boat>].json
             # on Ctrl+C)
@@ -325,7 +307,7 @@ def setup(context):
                  parameters=[os.path.join(nodes_config, 'mapper.yaml'), mapper_overrides,
                              {'map_file': os.path.join(
                                  '/ws/bags', f'map_{course}' + (f'_{name}' if k else '')
-                                 + '.json')}],
+                                 + '.json')}, SIM_TIME],
                  respawn=True, respawn_delay=2.0),
         ]
         if with_navigator:
@@ -340,7 +322,8 @@ def setup(context):
                                          # wait until it has finished that task
                                          {'roboboat.start_after':
                                           f'{names[0]}:{follow}'
-                                          if follow and name != names[0] else ''}],
+                                          if follow and name != names[0] else ''},
+                                         SIM_TIME],
                              respawn=True, respawn_delay=2.0))
         if link:
             fleet = ','.join(f'{p.name}={p.number}@127.0.0.1:{p.udp_port}'
@@ -359,7 +342,7 @@ def setup(context):
         # RViz on the map: the markers live in usv_map, tied to RViz's fixed frame 'map'
         ours.append(Node(package='tf2_ros', executable='static_transform_publisher',
                          arguments=['--frame-id', 'map', '--child-frame-id', 'usv_map'],
-                         output='log'))
+                         parameters=[SIM_TIME], output='log'))
         # map.rviz shows Azure's markers; another boat gets a copy with its namespace
         rviz_config = os.path.join(nodes_config, 'map.rviz')
         if boat != 'azure':
@@ -369,7 +352,7 @@ def setup(context):
             with open(rviz_config, 'w') as f:
                 f.write(text)
         ours.append(Node(package='rviz2', executable='rviz2', output='log',
-                         arguments=['-d', rviz_config]))
+                         arguments=['-d', rviz_config], parameters=[SIM_TIME]))
     if survey:
         with open(os.path.join(config, 'fake_perception.yaml')) as f:
             antenna = yaml.safe_load(f)['/**']['ros__parameters'][
@@ -377,10 +360,12 @@ def setup(context):
         ours.append(Node(package='usv_sim', executable='survey_drive', namespace=boat,
                          output='screen',
                          parameters=[{'course': course, 'course_file': course_file,
-                                      'gnss_antenna_mount_m': antenna}]))
+                                      'gnss_antenna_mount_m': antenna}, SIM_TIME]))
     if record:
         ours.append(ExecuteProcess(
-            cmd=['ros2', 'bag', 'record', '-o', os.path.join('/ws/bags', record)]
+            # Stamped with Gazebo's clock, as the nodes' own times (bag time = sim time)
+            cmd=['ros2', 'bag', 'record', '--use-sim-time', '-o',
+                 os.path.join('/ws/bags', record)]
             + [f'/{name}/{topic}' for name in names for topic in RECORD_TOPICS],
             output='screen'))
 
@@ -393,9 +378,6 @@ def setup(context):
         radio.append(ExecuteProcess(
             cmd=['python3', os.path.join(share, 'scripts', 'fake_radio.py'), 'gcs', *names],
             output='screen'))
-    if time_scale != 1.0:
-        radio.append(LogInfo(msg=f'time_scale {time_scale:g}: timeouts and holds '
-                             f'{time_scale:g}x by the wall clock (Gazebo runs slower)'))
     return radio + [
         LogInfo(msg=f'Boat {p.name} (number {p.number}, {p.computer}); can: '
                 + (', '.join(p.capabilities()) or 'nothing extra'))
@@ -457,10 +439,6 @@ def generate_launch_description():
                               description='a task, e.g. task1: with boats:=azure,marine '
                               'link:=true the later boats start once the first has finished '
                               'it (step 11b); empty = all start at once'),
-        DeclareLaunchArgument('time_scale', default_value='',
-                              description="the navigator's timeouts and holds this many times "
-                              'longer (Gazebo runs slower than the wall clock); empty = 1 for '
-                              'one boat, 2.5 for two'),
         DeclareLaunchArgument('map_drift', default_value='',
                               description='true / false: the mapper takes the GPS drift off '
                               '(D8); empty = only for the 2027 mission'),

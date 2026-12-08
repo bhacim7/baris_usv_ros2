@@ -34,11 +34,13 @@ and the Earth's field: use the course the Gazebo world was generated from.
 
 Topic and service names are relative to the boat's namespace (sim.launch.py
 boat:=azure|marine): the /usv/... names above are /azure/... on Azure, /marine/... on Marine.
+
+Every time is the node clock: in sim.launch.py Gazebo's (use_sim_time), so the frame rate,
+the lights' flashing and timed changes count simulated seconds.
 """
 
 import math
 import os
-import time
 
 from ament_index_python.packages import get_package_share_directory
 from builtin_interfaces.msg import Time
@@ -120,7 +122,7 @@ class FakePerception(Node):
         # RoboBuoys whose class follows their light (usv_sim/robobuoy.py)
         self.buoys = self.course.targets
         self.lights = any(getattr(b, 'light', None) for b in self.buoys)
-        self.t_start = time.monotonic()      # the lights' clock (flashing, timed changes)
+        self.t_start = self.now()      # the lights' clock (flashing, timed changes)
         # The legacy detection + object memory (/usv/buoys) speaks TEKNOFEST class ids;
         # RoboBoat detections get their own path (/usv/detections, phase 6 R1.4)
         self.legacy_buoys = self.course.profile == 'teknofest'
@@ -131,7 +133,7 @@ class FakePerception(Node):
         self.heading = None           # /usv/heading, what perception uses on the boat
         self.fix = None               # /usv/fix (lat, lon)
         self.frame_times = []
-        self.next_frame = time.monotonic()
+        self.next_frame = self.now()
 
         self.create_subscription(Imu, 'sim/imu', self.on_imu, 10)
         self.create_subscription(NavSatFix, 'sim/navsat', self.on_true_navsat, 10)
@@ -192,9 +194,13 @@ class FakePerception(Node):
         fire(self.buoys, msg.data)
         self.get_logger().info(f'course event: {msg.data}')
 
+    def now(self):
+        """Seconds on the node clock (Gazebo's with use_sim_time)."""
+        return self.get_clock().now().nanoseconds * 1e-9
+
     # ------------------------------------------------------------------ frames
     def poll_frame(self):
-        now = time.monotonic()
+        now = self.now()
         if now < self.next_frame:
             return
         self.next_frame = max(self.next_frame + self.clock.next_period(), now)
@@ -219,7 +225,7 @@ class FakePerception(Node):
         targets = self.buoys
         if self.lights:
             targets = lit_targets(self.buoys, self.course.class_names,
-                                  time.monotonic() - self.t_start, boat[:2])
+                                  self.now() - self.t_start, boat[:2])
         frame = Frame(targets, boat, self.orientation, self.cam, self.settings, self.rng)
         now = self.get_clock().now()
         lat, lon = self.fix if self.fix is not None else (0, 0)
@@ -299,7 +305,7 @@ class FakePerception(Node):
         self.attitude_pub.publish(msg)
 
     def publish_fps(self):
-        now = time.monotonic()
+        now = self.now()
         self.frame_times = [t for t in self.frame_times if now - t <= 1.0]
         self.fps_pub.publish(Float32(data=float(len(self.frame_times))))
 
