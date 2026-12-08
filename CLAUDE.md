@@ -86,7 +86,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   bozdu; Barış host'ta 60 koşuyla doğruladı: 9/60). 8 Aralık: 5 `use_sim_time` yazıldı
   (Parça 8; `time_scale` kalktı); dur-dön-git için yol tutma (`SideDrive.hold_m`, Parça 8b;
   Primer yanlışlı koşu −%31);
-  sonra `fleet_s6` (marina renk düzeltmesi ve Gazebo saati birlikte).
+  `fleet_s6` incelendi: Azure task1 temiz (120 s), marina yeşil bölme; Marine EXIT'i alanın
+  kuzeyinde aradı, 6 yanlış geçiş (green_b). Yapılacaklar Adım 11b "Parça 8 ölçümü" altında.
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.

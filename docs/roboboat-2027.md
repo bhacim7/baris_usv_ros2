@@ -1226,6 +1226,45 @@ teması yok; tekneler hiç 6,8 m'den yaklaşmadı (görev sırası kuralları ge
 - Rastgele alanlarda yanlış geçiş değişmedi: EXIT aramasının kendisi (madde 2) el kitabını
   bekliyor.
 
+**Parça 8 ölçümü (`fleet_s6`, 8 Aralık; Gazebo saati, yol tutma, marina renk birlikte):**
+Barış `follow:=task1`; Marine EXIT turuna başlayınca durdurdu. `/clock` 84 Hz, adım 4 ms: RTF
+0,34 (`ros2 topic hz /clock` × 0,004 artık gerçek zaman oranı ölçeri). Süreler Gazebo saniyesi.
+- Azure: task1 120 s (`fleet_s5`: 428 s duvar ≈ 145 s Gazebo), yanlış geçiş 0, temas yok;
+  marina 64 s, **yeşil bölmeye** yanaştı (renk eşleme Gazebo'da doğrulandı). Gerçek dur-dön: 2.
+  Kayıp ~20 s: 50 s'de green_c'nin ışığı sönük fazdaydı ("unknown"), bakılacak nokta tekneyi
+  red_b'nin kuzeyinden doğuya götürdü; 58 s'de green_c yeşil görülünce o yol green_c'yi sancağa
+  alacaktı, plan red_b'nin çevresinde saat yönünde tam bir tur attırdı (red_b üç kez sancakta,
+  48,8 / 58,1 / 66,1 s), sonra red_a'nın batısından kuzeye, green_b iskelede, EXIT.
+- Marine: 141 s'de durduruldu (EXIT turu başlamıştı); 6 yanlış geçiş, hepsi green_b sancakta:
+  - 60 s: green_b yeşil görüldü (Marine red_a'nın batısından kuzeye çıkmış, green_b'nin güneyinde,
+    yüzü doğuda, EXIT 16 m doğuda ama haritada yok). Bakılacak nokta green_b'nin ~10 m
+    **kuzeyinde** (alanın dışı): oraya green_b'yi iskelede bırakarak gitmek için plan red_a'nın
+    çevresinde tur attırdı (red_a dört kez sancakta, 58–72 s), batıdan kuzeye çıktı.
+  - 86–116 s: alanın 8–12 m kuzeyinde (y 844–848), bakılacak nokta her birkaç saniyede kayıyor;
+    gerçek dur-dön 6 kez (88, 97, 101, 107, 109, 122 s). Doğuya/batıya giderken green_b güneyde
+    sancakta: 11–12 m'den "o taraftaki en yakın" diye sayıldı (85,9 / 112,8 / 116,2 s).
+  - 116 s: EXIT nihayet görüldü; kuzeyden güneye inip EXIT'in 4 m'lik halkasına batısından girdi;
+    halka yolu (`Circle`, kural bakmıyor) green_b'yi 6–7 m'den sancakta geçirdi (132–137 s).
+- Oynatma (`passage_replay`, açık döngü) ve bag'deki gerçek hız/rota aynı resmi veriyor.
+
+**Yapılacaklar (`fleet_s6`'dan; Barış "devam edelim" deyince seçecek):**
+1. **EXIT araması alanın ötesine taşıyor** (madde 2, üçüncü kez: s4, s5, s6): bakılacak nokta en
+   uzak bilinen şamandıranın ötesinde. Aday (el kitabından bağımsız ölçülebilir olanlar): bakılacak
+   nokta seçilince sabit kalsın (varınca ya da görülünce değişsin); alanın ötesine gitmeden önce
+   bulunduğu yerde kamerayı çevirip baksın (yerinde tarama). Ölçüt Primer + üç seviye 2400 koşu.
+2. **EXIT halkası kurala bakmıyor:** halkaya giriş tarafı ve tur, yakındaki şamandırayı yanlış
+   taraftan geçirebiliyor (s6: green_b 6–7 m). Halkaya girişi kurala uyan taraftan planlamak.
+   Not: `passage_sim` yanlış geçişi yalnız transit'te sayıyor, EXIT turundakini saymıyor: önce
+   ölçüme eklenmeli.
+3. **Renk bilinmeden keşif, sonra geri dönüş turu** (Azure red_b, Marine red_a): yanıp sönen ışık
+   sönük fazdayken "unknown"; yol ona göre kuruluyor, renk gelince tur. Aday: yolun yakınındaki
+   (ör. 12 m) rengi bilinmeyen şamandıranın rengini beklemek (`WAIT_M`/`WAIT_S` şimdi yalnız
+   tam öndeki için).
+4. **Alan dışında dur-dön-git** (Marine 6 kez): yol tutma, hedef 3 m'den fazla kayınca ya da
+   yerinde dönüşteyken devreye girmiyor; bakılacak noktanın kayması asıl sebep (madde 1 ile
+   birlikte çözülür).
+5. Küçük: `safe_passage_report` başlığı "by the wall clock" diyor, artık Gazebo saati.
+
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
 - D8'in sınırı: GPS, tanıdık hiçbir şey görünmezken kayarsa o arada ilk görülenler haritada
