@@ -1340,6 +1340,16 @@ onun çevresinden dönüyor); çıkış START'ın yanından geri (çizimde oklar
 - Açık (el kitabı): hedef rengin nereden geldiği, tur yönü, çıkışın neresi olduğu, sürenin nasıl
   puanlandığı. Sıradaki: Gazebo'da tek tekne tam plan, sonra iki tekne.
 
+**Parça 1 ölçümü (`t2_s1`, 9 Aralık; tek tekne, tam plan task1 → marina → task2):** task1 98,5 s,
+marina 62,9 s, task2 103,3 s, temas yok. Lacivertin çevresinde 393° (5 m içinde), START'ın yanından
+4 m'den girdi. Kusur: çıkış noktası START'ın tam arkasındaydı (hedefin karşısı); tekne oraya
+varmak için START'ın çevresinden dolaştı (83–91 s bocalama, START'a anten 1,6 m).
+**Düzeltme (9 Aralık):** çıkış START'ın yanında: hedef–START çizgisinin teknenin bulunduğu
+tarafında START 3 m yanda, 2 m ötesi (`_way_out`, çıkışın başında bir kez hesaplanır). Süratteyken
+her engel `wide` (yol izleyici hızda köşeyi daha çok kesiyor: önce 80 koşunun 18'i çıkışta sarıya
+0,5 m'den yakın). 80 koşu: hepsi tamam, ortalama 96 / 90 s, sürat 52 s (önce 63–67), en yakın
+0,60 m. Test: çıkışta START'a hep 2 m'den uzak.
+
 ### Adım 13. Tam koşu
 - Plan `task1 → marina → task5 → task2`, sonra eve dönüş; tek tekne, sonra iki tekne (planı GCS
   paylaştırır). Koşu raporu: görev başına süre, temas, raporlar.

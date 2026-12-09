@@ -133,7 +133,9 @@ def check(state, w, color='blue'):
     target = [xy for xy, c in POLYFORMS if c == color][0]
     assert swept_round(w.track, target) > 340.0         # counter-clockwise, once round
     out = [c for _, c, phase, _ in w.track if phase == 'out']
-    assert math.dist(out[-1], START) < 4.5              # out past the START
+    assert 2.0 < math.dist(out[-1], START) < 5.0        # out past the START, beside it
+    # t2_s1: the way out ended straight behind the START and went round it, 1.6 m off
+    assert min(math.dist(c, START) for c in out) > 2.0
     assert w.task.result['sprint_s'] > 0.0
     reports = w.task.take_reports()
     assert [r['fields']['color'] for r in reports] == [color]

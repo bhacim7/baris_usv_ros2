@@ -32,6 +32,7 @@ from usv_core.safe_passage_task import Coverage, SideDrive
 
 DIGIT_M = 1.0                 # a number seen this near a green indicator: the START
 START_PASS_M = 3.0            # passed this far beside the START (going in and out)
+OUT_PAST_M = 2.0              # going out, on this far past the START's line
 LAPS = 1.08                   # a whole turn and what the GPS drift may take off it
 LEG_M = 20.0                  # far goals planned to in legs this long
 NO_WAY_S = 10.0               # no path this long: DriveTo round the obstacles instead
@@ -72,6 +73,7 @@ class SprintTask:
         self.start_xy = None          # the START (map)
         self.target_xy = None
         self.sprint_from = None
+        self.out_xy = None            # where the way out ends (fixed when it begins)
         self.seen = []                # seen_objects' memory
         self.side = SideDrive(self.cfg, self._keep_off, self.drive_cfg, leg_m=LEG_M,
                               open_cost=0.0)
@@ -186,7 +188,9 @@ class SprintTask:
         return RUNNING, None
 
     def _out(self, ctx):
-        state, cmd = self._go(ctx, self._beside_start(ctx, toward=False))
+        if self.out_xy is None:
+            self.out_xy = self._way_out(ctx)
+        state, cmd = self._go(ctx, self.out_xy)
         if state == RUNNING:
             return RUNNING, cmd
         took = ctx.now - (self.sprint_from or ctx.now)
@@ -263,15 +267,28 @@ class SprintTask:
         return ((aim[0] - self.start_xy[0]) / d, (aim[1] - self.start_xy[1]) / d)
 
     def _beside_start(self, ctx, toward):
-        """Return the point START_PASS_M from the START, into the field (toward) or out."""
+        """Return the point START_PASS_M from the START into the field (toward: True)."""
         along = self._along(ctx)
-        k = START_PASS_M if toward else -START_PASS_M
         if along is None:                     # no field known: on past it, the way the boat goes
             d = math.dist(ctx.boat_xy, self.start_xy)
             along = ((self.start_xy[0] - ctx.boat_xy[0]) / max(d, 0.1),
                      (self.start_xy[1] - ctx.boat_xy[1]) / max(d, 0.1))
-            k = START_PASS_M
-        return (self.start_xy[0] + k * along[0], self.start_xy[1] + k * along[1])
+        return (self.start_xy[0] + START_PASS_M * along[0],
+                self.start_xy[1] + START_PASS_M * along[1])
+
+    def _way_out(self, ctx):
+        """
+        Return where the way out ends: the START START_PASS_M to one side, OUT_PAST_M on.
+
+        On the boat's side of the line from the target to the START: straight behind the
+        START (t2_s1) the boat had to go round it to get there (10 s, 1.6 m off it).
+        """
+        along = self._along(ctx) or (0.0, 1.0)
+        side = (-along[1], along[0])
+        rel = (ctx.boat_xy[0] - self.start_xy[0], ctx.boat_xy[1] - self.start_xy[1])
+        k = START_PASS_M if rel[0] * side[0] + rel[1] * side[1] >= 0.0 else -START_PASS_M
+        return (self.start_xy[0] + k * side[0] - OUT_PAST_M * along[0],
+                self.start_xy[1] + k * side[1] - OUT_PAST_M * along[1])
 
     def _hint(self, ctx):
         if 'task2_hint' not in self.memory:
@@ -291,12 +308,15 @@ class SprintTask:
         Return what the way keeps off: every confirmed landmark and the other boats.
 
         The START and the target with more room ('wide'): the way out runs past the one and
-        sets off at speed from beside the other (80 test runs: closest 0.17 m, mostly those).
+        sets off at speed from beside the other (80 test runs: closest 0.17 m, mostly those);
+        at speed everything (the follower cuts corners more: 18 of 80 within 0.5 m of the
+        yellow on the way out).
         """
         mine = [p for p in (self.start_xy, self.target_xy) if p is not None]
+        fast = self.side.cruise_offset is not None
         out = [((lm['east'], lm['north']),
-                'wide' if any(math.dist((lm['east'], lm['north']), p) < 0.5 for p in mine)
-                else 'object')
+                'wide' if fast or any(math.dist((lm['east'], lm['north']), p) < 0.5
+                                      for p in mine) else 'object')
                for lm in ctx.landmarks
                if lm['confirmed'] and not lm['kind'].startswith('digit_')]
         placed = [('', xy) for xy, _ in out]
