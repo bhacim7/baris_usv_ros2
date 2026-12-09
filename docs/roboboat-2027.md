@@ -1368,6 +1368,46 @@ olmazsa bırakılır. START'ın yanındaki giriş noktası 8 m kala sabitlenir (
 ipuçsuz düz 40/40; marina + ipucu yok 13/40 (yönsüz arama güneye gidiyor, süre doluyor; marina hiç
 START sanılmadı; yarışmada ipucu var).
 
+**`fleet_s9` (9 Aralık; iki tekne, tam plan, START düzeltmesiyle):** Azure task1 93 s, marina 63,3 s,
+task2'de bitmedi; Marine task1 122,9 s, marina 61,5 s, sonra `WAIT:task2`'de bekledi (Azure task2'de
+olduğu için). Temas yok, en yakın 5,0 m.
+- **Azure START'ı bulamadı:** START'ı marinaya giderken 120 s'de görmüş, haritada onaylı (yeşil
+  gösterge 55 görüş + `digit_3` 67 görüş, gerçeğe 0,3 m). 200 s civarı yeniden geçerken haritada
+  aynı şamandıranın **2,3 m kuzeyinde ikinci bir kopyası** oluştu (yeşil + `digit_3`, 104 görüş).
+  "Yalnız olmalı" kuralı (1,2–5 m içinde başka gösterge yok) iki kopyayı birbirinin komşusu saydı,
+  ikisini de reddetti; Azure 'find'de dolaşıp durdu.
+- **Marine Task 2'ye hiç başlamadı:** `exclusive` (`task1, marina, task2, task4`) yüzünden.
+- `peers` kayıtta: iki teknede de 0,1 s'de bir, 3 s'den uzun boşluk yok. fleet_s8'de Marine'in yol
+  vermemesi telsizden değil; nedeni hâlâ bilinmiyor.
+
+**Yapılacak düzeltmeler (Barış, 9 Aralık; "devam edelim" deyince):**
+1. **START kuralı:** aynı renk ve aynı rakamlı yakın gösterge = aynı şamandıranın kopyası (komşu
+   değil); marinadakiler farklı rakam (1, 2, 3) ve renkte. Asıl çözüm 4: sınıf adıyla ayırmak.
+2. **Haritada kopya (2,3 m):** iki geçiş arası (80 s) GPS kayması, `copy_merge_radius_m` içinde
+   birleşmedi. `world_map`'te aynı sınıfın yakın kopyalarını birleştirme bakılacak (Task 1'i de
+   etkileyebilir).
+3. **Görev bekleme kuralı (Barış'ın kararı):** yalnız task1 başlarken bekle (`exclusive: [task1]`).
+   Öteki görevlerde diğer tekne görevdeyse yine başla; diğer teknenin konumu biliniyor, ondan
+   **5 m uzak** dur (`peer_marks` halkası 5 m). Marina: diğer tekne bir bölmedeyse o bölmeye girme
+   (başka uygun bölme ya da bölme boşalana kadar dışarıda bekle).
+4. **Sınıflar veri setiyle aynı olsun:** Barış'ın veri setinde Task 2'nin numaralı RoboBuoy'u
+   (piramit + üstte renk göstergesi) **tek etiket**; marinanın yalnız gösterge silindiri henüz veri
+   setinde yok, **ayrı etiket** olacak. Simde ikisi de `indicator_<renk>` + `digit_N`. Öneri:
+   RoboBuoy'u göstergesiyle `robobuoy_<renk>` (adı Barış'ın etiketine göre), marinanınki
+   `indicator_<renk>`; `classes.py`, `course.py`, fake_perception, `sprint_task.py` (START =
+   `robobuoy_green`, rakam / yalnızlık kuralına gerek kalmaz). Etiket adları Barış'tan.
+5. **fleet_s8'de Marine'in yol vermemesi:** fleet_s8 konumlarıyla `_mind_peers` birim testte yeniden
+   üretilecek (marina görevindeyken komut başka yoldan mı gidiyor?).
+
+**Nesne tespiti nasıl çalışıyor (9 Aralık, Barış'a anlatıldı):** teknede YOLO modeli (Barış'ın veri
+setiyle eğitilmiş) kutu + sınıf adı verir, ZED derinliği ve GPS/pusula ile konum olur
+(`usv_core.detection`), `mapper` bunları haritada birleştirir (`world_map`: görüş sayısı, onay),
+görevler haritadaki sınıf adlarına bakar. Simde veri seti / YOLO yok: `fake_perception` parkur
+dosyasındaki nesnelerin gerçek yerinden kamera görüş alanını, kaçırmayı, kutu titremesini, ara sıra
+yanlış sınıfı ve derinlik hatasını modelleyip **aynı sınıf adlarıyla** kutu üretir; sonrası teknenin
+kendi kodu. Bu yüzden sim sınıf listesi (`usv_core/classes.py ROBOBOAT`) veri setinin etiketleriyle
+aynı olmalı.
+
 ### Adım 13. Tam koşu
 - Plan `task1 → marina → task5 → task2`, sonra eve dönüş; tek tekne, sonra iki tekne (planı GCS
   paylaştırır). Koşu raporu: görev başına süre, temas, raporlar.
