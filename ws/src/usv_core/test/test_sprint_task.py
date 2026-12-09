@@ -30,6 +30,12 @@ START = NUMBERED[2][0]
 # From the marina (its start, facing north, 10 m before bay 2): the boat after docking
 AFTER_MARINA = ((-71.34, 9.0), 270.0)
 FLOAT_M = {'numbered': 0.24, 'polyform': 0.18}
+# The marina's bays (usv_sim/marina.py): an indicator on the spine and a number banner
+# 0.45 m beside it, bays 2 m apart, east of the boat after docking (fleet_s8: Azure took
+# the green bay 2 for the START)
+MARINA = [(f'indicator_{c}', (-60.5, 4.3 + 2.0 * k), 0.07) for k, c in
+          enumerate(('red', 'green', 'red'))] + \
+    [(f'digit_{k + 1}', (-60.95, 4.3 + 2.0 * k), 0.0) for k in range(3)]
 
 
 def boat_speed(fwd):
@@ -135,7 +141,10 @@ def check(state, w, color='blue'):
     out = [c for _, c, phase, _ in w.track if phase == 'out']
     assert 2.0 < math.dist(out[-1], START) < 5.0        # out past the START, beside it
     # t2_s1: the way out ended straight behind the START and went round it, 1.6 m off
-    assert min(math.dist(c, START) for c in out) > 2.0
+    assert abs(swept_round(w.track, START, ('out',))) < 120.0
+    # nor round and round it going in (marina test, the point beside it moving: 25 s)
+    assert sum(1 for _, c, phase, _ in w.track
+               if phase == 'start' and math.dist(c, START) < 6.0) * 0.04 < 15.0
     assert w.task.result['sprint_s'] > 0.0
     reports = w.task.take_reports()
     assert [r['fields']['color'] for r in reports] == [color]
@@ -159,11 +168,14 @@ def test_another_colour_asked_goes_round_that_one():
     check(w.run(), w, color='red')
 
 
-def test_a_green_indicator_without_a_number_is_not_the_start():
-    """The marina's green indicators have no number: the START is the numbered one."""
-    decoy = ('indicator_green', (-80.0, 10.0), 0.07)
-    task = SprintTask(CFG, SprintConfig(hint=hint_for(AFTER_MARINA, START)))
-    w = World(AFTER_MARINA, task, extra=[decoy])
+@pytest.mark.parametrize('docked', [True, False])
+def test_the_marinas_numbered_green_bay_is_not_the_start(docked):
+    """fleet_s8: the marina's bays have numbers too; three in a row, and where it docked."""
+    start = ((-64.5, 6.3), 90.0)        # backed out of bay 2, still facing it: seen first
+    task = SprintTask(CFG, SprintConfig(hint=hint_for(start, START)))
+    w = World(start, task, extra=MARINA)
+    if docked:
+        w.ctx.memory['marina_xy'] = (-61.5, 6.3)
     state = w.run()
     check(state, w)
     assert math.dist(task.start_xy, START) < 2.0

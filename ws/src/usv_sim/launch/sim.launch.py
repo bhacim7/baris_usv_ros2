@@ -111,7 +111,7 @@ CHAIN_SWITCHES = {'true_distance': 'detection_true_distance',
                   'add_radius': 'detection_add_radius'}
 # What ws/tools/run_report.py reads, plus what is handy to replay (in the boat's namespace)
 RECORD_TOPICS = ('nav_status', 'thrusters/pwm', 'sim/navsat', 'sim/imu', 'fix', 'heading',
-                 'buoys', 'detections', 'map', 'speed', 'imu', 'map/markers')
+                 'buoys', 'detections', 'map', 'speed', 'imu', 'map/markers', 'peers')
 
 
 # Gazebo's clock for the boat-side nodes (see "Clock" above)

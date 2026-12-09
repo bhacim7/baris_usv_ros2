@@ -59,8 +59,8 @@ Son güncelleme: 3 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum:** Task 2 (Adım 12 Parça 1, 9 Aralık) Gazebo'da: tek tekne tam plan
-      (task1 → marina → task2), sonra iki tekne.
+- [ ] **Sıradaki oturum:** fleet_s9 (iki tekne, tam plan, START düzeltmesi): Azure task2'yi
+      gerçek START'ta mı yapıyor; `peers` kayıtta, Marine'in Azure'a yaklaşınca durup durmadığı.
 - [ ] 2027 el kitabı (1 Aralık'ta hâlâ yoktu) çıkınca `docs/roboboat-2027.md` §9'daki sorulara bakmak (ör. çadırda kendi
       RTK baz istasyonumuz serbest mi?).
 

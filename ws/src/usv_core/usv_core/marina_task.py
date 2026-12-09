@@ -269,6 +269,7 @@ class MarinaTask:
         if out <= self._stop_out() + 0.05:
             self._enter(ctx, 'hold')
             self.memory['marina_docked'] = True
+            self.memory['marina_xy'] = here       # Task 2: the marina is not its START
             self.result['off_line_m'] = round(off, 2)
             self.reports.append({'type': 'docking', 'lat': ctx.lat or None,
                                  'lon': ctx.lon or None,

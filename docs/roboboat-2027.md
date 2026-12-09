@@ -1350,6 +1350,24 @@ her engel `wide` (yol izleyici hızda köşeyi daha çok kesiyor: önce 80 koşu
 0,5 m'den yakın). 80 koşu: hepsi tamam, ortalama 96 / 90 s, sürat 52 s (önce 63–67), en yakın
 0,60 m. Test: çıkışta START'a hep 2 m'den uzak.
 
+**`fleet_s8` (9 Aralık; iki tekne, tam plan):** Azure task1 92,5 s, marina 66,9 s, task2 74,5 s; Marine
+task1 100,4 s, marinada. **Azure marinanın yeşil bölmesini START sandı:** marinanın bölmelerinde de
+göstergenin 0,45 m yanında rakam levhası var (`usv_sim/marina.py`; "marinada rakam yok" varsayımı
+yanlıştı). Task 2'yi marinanın ağzında başlattı, lacivertin çevresinden döndü, marinaya geri
+"çıktı", HOME'da bölmenin ağzında yerinde dönüp durdu (239–270 s, 1300/1700 PWM). Marine aynı
+yeşil bölmeye girdi, 269,8 s'de gövde merkezleri 1,3 m (temas yok). Marine, Azure 3 m önündeyken
+ileri itmeye devam etti (~1560 PWM): `_mind_peers` (CLOSE_M 4 m, 8 s sonra büyük numara geri)
+burada işlememiş görünüyor; bag'de `peers` yoktu, nedeni bilinmiyor. **Kayda `peers` eklendi**
+(`RECORD_TOPICS`); bir sonraki koşuda bakılacak.
+**Düzeltme:** START = yanında rakam olan yeşil gösterge, **yalnız** (1,2–5 m içinde başka gösterge
+yok: marinanınkiler 2 m arayla üç tane; onaysızlar da sayılır, yeşil kırmızılardan önce onaylanıyor)
+ve yanaşılan yerden (`memory marina_xy`, marina yazar) 10 m'den uzak. Seçilen START sonradan yalnız
+olmazsa bırakılır. START'ın yanındaki giriş noktası 8 m kala sabitlenir (alan göründükçe kayıyordu,
+25 s START çevresinde). Test: marina tuzağı (üç gösterge + levha), yanaşılmış / yanaşılmamış.
+160 koşu: marina + ipucu 40/40 (eski kuralla 40'ın 40'ında marina START sanılıyordu), ipuçlu /
+ipuçsuz düz 40/40; marina + ipucu yok 13/40 (yönsüz arama güneye gidiyor, süre doluyor; marina hiç
+START sanılmadı; yarışmada ipucu var).
+
 ### Adım 13. Tam koşu
 - Plan `task1 → marina → task5 → task2`, sonra eve dönüş; tek tekne, sonra iki tekne (planı GCS
   paylaştırır). Koşu raporu: görev başına süre, temas, raporlar.
