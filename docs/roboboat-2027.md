@@ -1316,6 +1316,30 @@ etiketi):
   parametre.
 - Hızlı sürüş ayarları (sürat puanı olası). Pinger seviyeleri hidrofon kararından sonra.
 
+**Parça 1 yazıldı (9 Aralık): `usv_core/sprint_task.py` (`SprintTask`), Core.**
+Kararlar (Barış, 9 Aralık): hedef renk parametre, varsayılan lacivert (Primer çiziminde oklar
+onun çevresinden dönüyor); çıkış START'ın yanından geri (çizimde oklar aşağı iniyor).
+- `find`: START = yanında rakam (`digit_*`, 1 m içinde) olan yeşil gösterge; marinanın yeşil
+  göstergelerinde rakam yok. İpucu (`roboboat.sprint.hint`, koşunun başından "ileri,sol";
+  parkurda `19,-45`) varsa oraya, yoksa bakılmamış yere.
+- `start`: START'ın 3 m yanına, hedefin (ya da görülen Task 2 şamandıralarının) tarafına;
+  sürat saati orada başlar.
+- `target`: hedef renkteki Polyform (`buoy_<renk>`) haritadaysa 2,5 m'lik halkasına, değilse
+  START'tan alana doğru bakılmamış yere. Sürat (`sprint_share` 1,6 × cruise PWM) yalnız hedef
+  haritadayken: ararken süratle dönmek geniş oluyor.
+- `circle`: `Circle`, saat yönünün tersine, 1,08 tur.
+- `out`: START'ın 3 m öbür yanına (alanın dışı), süratle; rapor `emergency_sprint` (renk, süre).
+- Yollar `side_path` ile, her şamandıra iki yandan geçilebilen engel; START ve hedef `wide`
+  (+0,8 m pay). `Move.cruise_offset`: hareket başına ileri PWM (yoksa eskisi gibi).
+- Test (`test/test_sprint_task.py`, Primer düzeni, marina sonrası konumdan): 7 test. 80 koşu
+  (40 ipuçlu, 40 ipuçsuz): hepsi tamam, ortalama 107 / 104 s, sürat 63 / 67 s, en yakın 0,53 m.
+  Önce sürat aramada da açıkken 12 koşu 0,5 m'den yakın geçti (sarı, siyah); START ve hedef
+  `wide` olmadan çıkışta START'a ve hedefe 0,17 m.
+- Bağlantı: navigator `written['task2']`, `navigator.yaml roboboat.sprint.*`, launch
+  `hint_error_m` `sprint.hint`'i de kaydırır. Plan zaten `[task1, marina, task2]`.
+- Açık (el kitabı): hedef rengin nereden geldiği, tur yönü, çıkışın neresi olduğu, sürenin nasıl
+  puanlandığı. Sıradaki: Gazebo'da tek tekne tam plan, sonra iki tekne.
+
 ### Adım 13. Tam koşu
 - Plan `task1 → marina → task5 → task2`, sonra eve dönüş; tek tekne, sonra iki tekne (planı GCS
   paylaştırır). Koşu raporu: görev başına süre, temas, raporlar.

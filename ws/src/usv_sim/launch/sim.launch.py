@@ -210,7 +210,7 @@ def setup(context):
     if hint_error and float(hint_error) > 0:
         rng = random.Random(int(LaunchConfiguration('seed').perform(context) or 0) + 7)
         for key in [k for k in navigator_overrides if k.startswith('roboboat.hint.')
-                    or k.endswith(('.entry_hint', 'marina.hint'))]:
+                    or k.endswith(('.entry_hint', 'marina.hint', 'sprint.hint'))]:
             text = str(navigator_overrides[key]).strip()
             if not text:
                 continue

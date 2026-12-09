@@ -42,6 +42,7 @@ from usv_core.roboboat_run import HINTED, RunConfig
 from usv_core.roboboat_tasks import DebrisConfig
 from usv_core.marina_task import MarinaConfig
 from usv_core.safe_passage_task import SafePassageConfig
+from usv_core.sprint_task import SprintConfig
 
 UNKNOWN_CLASS = 255             # fake_perception / perception: class id not decided
 
@@ -175,6 +176,21 @@ def marina_config_from(lookup):
         dock_share=float(lookup(prefix + 'dock_share', d.dock_share)),
         off_line_m=float(lookup(prefix + 'off_line_m', d.off_line_m)),
         tries=int(lookup(prefix + 'tries', d.tries)))
+
+
+def sprint_config_from(lookup):
+    """Return the SprintConfig of the roboboat.sprint.* parameters (2027 Task 2)."""
+    d = SprintConfig()
+    prefix = 'roboboat.sprint.'
+    clockwise = lookup(prefix + 'clockwise', d.clockwise)
+    if isinstance(clockwise, str):
+        clockwise = clockwise.strip().lower() == 'true'
+    return SprintConfig(
+        hint=parse_hint(lookup(prefix + 'hint', '')),
+        color=str(lookup(prefix + 'color', d.color)).strip().lower(),
+        ring_m=float(lookup(prefix + 'ring_m', d.ring_m)),
+        clockwise=bool(clockwise),
+        sprint_share=float(lookup(prefix + 'sprint_share', d.sprint_share)))
 
 
 def run_config_from(lookup):

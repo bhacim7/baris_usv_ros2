@@ -352,6 +352,7 @@ class Move:
         self.follower = PathFollower(cfg, lookahead_m or self.drive.lookahead_m)
         self.last_t = None
         self.result = {}
+        self.cruise_offset = None     # forward PWM over base_pwm; None = cfg.cruise_pwm
 
     def start(self, ctx):
         self.follower.reset()
@@ -415,7 +416,8 @@ class Move:
         return dt
 
     def _follow(self, path, ctx, dt):
-        return self.follower.follow(path, self.here(ctx), ctx.heading, ctx.speed, dt)
+        return self.follower.follow(path, self.here(ctx), ctx.heading, ctx.speed, dt,
+                                    self.cruise_offset)
 
 
 class DriveTo(Move):

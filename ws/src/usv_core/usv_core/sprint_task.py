@@ -1,0 +1,304 @@
+"""
+Task 2, Emergency Response Sprint, Core (RoboBoat 2027, step 12).
+
+  find    the START: the numbered RoboBuoy whose indicator is green (a green indicator
+          with a number beside it: the marina's green indicators have none). Towards the
+          hint if there is one (ahead, left of where the run started), else where the
+          camera has not looked yet
+  start   to START_PASS_M beside it, on the side the target lies (or the field: the other
+          Task 2 buoys seen); the sprint's clock starts there
+  target  to the ring round the Polyform buoy of the colour asked (decided 2026-12-09:
+          a parameter, blue by default, as the Primer drawing goes round the blue one;
+          RoboCommand may say it later). Until it is on the map: where the camera has not
+          looked yet, away from the START into the field
+  circle  once round it (Circle, LAPS for the GPS drift), counter-clockwise by default
+  out     back past the START, START_PASS_M on its far side from the target (decided
+          2026-12-09: the drawing comes back down that way); the sprint's clock stops
+
+Driven by side_path with every buoy an obstacle passed on either side (no colour rule
+here). To the target once it is on the map, and out, at sprint_share of the cruise PWM: the
+task is a sprint (the Primer: "with speed"; how it is scored is a handbook question).
+
+A report at the end: object task2, the target's colour, the sprint's time. ROS-free, unit
+tested (test/test_sprint_task.py).
+"""
+
+from dataclasses import dataclass
+import math
+
+from usv_core.roboboat_drive import Circle, DriveTo, peer_marks, seen_objects
+from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
+from usv_core.safe_passage_task import Coverage, SideDrive
+
+DIGIT_M = 1.0                 # a number seen this near a green indicator: the START
+START_PASS_M = 3.0            # passed this far beside the START (going in and out)
+LAPS = 1.08                   # a whole turn and what the GPS drift may take off it
+LEG_M = 20.0                  # far goals planned to in legs this long
+NO_WAY_S = 10.0               # no path this long: DriveTo round the obstacles instead
+FIELD_M = 30.0                # the field: Task 2 buoys this near the START
+
+
+@dataclass(frozen=True)
+class SprintConfig:
+    """
+    Settings (navigator.yaml roboboat.sprint.*).
+
+    hint: where the START is, (ahead, left) of the run's start; None = look for it.
+    """
+
+    hint: tuple = None
+    color: str = 'blue'
+    ring_m: float = 2.5
+    clockwise: bool = False
+    sprint_share: float = 1.6
+
+
+class SprintTask:
+    """The Task 2 Core behaviour; see the module's text."""
+
+    def __init__(self, cfg, task_cfg=None, drive=None, log=None):
+        self.cfg, self.drive_cfg = cfg, drive
+        self.task = task_cfg or SprintConfig()
+        self.log = log or (lambda msg: None)
+        self.reports = []
+        self.result = {}
+        self.phase = None
+
+    # ------------------------------------------------------------------ task interface
+    def start(self, ctx):
+        self.memory = ctx.memory
+        self.cover = Coverage()
+        self.look_at = None
+        self.start_xy = None          # the START (map)
+        self.target_xy = None
+        self.sprint_from = None
+        self.seen = []                # seen_objects' memory
+        self.side = SideDrive(self.cfg, self._keep_off, self.drive_cfg, leg_m=LEG_M,
+                              open_cost=0.0)
+        self.fallback = None
+        self.move = None
+        self.result = {}
+        self._enter(ctx, 'find')
+
+    def step(self, ctx):
+        if ctx.boat_xy is None:
+            return RUNNING, None
+        self.cover.look(ctx.now, ctx.boat_xy, ctx.heading)
+        self.start_xy = self._start_buoy(ctx) or self.start_xy
+        self.target_xy = self._find_target(ctx) or self.target_xy
+        return getattr(self, '_' + self.phase)(ctx)
+
+    def take_reports(self):
+        out, self.reports = self.reports, []
+        return out
+
+    def summary(self, ctx):
+        parts = [self.phase] + [f'{k} {v}' for k, v in sorted(self.result.items())]
+        return ', '.join(parts)
+
+    # ------------------------------------------------------------------ phases
+    def _enter(self, ctx, phase):
+        self.phase, self.entered = phase, ctx.now
+        self.log(f'task2: {phase}')
+        self.side.goal = None
+        self.side.start(ctx)
+        self.side.cruise_offset = self._sprint() if phase == 'out' else None
+        self.fallback = None
+        self.look_at = None
+
+    def _find(self, ctx):
+        if self.start_xy is not None:
+            self._enter(ctx, 'start')
+            return RUNNING, None
+        hint = self._hint(ctx)
+        if hint is not None and self.cover.cell(hint) not in self.cover.seen:
+            goal = hint
+        else:
+            if self.look_at is None or self.cover.cell(self.look_at) in self.cover.seen:
+                self.look_at = self.cover.next_point(ctx.boat_xy, hint or ctx.boat_xy, [],
+                                                     heading=ctx.heading)
+            goal = self.look_at
+        if goal is None:
+            return RUNNING, None
+        state, cmd = self._go(ctx, goal)
+        if state == DONE:
+            self.cover.seen.add(self.cover.cell(goal))
+            self.look_at = None
+        return RUNNING, cmd if state == RUNNING else None
+
+    def _start(self, ctx):
+        state, cmd = self._go(ctx, self._beside_start(ctx, toward=True))
+        if state == RUNNING:
+            return RUNNING, cmd
+        self.sprint_from = ctx.now
+        self.result['start'] = round(ctx.now, 1)
+        self._enter(ctx, 'target')
+        return RUNNING, None
+
+    def _find_target(self, ctx):
+        """Return where the Polyform buoy of the colour asked is on the map, or None."""
+        kind = 'buoy_' + self.task.color
+        found = [lm for lm in ctx.landmarks if lm['confirmed'] and lm['kind'] == kind]
+        if not found:
+            return None
+        near = self.start_xy or ctx.boat_xy
+        lm = min(found, key=lambda m: math.dist((m['east'], m['north']), near))
+        return (lm['east'], lm['north'])
+
+    def _sprint(self):
+        return int(self.cfg.cruise_pwm * self.task.sprint_share)
+
+    def _target(self, ctx):
+        # At speed only once the target is known: looking for it among buoys not all mapped
+        # yet, a turn at speed is wide (80 test runs: 12 within 0.5 m, all while looking)
+        self.side.cruise_offset = self._sprint() if self.target_xy is not None else None
+        if self.target_xy is not None:
+            self.side.aim(self.target_xy, self.task.ring_m, self.task.clockwise)
+            state, cmd = self._go(ctx, None)
+            if state == RUNNING:
+                return RUNNING, cmd
+            self._enter(ctx, 'circle')
+            self.move = Circle(self.cfg, self.target_xy, 'buoy_' + self.task.color,
+                               self.task.ring_m, clockwise=self.task.clockwise, laps=LAPS,
+                               drive=self.drive_cfg, avoid=True)
+            self.move.start(ctx)
+            return RUNNING, None
+        # Not seen yet: into the field, away from the START
+        if self.look_at is None or self.cover.cell(self.look_at) in self.cover.seen:
+            centre = self.start_xy or ctx.boat_xy
+            self.look_at = self.cover.next_point(ctx.boat_xy, centre, self._field(ctx),
+                                                 self._along(ctx), ctx.heading)
+        if self.look_at is None:
+            self.cover.seen.clear()           # everything looked at: look again
+            return RUNNING, None
+        state, cmd = self._go(ctx, self.look_at)
+        if state == DONE:
+            self.cover.seen.add(self.cover.cell(self.look_at))
+            self.look_at = None
+        return RUNNING, cmd if state == RUNNING else None
+
+    def _circle(self, ctx):
+        state, cmd = self.move.step(ctx)
+        if state == RUNNING:
+            return RUNNING, cmd
+        self.result['circled'] = round(self.move.swept)
+        self._enter(ctx, 'out')
+        return RUNNING, None
+
+    def _out(self, ctx):
+        state, cmd = self._go(ctx, self._beside_start(ctx, toward=False))
+        if state == RUNNING:
+            return RUNNING, cmd
+        took = ctx.now - (self.sprint_from or ctx.now)
+        self.result['sprint_s'] = round(took, 1)
+        self.log(f'task2: out past the START, sprint {took:.1f} s')
+        self.reports.append({'type': 'emergency_sprint', 'lat': ctx.lat or None,
+                             'lon': ctx.lon or None,
+                             'fields': {'color': self.task.color, 'time_s': f'{took:.1f}'}})
+        return DONE, None
+
+    # ------------------------------------------------------------------ helpers
+    def _go(self, ctx, goal):
+        """Step the side drive towards goal (None: as aimed); DriveTo after NO_WAY_S."""
+        if goal is not None:
+            self.side.aim(goal)
+        since = self.side.no_way_since
+        if self.fallback is None and since is not None and ctx.now - since > NO_WAY_S:
+            self.result['no_way'] = self.result.get('no_way', 0) + 1
+            self.log('task2: no planned path, driving round the obstacles instead')
+            ring = self.side.ring_m
+            self.fallback = DriveTo(self.cfg, self.side.goal, drive=self.drive_cfg,
+                                    arrive_m=ring + 0.5 if ring else 1.5)
+            self.fallback.start(ctx)
+        if self.fallback is not None:
+            state, cmd = self.fallback.step(ctx)
+            if state == RUNNING:
+                return RUNNING, cmd
+            self.fallback = None
+            self.side.start(ctx)
+            return (DONE if state == DONE else RUNNING), None
+        state, cmd = self.side.step(ctx)
+        if state == SKIPPED:                  # held too often: start over, bumps forgotten
+            self.result['stuck'] = self.result.get('stuck', 0) + 1
+            self.side.start(ctx)
+            return RUNNING, None
+        return state, cmd
+
+    def _start_buoy(self, ctx):
+        """Return the START (a green indicator with a number beside it) on the map, or None."""
+        digits = [(lm['east'], lm['north']) for lm in ctx.landmarks
+                  if lm['kind'].startswith('digit_')]
+        for lm in ctx.landmarks:
+            xy = (lm['east'], lm['north'])
+            if lm['confirmed'] and lm['kind'] == 'indicator' and lm['color'] == 'green' \
+                    and any(math.dist(xy, d) <= DIGIT_M for d in digits):
+                return xy
+        return None
+
+    def _field(self, ctx):
+        """Return the other Task 2 buoys on the map (Polyforms, numbered RoboBuoys)."""
+        out = []
+        for lm in ctx.landmarks:
+            xy = (lm['east'], lm['north'])
+            if not lm['confirmed'] or (self.start_xy and math.dist(xy, self.start_xy) < 1.5):
+                continue
+            if lm['kind'].startswith('buoy_') or lm['kind'].startswith('digit_'):
+                if math.dist(xy, self.start_xy or ctx.boat_xy) <= FIELD_M:
+                    out.append(xy)
+        return out
+
+    def _along(self, ctx):
+        """Return the unit direction from the START into the field, or None."""
+        if self.start_xy is None:
+            return None
+        aim = self.target_xy
+        if aim is None:
+            field = self._field(ctx)
+            if not field:
+                return None
+            aim = (sum(p[0] for p in field) / len(field), sum(p[1] for p in field) / len(field))
+        d = math.dist(aim, self.start_xy)
+        if d < 1.0:
+            return None
+        return ((aim[0] - self.start_xy[0]) / d, (aim[1] - self.start_xy[1]) / d)
+
+    def _beside_start(self, ctx, toward):
+        """Return the point START_PASS_M from the START, into the field (toward) or out."""
+        along = self._along(ctx)
+        k = START_PASS_M if toward else -START_PASS_M
+        if along is None:                     # no field known: on past it, the way the boat goes
+            d = math.dist(ctx.boat_xy, self.start_xy)
+            along = ((self.start_xy[0] - ctx.boat_xy[0]) / max(d, 0.1),
+                     (self.start_xy[1] - ctx.boat_xy[1]) / max(d, 0.1))
+            k = START_PASS_M
+        return (self.start_xy[0] + k * along[0], self.start_xy[1] + k * along[1])
+
+    def _hint(self, ctx):
+        if 'task2_hint' not in self.memory:
+            self.memory['task2_hint'] = None
+            start = self.memory.get('start_xy') or ctx.boat_xy
+            heading = self.memory.get('start_heading', ctx.heading)
+            if self.task.hint is not None:
+                ahead, left = self.task.hint
+                h = math.radians(heading)
+                self.memory['task2_hint'] = (
+                    start[0] + ahead * math.sin(h) - left * math.cos(h),
+                    start[1] + ahead * math.cos(h) + left * math.sin(h))
+        return self.memory['task2_hint']
+
+    def _keep_off(self, ctx):
+        """
+        Return what the way keeps off: every confirmed landmark and the other boats.
+
+        The START and the target with more room ('wide'): the way out runs past the one and
+        sets off at speed from beside the other (80 test runs: closest 0.17 m, mostly those).
+        """
+        mine = [p for p in (self.start_xy, self.target_xy) if p is not None]
+        out = [((lm['east'], lm['north']),
+                'wide' if any(math.dist((lm['east'], lm['north']), p) < 0.5 for p in mine)
+                else 'object')
+               for lm in ctx.landmarks
+               if lm['confirmed'] and not lm['kind'].startswith('digit_')]
+        placed = [('', xy) for xy, _ in out]
+        out += [(xy, 'object') for _, xy in seen_objects(ctx, placed, self.seen)]
+        return out + peer_marks(ctx)

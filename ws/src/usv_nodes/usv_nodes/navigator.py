@@ -64,6 +64,7 @@ from usv_core.roboboat_navigator import Perception, RoboBoatNavigator
 from usv_core.marina_task import MarinaTask
 from usv_core.safe_passage_task import SafePassage
 from usv_core.safety import preflight_ready
+from usv_core.sprint_task import SprintTask
 from usv_core.teknofest_navigator import TeknofestNavigator
 from usv_interfaces.msg import (BuoyArray, DetectionArray, LandmarkArray, NavStatus, Peer,
                                 TaskReport, TaskRequest, ThrusterPwm, Waypoint,
@@ -74,7 +75,7 @@ from usv_nodes.navigator_io import (buoy_to_object, debris_config_from, detectio
                                     drive_config_from, landmark_to_dict,
                                     mission_config_from, nav_config_from, path_points,
                                     marina_config_from, run_config_from, safe_passage_config_from,
-                                    target_color)
+                                    sprint_config_from, target_color)
 
 NAN = float('nan')
 
@@ -121,6 +122,9 @@ class NavigatorNode(Node):
                 marina_cfg = marina_config_from(lookup)
                 written['marina'] = lambda params: MarinaTask(
                     self.cfg, marina_cfg, self.drive_cfg, self.get_logger().info)
+                sprint_cfg = sprint_config_from(lookup)
+                written['task2'] = lambda params: SprintTask(
+                    self.cfg, sprint_cfg, self.drive_cfg, self.get_logger().info)
                 mission = MissionManager(mission_cfg, competition_factories(written),
                                          capabilities, home=home)
             self.nav = RoboBoatNavigator(self.cfg, run_cfg, start_time=self.now_s(),

@@ -68,6 +68,14 @@
         dock_share: 0.35                  # share of the cruise PWM going in
         off_line_m: 0.3                   # further off the bay's line going in: back out
         tries: 3
+      sprint:                             # 2027 Task 2, Core (usv_core/sprint_task.py)
+        hint: ''                          # "ahead_m,left_m": the START (green numbered buoy)
+                                          # from where the run started; '' = look for it
+        color: blue                       # the Polyform to go round (decided 2026-12-09:
+                                          # blue, as the Primer drawing; RoboCommand later?)
+        ring_m: 2.5                       # round it this far off
+        clockwise: false                  # which way round (handbook: open)
+        sprint_share: 1.6                 # share of the cruise PWM to the target and out
       # Where to start looking for each task, seen from the shore before the run:
       # "ahead_m,left_m" from the Task 1 entry gates (ahead = first gate -> second gate).
       # '' = no hint: the boat explores

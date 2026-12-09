@@ -89,7 +89,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   `fleet_s6` incelendi: Azure task1 temiz (120 s), marina yeşil bölme; Marine EXIT'i alanın
   kuzeyinde aradı, 6 yanlış geçiş (green_b). Yapılacaklar Adım 11b "Parça 8 ölçümü" altında;
   9 Aralık denendi (ileri puanı sınırı, yol yanında bekleme): tutmadı, kod yok. `fleet_s7` (rastgele alan 2):
-  iki tekne temiz, marina yeşil; GPU 115 W fark etmedi. Sırada Adım 12.
+  iki tekne temiz, marina yeşil; GPU 115 W fark etmedi. 9 Aralık: Adım 12 Parça 1
+  (`sprint_task.py`, Task 2 Core) yazıldı; sırada Gazebo'da tek tekne tam plan.
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.

@@ -34,11 +34,12 @@ def roboboat_params():
     with open(CONFIG) as f:
         rb = yaml.safe_load(f)['/**']['ros__parameters']['roboboat']
     flat = {'roboboat.' + k: v for k, v in rb.items()
-            if k not in ('hint', 'drive', 'debris', 'safe_passage', 'marina')}
+            if k not in ('hint', 'drive', 'debris', 'safe_passage', 'marina', 'sprint')}
     flat.update({'roboboat.hint.' + k: v for k, v in rb['hint'].items()})
     flat.update({'roboboat.drive.' + k: v for k, v in rb['drive'].items()})
     flat.update({'roboboat.debris.' + k: v for k, v in rb['debris'].items()})
     flat.update({'roboboat.safe_passage.' + k: v for k, v in rb['safe_passage'].items()})
+    flat.update({'roboboat.sprint.' + k: v for k, v in rb['sprint'].items()})
     flat.update({'roboboat.marina.' + k: v for k, v in rb['marina'].items()})
     return flat
 
@@ -171,6 +172,18 @@ def test_marina_settings_from_yaml_and_override():
     cfg = marina_config_from(lambda name, default: {
         'roboboat.marina.hint': '34,-75', 'roboboat.marina.tries': 2}.get(name, default))
     assert cfg.hint == (34.0, -75.0) and cfg.tries == 2
+
+
+def test_sprint_settings_from_yaml_and_override():
+    from usv_core.sprint_task import SprintConfig
+    from usv_nodes.navigator_io import sprint_config_from
+    params = roboboat_params()
+    assert sprint_config_from(lambda name, default: params.get(name, default)) == \
+        SprintConfig()
+    cfg = sprint_config_from(lambda name, default: {
+        'roboboat.sprint.hint': '19,-45', 'roboboat.sprint.color': ' Red ',
+        'roboboat.sprint.clockwise': 'true'}.get(name, default))
+    assert cfg.hint == (19.0, -45.0) and cfg.color == 'red' and cfg.clockwise
 
 
 def test_hints_and_task_order_from_parameters():
