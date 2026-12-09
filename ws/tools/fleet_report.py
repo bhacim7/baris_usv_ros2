@@ -1,7 +1,8 @@
 """
 Report on a two-boat run (RoboBoat 2027 step 11b), against Gazebo's truth.
 
-    python3 /ws/tools/fleet_report.py BAG [--boats azure,marine]
+    python3 /ws/tools/fleet_report.py BAG [--boats azure,marine] [--layout 2 --level core]
+                                         # the Task 1 field as given to sim.launch.py
 
 What it says: each boat's tasks in order with their times (from its nav_status; WAIT_PEER =
 waiting for the other boat); when the first boat left task1 for good and when the second
@@ -83,9 +84,12 @@ def main():
     ap.add_argument('bag')
     ap.add_argument('--boats', default='azure,marine')
     ap.add_argument('--course', default='roboboat_2027')
+    # fleet_s7: a random field read as the Primer's showed touches of buoys not there
+    ap.add_argument('--layout', default='')
+    ap.add_argument('--level', default='')
     args = ap.parse_args()
 
-    course = report.load_course(args.course, '', '')
+    course = report.load_course(args.course, args.layout, args.level)
     path = report.bag_file(args.bag)
     boats = [b.strip() for b in args.boats.split(',') if b.strip()]
     runs = {}

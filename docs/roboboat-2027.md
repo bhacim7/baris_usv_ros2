@@ -1289,6 +1289,17 @@ etiketi):
   harita 12 m, EXIT 16 m doğuda görülmedi). Sonuç 4 Aralık ve 7 Aralık'takiyle aynı: EXIT
   araması alanın nasıl kurulduğunu bilmeyi istiyor (el kitabı); o zamana kadar Task 1 böyle.
 
+**`fleet_s7` (9 Aralık): rastgele alan, `layout:=2 level:=core seed:=2`; GPU 115 W açık.**
+- Task 1: Azure 84 s, Marine 86 s; ikisinde de yanlış geçiş 0, temas yok (en yakın 1,0 / 0,7 m).
+  İkisi de EXIT'in çevresinde saat yönünün tersine tur attı (Azure'unki gerçek konuma göre
+  ~350°: haritasındaki EXIT 1,8 m kayık, rapor "NO" diyor).
+- Marina: ikisi de bölme 2'ye (yeşil), merkez çizgisinden ±6 cm; iskeleye en yakın 6–8 cm.
+- `fleet_report` alanı her zaman Primer düzeniyle okuyordu: bu koşuda orada olmayan Primer
+  şamandıralarına "TOUCH" dedi (Azure green_b ve red_c, Marine green_b). `--layout/--level`
+  eklendi; doğru alanla temas yok.
+- GPU: `nvidia-powerd` (Dynamic Boost) açıkken `/clock` 80 Hz (önce 84), Gazebo sağ altta yine
+  ~%30. Beklendiği gibi fark yok: darboğaz Gazebo sunucusunun tek işlemci çekirdeği.
+
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
 - D8'in sınırı: GPS, tanıdık hiçbir şey görünmezken kayarsa o arada ilk görülenler haritada
