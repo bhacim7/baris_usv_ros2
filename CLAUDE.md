@@ -87,7 +87,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   (Parça 8; `time_scale` kalktı); dur-dön-git için yol tutma (`SideDrive.hold_m`, Parça 8b;
   Primer yanlışlı koşu −%31);
   `fleet_s6` incelendi: Azure task1 temiz (120 s), marina yeşil bölme; Marine EXIT'i alanın
-  kuzeyinde aradı, 6 yanlış geçiş (green_b). Yapılacaklar Adım 11b "Parça 8 ölçümü" altında.
+  kuzeyinde aradı, 6 yanlış geçiş (green_b). Yapılacaklar Adım 11b "Parça 8 ölçümü" altında;
+  9 Aralık denendi (ileri puanı sınırı, yol yanında bekleme): tutmadı, kod yok. Sırada Adım 12.
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.

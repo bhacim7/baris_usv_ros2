@@ -59,9 +59,8 @@ Son güncelleme: 3 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum:** "devam edelim" demen ve `fleet_s6` yapılacaklarından seçmen
-      (`docs/roboboat-2027.md` Adım 11b, "Parça 8 ölçümü"): EXIT araması, EXIT halkası ve kural,
-      renk bilinmeden keşif, ya da Adım 12 (Task 2).
+- [ ] **Sıradaki oturum:** Adım 12 (Task 2) ya da GPU sonrası bir `fleet_s7` (9 Aralık:
+      `fleet_s6` yapılacakları denendi, benzetimde tutmadı; Task 1 EXIT araması el kitabını bekliyor).
 - [ ] İsteğe bağlı: GPU güç sınırı (55 → 115 W) denemesi; önce ve sonra iki tekneyle
       `ros2 topic hz /clock` (× 0,004 = Gazebo hızı). Beklentim: fark yok (darboğaz işlemci).
 - [ ] 2027 el kitabı (1 Aralık'ta hâlâ yoktu) çıkınca `docs/roboboat-2027.md` §9'daki sorulara bakmak (ör. çadırda kendi

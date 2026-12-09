@@ -1265,6 +1265,30 @@ Barış `follow:=task1`; Marine EXIT turuna başlayınca durdurdu. `/clock` 84 H
    birlikte çözülür).
 5. Küçük: `safe_passage_report` başlığı "by the wall clock" diyor, artık Gazebo saati.
 
+**`fleet_s6` yapılacakları denendi (9 Aralık), kod değişmedi** (yalnız raporların "wall clock"
+etiketi):
+- Madde 2 (EXIT halkası) düzeltme: Primer'ın EXIT'i çevresinde saat yönünün tersine 4 m'lik tur,
+  batı kenarında güneye inerken green_b'yi her zaman 6–7 m'den sancakta bırakıyor (Azure'un turu
+  da; rapor yalnız turlar arasını saydığı için görünmedi). Marine'in sayılan üçü turu bitirmeden
+  durdurulduğu için raporun penceresine girdi. Asıl hata kuzeyden gelmesi (madde 1). Turdaki
+  geçişin sayılıp sayılmadığı el kitabı sorusu: kod yazılmadı.
+- Madde 1, aday: ileri puanı (`AHEAD_GAIN`) bilinen en uzak şamandıranın 2 m ötesinde sabit
+  (hücre yasaklamadan). Madde 3, aday: yolun ilk 12 m'sinin 5 m yakınındaki rengi bilinmeyen
+  şamandıra için de `WAIT_S` beklemek. Örnek 0–599, `HOLD_M` 6 üstüne:
+
+  | | Primer yanlışlı | Core | Advanced | Disruptive | temas | Primer yerinde dönüş | Primer transit p90 |
+  |---|---|---|---|---|---|---|---|
+  | şimdiki | 48 | 5 | 25 | 41 | 19 | 0,93 | 81 s |
+  | ileri puanı sınırı | 160 | 2 | 20 | 49 | 15 | 2,54 | 97 s |
+  | yol yanında bekleme | 52 | 4 | 22 | 46 | 20 | 0,96 | 85 s |
+  | ikisi | 153 | 8 | 32 | 46 | 18 | 2,64 | 101 s |
+
+  İleri puanı sınırı Primer'ı bozuyor: uçta yan hücrelere gidince tekne şamandıraların arasında
+  yana sürükleniyor; benzetimde alanın ötesine bakmak Primer'da daha iyi. Bekleme etkisiz. İkisi
+  de geri alındı. Benzetim Marine'in Gazebo'daki kuzey dolaşmasını birebir üretmiyor (Gazebo'da
+  harita 12 m, EXIT 16 m doğuda görülmedi). Sonuç 4 Aralık ve 7 Aralık'takiyle aynı: EXIT
+  araması alanın nasıl kurulduğunu bilmeyi istiyor (el kitabı); o zamana kadar Task 1 böyle.
+
 **Açık kalanlar:**
 - Simülasyon ZED'i uzak şamandırayı bazen çok yakın ölçüyor (`fleet_s2` hayalet kırmızı).
 - D8'in sınırı: GPS, tanıdık hiçbir şey görünmezken kayarsa o arada ilk görülenler haritada

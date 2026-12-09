@@ -94,7 +94,7 @@ def main():
     after = next((n for t, n in tasks if t >= end), 'nothing (stopped in marina)')
     took = sum(b - a for a, b in stretches)
     parts = f' in {len(stretches)} stretches (put aside between)' if len(stretches) > 1 else ''
-    print(f'== {args.bag}: marina task {took:.0f} s by the wall clock{parts}; after it: '
+    print(f'== {args.bag}: marina task {took:.0f} s by the bag clock{parts}; after it: '
           f'{after}')
 
     print('\n-- in a bay (hull centre between two fingers, inside their ends)')

@@ -189,7 +189,7 @@ def main():
             if not any(a <= run[k - 1][0] and run[k][0] <= b for a, b in spans)}
     after = next((n for t, n in tasks if t >= end), 'nothing (stopped in task1)')
     took = sum(b - a for a, b in spans)
-    print(f'== {args.bag}: task1 {took:.0f} s by the wall clock'
+    print(f'== {args.bag}: task1 {took:.0f} s by the bag clock (Gazebo time since 2026-12-08)'
           + (f' in {len(spans)} stretches (put aside between)' if len(spans) > 1 else '')
           + f'; after it: {after}')
 
