@@ -78,7 +78,7 @@ from usv_core.world_map import enu, kind_of
 # slip banners for the dock end they stand on.
 OBSTACLE_RADIUS_M = {
     'pole_red': 0.23, 'pole_green': 0.23, 'buoy_red': 0.10, 'buoy_green': 0.10,
-    'buoy_black': 0.10, 'buoy_yellow': 0.18, 'indicator': 0.23, 'triangle': 0.85,
+    'buoy_black': 0.10, 'buoy_yellow': 0.18, 'indicator': 0.23, 'just': 0.07, 'triangle': 0.85,
     'plus': 0.85, 'digit_1': 0.5, 'digit_2': 0.5, 'digit_3': 0.5,
     'beacon': 0.26,           # RoboBuoy: its pool-noodle float frame, ~0.5 m square
     'window': 0.6,            # marina building (1.0 x 0.75 m)
@@ -266,11 +266,17 @@ def peer_marks(ctx):
     """
     Return the other boats heard lately as [(xy, 'boat')] for a side path (side_path).
 
-    'boat' keeps KEEPS_M + BOAT_EXTRA_M off its antenna (3.2 m). fleet_s2 (2026-12-03) the
-    two boats went into the marina side by side and got stuck; fleet_s3 with 2.4 m the path
-    ran along that edge and the turn onto it cut inside.
+    'boat' keeps KEEPS_M + BOAT_EXTRA_M off its antenna (5 m, decided 2026-12-10). fleet_s2
+    (2026-12-03) the two boats went into the marina side by side and got stuck; fleet_s3
+    with 2.4 m the path ran along that edge and the turn onto it cut inside.
     """
     return [(xy, 'boat') for xy in peer_places(ctx)]
+
+
+def peer_near(ctx, xy, radius_m):
+    """Return the nearest other boat heard lately within radius_m of xy, or None."""
+    near = [p for p in peer_places(ctx) if _dist(p, xy) <= radius_m]
+    return min(near, key=lambda p: _dist(p, xy)) if near else None
 
 
 def refine(position, class_name, ctx, alpha=0.5, match_m=MATCH_M):

@@ -305,15 +305,10 @@ def robobuoy_targets(b, spec, x, y, names, origin, anchor):
     if top == 'indicator':
         color, number = b['indicator'], int(b['number'])
         z0 = robobuoy.BEACON_BOTTOM
+        # The numbers on its faces are drawn (the world) but not reported: Baris's dataset
+        # labels the RoboBuoy with its indicator as one box and not the numbers (2026-12-10)
         targets = [Buoy(x, y, INDICATOR_RADIUS, z0 + INDICATOR_HEIGHT,
                         names.index(f'indicator_{color}'), z0=z0)]
-        out, zc = robobuoy.FACE_MID
-        half = 0.08                                          # ASSUMED: number 16 cm tall
-        for k in range(4):
-            a = k * math.pi / 2.0
-            targets.append(Panel(x + out * math.cos(a), y + out * math.sin(a), zc - half,
-                                 zc + half, 0.12, math.degrees(a),
-                                 names.index(f'digit_{number}'), max_view_deg=60.0))
         return targets, dict(spec, indicator=color, number=number)
     return [], dict(spec, letter=b.get('letter', ''))
 

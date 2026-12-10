@@ -91,13 +91,13 @@ from collections import Counter, deque
 from dataclasses import dataclass, field
 import math
 
-from usv_core.classes import BEACON_COLOR, INDICATOR_COLOR, WINDOW_COLOR
+from usv_core.classes import BEACON_COLOR, INDICATOR_COLOR, JUST_COLOR, WINDOW_COLOR
 
 # D7 leaves these alone: the marina's indicators stand 2.03 m apart (copy_merge_radius_m is
 # 2.0), seldom in one frame together at range, and folded two neighbours into one that
 # flipped red / green (2026-12-02). A dock does not drift away from itself. Only with D8 on
 # (the 2027 mission): the readiness run's map stays as it was measured.
-NOT_FOLDED = ('indicator', 'window')
+NOT_FOLDED = ('indicator', 'just', 'window')
 # D8
 DRIFT_SEEN = 8                # landmarks with fewer sightings say nothing about the drift
 DRIFT_FIT_M = 0.9             # a box this near its landmark, once shifted, agrees
@@ -152,6 +152,8 @@ def kind_of(class_name):
     """Return the map kind of a class: the indicator colours, the beacon lights are one kind."""
     if class_name in INDICATOR_COLOR:
         return 'indicator'
+    if class_name in JUST_COLOR:
+        return 'just'                 # the marina's indicator, no RoboBuoy under it
     if class_name in LIGHT_COLOR:
         return class_name.rsplit('_', 1)[0]
     return class_name
@@ -329,8 +331,8 @@ class WorldMap:
         best.sightings += 1
         best.last_seen = now
         best.closest_m = min(best.closest_m, dist)
-        if kind == 'indicator':
-            best.colors.append(INDICATOR_COLOR[det['class_name']])
+        if kind in ('indicator', 'just'):
+            best.colors.append({**INDICATOR_COLOR, **JUST_COLOR}[det['class_name']])
         elif kind in LIGHT_KINDS:
             best.lights.append((now, LIGHT_COLOR[det['class_name']]))
         return best

@@ -137,7 +137,7 @@ def build(spec, x0, y0, heading_deg, names, part, model_cls):
                                False))
         ix, iy = world(cu, 0.08)
         targets.append(Buoy(ix, iy, INDICATOR_RADIUS, base + INDICATOR_HEIGHT,
-                            names.index(f'indicator_{color}'), z0=base))
+                            names.index(f'just_{color}'), z0=base))   # no RoboBuoy under it
         if bay.get('vessel'):
             # Moored in the bay, bow to the building (course.vessel builds it)
             mx, my = world(du, 0.95)

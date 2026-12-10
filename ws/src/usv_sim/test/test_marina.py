@@ -32,9 +32,9 @@ def test_dock_size_follows_the_drawing():
 def test_bays_numbered_from_the_left_seen_from_the_water():
     # Bays open west: standing in the water looking east, left is north
     _, targets, _ = build()
-    indicators = [t for t in targets if ROBOBOAT[t.class_id].startswith('indicator')]
+    indicators = [t for t in targets if ROBOBOAT[t.class_id].startswith('just')]
     assert [ROBOBOAT[t.class_id] for t in indicators] == [
-        'indicator_red', 'indicator_green', 'indicator_red']
+        'just_red', 'just_green', 'just_red']
     ys = [t.y for t in indicators]
     assert ys[0] > ys[1] > ys[2]                                # bay 1 north
     assert all(t.x == pytest.approx(-0.08) for t in indicators)  # just out from the front

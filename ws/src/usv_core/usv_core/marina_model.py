@@ -38,6 +38,9 @@ LINE_TOL_DEG = 15.0                   # ... and this far off one straight line
 MERGE_M = 0.8                         # windows this near: one building; and an indicator: one bay
 VESSEL_IN_M = 0.4                     # a vessel mark up to this far out of a bay is in it
 
+# The marina's indicator: just_* (2027 labels), or indicator_* when YOLO takes it for one
+INDICATOR_KINDS = ('indicator', 'just')
+
 
 def _sub(a, b):
     return (a[0] - b[0], a[1] - b[1])
@@ -133,8 +136,13 @@ def _bay_points(confirmed):
     """
     def pos(lm):
         return (lm['east'], lm['north'])
-    points = [{'xy': pos(lm), 'color': lm['color'], 'windows': []} for lm in confirmed
-              if lm['kind'] == 'indicator']
+    points = []
+    # One bay's indicator mapped twice (just_* and, when YOLO took it for one, indicator_*):
+    # one point, the more often seen one's colour
+    for lm in sorted((lm for lm in confirmed if lm['kind'] in INDICATOR_KINDS),
+                     key=lambda lm: -lm.get('sightings', 0)):
+        if all(math.dist(p['xy'], pos(lm)) > MERGE_M for p in points):
+            points.append({'xy': pos(lm), 'color': lm['color'], 'windows': []})
     buildings = []
     for lm in confirmed:
         if lm['kind'] != 'window':
@@ -205,7 +213,7 @@ def evidence(landmarks):
     """
     confirmed = [lm for lm in landmarks if lm['confirmed']]
     windows = [(lm['east'], lm['north']) for lm in confirmed if lm['kind'] == 'window']
-    inds = [(lm['east'], lm['north']) for lm in confirmed if lm['kind'] == 'indicator']
+    inds = [(lm['east'], lm['north']) for lm in confirmed if lm['kind'] in INDICATOR_KINDS]
     seen = windows + [p for p in inds
                       if any(math.dist(p, w) <= 2.0 * MERGE_M for w in windows)
                       or any(abs(math.dist(p, q) - PITCH_M) <= PITCH_TOL_M for q in inds)]

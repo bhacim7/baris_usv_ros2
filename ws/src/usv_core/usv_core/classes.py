@@ -31,6 +31,12 @@ names them otherwise):
                                  the colour or YOLO finds the building and OpenCV reads the
                                  windows is a perception choice; navigation sees these names
   buoy_blue / buoy_white         Task 2 Polyform buoys in the colours 2026 did not have
+  indicator_red/indicator_green  2027 (Baris's labels): Task 2's numbered RoboBuoy with its
+                                 colour indicator on top, labelled together as one box
+  just_red / just_green          2027 (decided 2026-12-10): the marina's colour indicator, the
+                                 same cylinder with no RoboBuoy under it (not in the dataset
+                                 yet). YOLO may still call it indicator_*: tasks tell the two
+                                 apart by place too (usv_core.sprint_task)
   plus / circle / square /       Task 4 delivery vessels: one shape on a white board
   triangle                       standing on the vessel like a sail, either hull colour
                                  (2026: triangle on yellow, plus on black, on the sides)
@@ -40,7 +46,8 @@ TEKNOFEST = ('red', 'yellow', 'black', 'orange', 'green')
 
 ROBOBOAT = ('beacon_blue', 'beacon_green', 'beacon_off', 'beacon_red', 'buoy_black',
             'buoy_blue', 'buoy_green', 'buoy_red', 'buoy_white', 'buoy_yellow', 'circle',
-            'digit_1', 'digit_2', 'digit_3', 'indicator_green', 'indicator_red', 'plus',
+            'digit_1', 'digit_2', 'digit_3', 'indicator_green', 'indicator_red',
+            'just_green', 'just_red', 'plus',
             'pole_green', 'pole_red', 'square', 'triangle', 'window_blue', 'window_green',
             'window_off', 'window_red')
 
@@ -49,6 +56,7 @@ PROFILES = {'teknofest': TEKNOFEST, 'roboboat': ROBOBOAT}
 GATE_POLES = ('pole_red', 'pole_green')
 CHANNEL_BUOYS = ('buoy_red', 'buoy_green')
 INDICATOR_COLOR = {'indicator_red': 'red', 'indicator_green': 'green'}
+JUST_COLOR = {'just_red': 'red', 'just_green': 'green'}
 BEACON_COLOR = {'beacon_red': 'red', 'beacon_green': 'green', 'beacon_blue': 'blue',
                 'beacon_off': 'off'}
 WINDOW_COLOR = {'window_red': 'red', 'window_green': 'green', 'window_blue': 'blue',
@@ -67,6 +75,7 @@ OBJECT_RADIUS_M = {
     'buoy_red': 0.102, 'buoy_green': 0.102, 'buoy_black': 0.102,    # A-0
     'buoy_yellow': 0.184,                                   # A-2
     'indicator_red': 0.064, 'indicator_green': 0.064,       # 5 in cylinder
+    'just_red': 0.064, 'just_green': 0.064,                 # the same, on the marina
     'triangle': 0.0, 'plus': 0.0, 'digit_1': 0.0, 'digit_2': 0.0, 'digit_3': 0.0,
     # RoboBuoy: its float frame at the water, ~19 in square (as the simulation measures
     # it); on the real buoy the ZED may hit the sloping face, further in: to be measured

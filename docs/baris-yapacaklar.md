@@ -59,12 +59,10 @@ Son güncelleme: 3 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum:** fleet_s9 düzeltmeleri (docs/roboboat-2027.md, "Yapılacak düzeltmeler"
-      1–5): START kopyası, haritada kopya birleştirme, bekleme yalnız task1 + 5 m mesafe, sınıf
-      adlarını veri setiyle eşleme, fleet_s8 yol verme. Sonra fleet_s10.
-- [ ] Veri seti etiket adları: Task 2'nin numaralı RoboBuoy'u (göstergesiyle tek etiket) adı ne?
-      Marinanın yalnız gösterge silindirine ne ad verilecek? RoboBuoy yüzlerindeki rakamlar ayrıca
-      etiketleniyor mu? Güncel etiket listesinin tamamı (classes.py ile karşılaştırmak için).
+- [ ] **Sıradaki oturum:** fleet_s10 (iki tekne, tam plan; düzeltmeler 10 Aralık): Azure task2'yi
+      gerçek START'ta mı yapıyor, Marine Azure task2'deyken başlayıp 5 m uzak duruyor mu.
+- [ ] Veri setine marinanın yalnız gösterge silindiri: etiketler `just_green`, `just_red`
+      (koddaki adlar bunlar; başka ad verirsen söyle, `usv_core/classes.py` değişir).
 - [ ] 2027 el kitabı (1 Aralık'ta hâlâ yoktu) çıkınca `docs/roboboat-2027.md` §9'daki sorulara bakmak (ör. çadırda kendi
       RTK baz istasyonumuz serbest mi?).
 

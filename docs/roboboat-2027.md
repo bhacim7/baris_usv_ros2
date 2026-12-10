@@ -1351,9 +1351,11 @@ her engel `wide` (yol izleyici hızda köşeyi daha çok kesiyor: önce 80 koşu
 0,60 m. Test: çıkışta START'a hep 2 m'den uzak.
 
 **`fleet_s8` (9 Aralık; iki tekne, tam plan):** Azure task1 92,5 s, marina 66,9 s, task2 74,5 s; Marine
-task1 100,4 s, marinada. **Azure marinanın yeşil bölmesini START sandı:** marinanın bölmelerinde de
-göstergenin 0,45 m yanında rakam levhası var (`usv_sim/marina.py`; "marinada rakam yok" varsayımı
-yanlıştı). Task 2'yi marinanın ağzında başlattı, lacivertin çevresinden döndü, marinaya geri
+task1 100,4 s, marinada. **Azure marinanın yeşil bölmesini START sandı.** (Düzeltme, 10 Aralık:
+burada önce "marinanın bölmelerinde rakam levhası var" yazmıştım, **yanlış**: 2027 marinasında
+(`usv_sim/marina.py`) levha yok, levhalar 2026 iskelesinde (`course.py dock()`), 2027 parkuru onu
+kurmuyor. Marinanın yanındaki `digit_*` kayıtları kamera taklidinin %2 yanlış sınıfı: Azure
+bölmede uzun durunca birikmiş, onaysız; START kuralı onaysız rakamları da sayıyordu.) Task 2'yi marinanın ağzında başlattı, lacivertin çevresinden döndü, marinaya geri
 "çıktı", HOME'da bölmenin ağzında yerinde dönüp durdu (239–270 s, 1300/1700 PWM). Marine aynı
 yeşil bölmeye girdi, 269,8 s'de gövde merkezleri 1,3 m (temas yok). Marine, Azure 3 m önündeyken
 ileri itmeye devam etti (~1560 PWM): `_mind_peers` (CLOSE_M 4 m, 8 s sonra büyük numara geri)
@@ -1398,6 +1400,37 @@ olduğu için). Temas yok, en yakın 5,0 m.
    `robobuoy_green`, rakam / yalnızlık kuralına gerek kalmaz). Etiket adları Barış'tan.
 5. **fleet_s8'de Marine'in yol vermemesi:** fleet_s8 konumlarıyla `_mind_peers` birim testte yeniden
    üretilecek (marina görevindeyken komut başka yoldan mı gidiyor?).
+
+**Düzeltmeler yapıldı (10 Aralık; Barış'ın kararlarıyla):**
+- **Sınıflar (4):** Barış'ın etiketleri: Task 2'nin numaralı RoboBuoy'u göstergesiyle tek kutu,
+  `indicator_green` / `indicator_red`; yüzlerindeki rakamlar etiketlenmiyor. Marinanın yalnız
+  gösterge silindiri yeni sınıf **`just_green` / `just_red`** (veri setine eklenecek), haritada ayrı
+  tür `just`. Sim: marina `just_*` raporlar, numaralı RoboBuoy'lar rakam raporlamaz.
+  Marina görevi `just` ve `indicator`'ı birlikte kabul eder (YOLO marinanınkini `indicator_*`
+  sanabilir; aynı göstergenin iki kaydı tek bölme sayılır: `marina_model._bay_points`).
+  Test: kutuların %20'si / hepsi `indicator_*` iken de yeşil bölmeye yanaşıyor.
+- **START (1), Barış'ın kurgusu:** START = onaylı `indicator_green`; marinanın şeylerine (`just`,
+  pencereler) **3 m**'den ya da yanaşılan yerden (`marina_xy`) 5 m'den yakın olan marinanın, onaylı
+  bir Task 1 RoboBuoy'una (`beacon`) 3 m'den yakın olan Task 1'in sayılır, bakılmaz. Kalanlardan
+  ipucuna en yakını alınır; sonradan böyle bir bölgede kalırsa (hedefin çevresinden dönmeden önce)
+  bırakılır, sıradaki aranır. Rakam ve "yalnız" kuralları kalktı; kopyalar artık sorun değil (biri
+  seçilir). 40'ar koşu, kural açık / kapalı: Task 1 RoboBuoy'u `indicator_green` okunursa 40/40 / 0/40,
+  marinanın yeşili hep `indicator_green` okunursa 40/40 / 0/40, `just` okunursa 40/40 / 40/40;
+  düz ipuçlu / ipuçsuz 40/40.
+- **Haritada kopya (2):** değişiklik yok. Göstergeler marina yüzünden (2 m arayla) birleştirilmiyor
+  (`NOT_FOLDED`); fleet_s9'daki kopya 2,3 m, birleştirme yarıçapı 2 m'yi zaten aşıyor. START seçimi
+  kopyadan etkilenmiyor artık. Task 1'deki etkisi el kitabından sonra bakılacak işlerle birlikte.
+- **Bekleme (3):** `exclusive: [task1]`. Öbür tekne yolda **5 m** halka (`side_path.BOAT_EXTRA_M` 3,4;
+  önce 3,2 m). Marina: öbür tekne bölmelerin ortasına 6 m'den yakınsa ortaya 10 m kalınca durup
+  bekler (uzaktaysa o noktaya gider; marina henüz haritada yoksa ipucu kullanılır), gidince
+  yanaşır. Task 2: öbür tekne hedefin halkasına 5 m'den yakınsa halkaya 8 m kalınca bekler.
+  `_mind_peers` (4 m önde, ileri itme yok) yedek olarak duruyor. Testler: marinada ve Task 2'de
+  öbür tekne dururken 5 m'den yaklaşmıyor, gidince görev bitiyor.
+- **Yol verme (5):** `_mind_peers` fleet_s8 konumlarıyla tek başına doğru (Marine'e 1400, geri).
+  fleet_s9 `peers`: iki teknede 0,1 s'de bir, konum gerçeğe 1–2 m; Marine'in pusulası fleet_s8'de
+  gerçeğe ±4°. Neden işlemediği hâlâ bilinmiyor; bir sonraki yakınlaşmada `peers` kayıtta.
+- Testler (host): usv_core 580, usv_sim 100, navigator_io 19 geçti. Ayrıca `test_course` iki eski
+  eksik: parkura `sprint.hint` eklenmişti (9 Aralık) ama testte ve `roboboat_2027_far`'da yoktu.
 
 **Nesne tespiti nasıl çalışıyor (9 Aralık, Barış'a anlatıldı):** teknede YOLO modeli (Barış'ın veri
 setiyle eğitilmiş) kutu + sınıf adı verir, ZED derinliği ve GPS/pusula ile konum olur

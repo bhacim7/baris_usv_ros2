@@ -1,10 +1,15 @@
 """
 Task 2, Emergency Response Sprint, Core (RoboBoat 2027, step 12).
 
-  find    the START: the numbered RoboBuoy whose indicator is green (a green indicator
-          with a number beside it, on its own: the marina's bays have a number banner beside
-          their indicators too, but three in a row 2 m apart; and not near where the boat
-          docked; fleet_s8 took the marina's green bay for the START). Towards the hint if
+  find    the START: the numbered RoboBuoy whose indicator is green, indicator_green (Baris's
+          label: the RoboBuoy and its indicator one box; 2026-12-10). The marina's indicator
+          is the same cylinder without the RoboBuoy (just_green), but YOLO may take it for
+          indicator_green (fleet_s8 took the marina's green bay for the START), and Task 1's
+          RoboBuoys are the same pyramid. So, as Baris put it (2026-12-10), a green indicator
+          within ZONE_M of what is the marina's (just_*, its windows, MARINA_M of where the
+          boat docked) or Task 1's (a confirmed beacon) is theirs and not looked at; of the
+          others the one nearest the hint (else the boat) is taken, and dropped if it turns
+          out to be in such a zone (the boat then looks at the next). Towards the hint if
           there is one (ahead, left of where the run started), else where the camera has
           not looked yet
   start   to START_PASS_M beside it, on the side the target lies (or the field: the other
@@ -28,21 +33,21 @@ tested (test/test_sprint_task.py).
 from dataclasses import dataclass
 import math
 
-from usv_core.roboboat_drive import Circle, DriveTo, peer_marks, seen_objects
+from usv_core.roboboat_drive import Circle, DriveTo, peer_marks, peer_near, seen_objects
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.safe_passage_task import Coverage, SideDrive
 
-DIGIT_M = 1.0                 # a number seen this near a green indicator: the START
 START_PASS_M = 3.0            # passed this far beside the START (going in and out)
 OUT_PAST_M = 2.0              # going out, on this far past the START's line
 LAPS = 1.08                   # a whole turn and what the GPS drift may take off it
 LEG_M = 20.0                  # far goals planned to in legs this long
 NO_WAY_S = 10.0               # no path this long: DriveTo round the obstacles instead
 FIELD_M = 30.0                # the field: Task 2 buoys this near the START
-LONE_M = 5.0                  # the START has no other indicator this near (the marina's: 2 m)
-COPY_M = 1.2                  # ... nearer than this: a copy of its own on the map
-MARINA_M = 10.0               # nor is it this near where the boat docked (memory marina_xy)
+ZONE_M = 3.0                  # a green indicator this near the marina's or Task 1's is theirs
+MARINA_M = 5.0                # ... or this near where the boat docked (memory marina_xy)
 FIX_M = 8.0                   # the point beside the START is fixed once this near it
+PEER_M = 5.0                  # the other boat this near the ring round the target: wait ...
+WAIT_M = 8.0                  # ... stopped, once this far out of the ring (decided 2026-12-10)
 
 
 @dataclass(frozen=True)
@@ -93,13 +98,14 @@ class SprintTask:
         if ctx.boat_xy is None:
             return RUNNING, None
         self.cover.look(ctx.now, ctx.boat_xy, ctx.heading)
-        found = self._start_buoy(ctx)
-        if found is None and self.start_xy is not None and self.phase in ('find', 'start') \
-                and not self._lone(ctx, self.start_xy):
-            self.log('task2: that was not the START (another indicator beside it)')
+        # Until it goes round the target: a green taken before what is round it was seen
+        if self.start_xy is not None and self.phase in ('find', 'start', 'target') \
+                and self._taken(ctx, self.start_xy):
+            self.log("task2: that green was the marina's or Task 1's, not the START")
             self.start_xy = None
             self._enter(ctx, 'find')
-        self.start_xy = found or self.start_xy
+        if self.start_xy is None or self.phase == 'find':
+            self.start_xy = self._start_buoy(ctx) or self.start_xy
         self.target_xy = self._find_target(ctx) or self.target_xy
         return getattr(self, '_' + self.phase)(ctx)
 
@@ -173,6 +179,13 @@ class SprintTask:
         # yet, a turn at speed is wide (80 test runs: 12 within 0.5 m, all while looking)
         self.side.cruise_offset = self._sprint() if self.target_xy is not None else None
         if self.target_xy is not None:
+            ring = self.task.ring_m
+            if peer_near(ctx, self.target_xy, ring + PEER_M) is not None and \
+                    math.dist(ctx.boat_xy, self.target_xy) < ring + WAIT_M:
+                if 'waited' not in self.result:
+                    self.log('task2: the other boat is going round the target, waiting')
+                self.result['waited'] = 1
+                return RUNNING, None
             self.side.aim(self.target_xy, self.task.ring_m, self.task.clockwise)
             state, cmd = self._go(ctx, None)
             if state == RUNNING:
@@ -248,31 +261,25 @@ class SprintTask:
 
     def _start_buoy(self, ctx):
         """Return the START on the map (see the module's text), or None."""
-        digits = [(lm['east'], lm['north']) for lm in ctx.landmarks
-                  if lm['kind'].startswith('digit_')]
+        found = [(lm['east'], lm['north']) for lm in ctx.landmarks
+                 if lm['confirmed'] and lm['kind'] == 'indicator' and lm['color'] == 'green']
+        found = [xy for xy in found if not self._taken(ctx, xy)]
+        if not found:
+            return None
+        near = self._hint(ctx) or ctx.boat_xy
+        return min(found, key=lambda xy: math.dist(xy, near))
+
+    def _taken(self, ctx, xy):
+        """Return whether a green indicator at xy is the marina's or Task 1's (ZONE_M)."""
         marina = self.memory.get('marina_xy')
+        if marina is not None and math.dist(xy, marina) < MARINA_M:
+            return True
         for lm in ctx.landmarks:
-            xy = (lm['east'], lm['north'])
-            if not (lm['confirmed'] and lm['kind'] == 'indicator' and lm['color'] == 'green'):
-                continue
-            if not any(math.dist(xy, d) <= DIGIT_M for d in digits):
-                continue
-            if not self._lone(ctx, xy):
-                continue
-            if marina is not None and math.dist(xy, marina) < MARINA_M:
-                continue
-            return xy
-        return None
-
-    def _lone(self, ctx, xy):
-        """
-        Return whether no other indicator is on the map near xy (see LONE_M).
-
-        Not only the confirmed ones: the marina's green bay was confirmed before the red ones
-        beside it (1 of 40 marina test runs).
-        """
-        return not any(COPY_M < math.dist(xy, (lm['east'], lm['north'])) < LONE_M
-                       for lm in ctx.landmarks if lm['kind'] == 'indicator')
+            p = (lm['east'], lm['north'])
+            if lm['kind'] in ('just', 'window') or (lm['kind'] == 'beacon' and lm['confirmed']):
+                if math.dist(xy, p) < ZONE_M:
+                    return True
+        return False
 
     def _field(self, ctx):
         """Return the other Task 2 buoys on the map (Polyforms, numbered RoboBuoys)."""
@@ -281,7 +288,7 @@ class SprintTask:
             xy = (lm['east'], lm['north'])
             if not lm['confirmed'] or (self.start_xy and math.dist(xy, self.start_xy) < 1.5):
                 continue
-            if lm['kind'].startswith('buoy_') or lm['kind'].startswith('digit_'):
+            if lm['kind'].startswith('buoy_') or lm['kind'] == 'indicator':
                 if math.dist(xy, self.start_xy or ctx.boat_xy) <= FIELD_M:
                     out.append(xy)
         return out

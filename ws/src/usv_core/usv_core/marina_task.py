@@ -39,12 +39,12 @@ import math
 
 from usv_core import marina_model
 from usv_core.roboboat_drive import (BACK_PWM, detections_xy, DriveTo, PathFollower,
-                                     peer_marks, seen_objects)
+                                     peer_marks, peer_near, seen_objects)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.safe_passage_task import Coverage, Placer, SideDrive
 from usv_core.world_map import kind_of
 
-MARINA_KINDS = ('indicator', 'window')
+MARINA_KINDS = ('indicator', 'just', 'window')
 WALL_M = 0.9                  # path to the dock's edges: half the real hull and a margin
 ALIGN_DEG = 5.0
 ALIGN_MAX_S = 15.0
@@ -61,10 +61,14 @@ SCAN_SHARE = 0.35             # of the spot-turn PWM: slow enough for the map (2
 SCAN_S = 30.0
 BAY_MATCH_M = 1.0             # a box this near the bay's back (as now known) is of that bay
 BAY_ALPHA = 0.3               # a new measurement of the bay's back counts this much
-FREE_CLASS = 'indicator_green'
+FREE_CLASSES = ('just_green', 'indicator_green')   # YOLO may call it either
 RECHOOSE_M = 2.6              # a green indicator this near (a bay's pitch and more) is ours
 OFF_FOR_S = 0.6               # off the line this long (one frame can be 0.4 m off: mr_s2)
 WINDOW_PAIR_M = (0.3, 0.7)    # two window boxes this far apart are one building's
+BUSY_M = 6.0                  # the other boat this near the bays' middle: it is docking there
+# ... then wait (stopped) once this near the middle (decided 2026-12-10: the boats do the
+# marina at once, 5 m apart)
+WAIT_M = 10.0
 
 
 @dataclass(frozen=True)
@@ -101,7 +105,8 @@ class MarinaTask:
     # ------------------------------------------------------------------ task interface
     def start(self, ctx):
         self.memory = ctx.memory
-        self.placer = Placer(MARINA_KINDS, consensus=True, forget=False, colored=('indicator',))
+        self.placer = Placer(MARINA_KINDS, consensus=True, forget=False,
+                             colored=('indicator', 'just'))
         self.back = None              # the chosen bay's back from the boat's fix (east, north)
         self.scan = None              # (since when, which way)
         self._frame_at = None
@@ -131,7 +136,39 @@ class MarinaTask:
         if self._leave_now:
             self._leave_now = False
             self._enter(ctx, 'out')
+        waiting = self._wait_for_peer(ctx)
+        if waiting is not None:
+            return waiting
         return getattr(self, '_' + self.phase)(ctx)
+
+    def _wait_for_peer(self, ctx):
+        """
+        Return (RUNNING, command) while the other boat is at the bays, else None.
+
+        Stopped once within WAIT_M of the marina's middle; further off, driven to the point
+        WAIT_M out on this side (the hint is within 5 m of a boat docked in bay 2: no path).
+        """
+        if self.phase not in ('find', 'approach', 'align'):
+            return None
+        middle = self.view.middle if self.view is not None else self._hint(ctx)
+        if middle is None or peer_near(ctx, middle, BUSY_M) is None:
+            if self.result.get('waiting'):
+                self.result['waiting'] = False
+                self.side.start(ctx)
+                self.log('marina: the other boat has left the bays')
+            return None
+        if not self.result.get('waiting'):
+            self.result['waiting'] = True
+            self.result['waited'] = self.result.get('waited', 0) + 1
+            self.log('marina: the other boat is at the bays, waiting')
+            self.side.start(ctx)
+        d = math.dist(ctx.boat_xy, middle)
+        if d <= WAIT_M + 1.0:
+            return RUNNING, None
+        k = WAIT_M / d
+        state, cmd = self._go(ctx, (middle[0] + (ctx.boat_xy[0] - middle[0]) * k,
+                                    middle[1] + (ctx.boat_xy[1] - middle[1]) * k))
+        return RUNNING, cmd if state == RUNNING else None
 
     def safe_to_leave(self):
         """Return False while in or at a bay (the mission manager waits for leave())."""
@@ -380,7 +417,7 @@ class MarinaTask:
         now = self._back_now(ctx)
         found = [(n, xy) for n, xy in detections_xy(ctx) if kind_of(n) in MARINA_KINDS]
         boxes = [(kind_of(n), xy) for n, xy in found if math.dist(xy, now) <= BAY_MATCH_M]
-        green = [xy for n, xy in found if n == FREE_CLASS and math.dist(xy, now) <= RECHOOSE_M]
+        green = [xy for n, xy in found if n in FREE_CLASSES and math.dist(xy, now) <= RECHOOSE_M]
         wins = [xy for k, xy in boxes if k == 'window']
         seen = None
         if green:
@@ -389,7 +426,7 @@ class MarinaTask:
                 self.result['rechosen'] = True
                 self.log(f'marina: bay {self.bay} is {math.dist(seen, now):.1f} m off where '
                          'the map has it: going by the green indicator the camera sees')
-        elif any(k == 'indicator' for k, _ in boxes):
+        elif any(k in ('indicator', 'just') for k, _ in boxes):
             return                        # a red one where the bay should be: not ours
         else:
             pairs = [((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0) for i, a in enumerate(wins)

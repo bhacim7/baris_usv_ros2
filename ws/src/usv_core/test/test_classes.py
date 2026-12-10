@@ -17,9 +17,9 @@ def test_teknofest_ids_are_the_legacy_ones():
 
 def test_roboboat_has_the_dataset_classes_sorted():
     # 13 of the 2026 dataset; 2027: 4 light beacons, 4 windows, 2 buoy colours, 2 shapes
-    assert len(classes.ROBOBOAT) == 25
+    assert len(classes.ROBOBOAT) == 27
     assert list(classes.ROBOBOAT) == sorted(classes.ROBOBOAT)
-    assert len(set(classes.ROBOBOAT)) == 25
+    assert len(set(classes.ROBOBOAT)) == 27
 
 
 def test_every_roboboat_class_has_a_radius():

@@ -28,7 +28,7 @@ from dataclasses import dataclass
 import math
 
 from usv_core import safe_passage, side_path
-from usv_core.classes import INDICATOR_COLOR
+from usv_core.classes import INDICATOR_COLOR, JUST_COLOR
 from usv_core.roboboat_drive import (BACK_PWM, Circle, detections_xy, DriveTo, Move,
                                      peer_marks)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
@@ -218,7 +218,8 @@ class Placer:
 
     def _look(self, ctx, beacons, dt):
         boxes = detections_xy(ctx)
-        light = [((kind_of(name), INDICATOR_COLOR.get(name, '')), xy) for name, xy in boxes
+        light = [((kind_of(name), {**INDICATOR_COLOR, **JUST_COLOR}.get(name, '')), xy)
+                 for name, xy in boxes
                  if kind_of(name) in self.kinds]
         if self.consensus:
             mine = sure = self._match(light, beacons)

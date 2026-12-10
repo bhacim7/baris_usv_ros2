@@ -2,8 +2,9 @@
 usv_core.sprint_task: Task 2 Core (START, round the target, out past the START).
 
 The Primer's Task 2 layout (courses/roboboat_2027.yaml, before placement): three numbered
-RoboBuoys (an indicator on top, the number on the faces; number 3 green, the START) and six
-Polyform buoys. The boat and camera as in test_marina_task: 12 m, 55 deg of the bow, a box
+RoboBuoys (an indicator on top, number 3 green: the START; the camera reports the RoboBuoy
+with its indicator as indicator_<colour>, not the numbers: Baris's labels) and six Polyform
+buoys. The boat and camera as in test_marina_task: 12 m, 55 deg of the bow, a box
 not in every frame and off by its depth error; the map is the real one (usv_core.world_map).
 The hull is judged against every buoy (0.85 m ahead and behind the centre, 0.39 m aside).
 
@@ -30,12 +31,21 @@ START = NUMBERED[2][0]
 # From the marina (its start, facing north, 10 m before bay 2): the boat after docking
 AFTER_MARINA = ((-71.34, 9.0), 270.0)
 FLOAT_M = {'numbered': 0.24, 'polyform': 0.18}
-# The marina's bays (usv_sim/marina.py): an indicator on the spine and a number banner
-# 0.45 m beside it, bays 2 m apart, east of the boat after docking (fleet_s8: Azure took
-# the green bay 2 for the START)
-MARINA = [(f'indicator_{c}', (-60.5, 4.3 + 2.0 * k), 0.07) for k, c in
-          enumerate(('red', 'green', 'red'))] + \
-    [(f'digit_{k + 1}', (-60.95, 4.3 + 2.0 * k), 0.0) for k in range(3)]
+
+
+def marina(misread):
+    """
+    Return the marina's three bay indicators (usv_sim/marina.py), 2 m apart, east of the boat.
+
+    just_<colour> (no RoboBuoy under them); misread: the green one always reported as
+    indicator_green, as YOLO may (fleet_s8: Azure took the green bay 2 for the START).
+    """
+    return [('indicator_green' if misread and c == 'green' else f'just_{c}',
+             (-60.5, 4.3 + 2.0 * k), 0.07) for k, c in enumerate(('red', 'green', 'red'))]
+
+
+# A Task 1 RoboBuoy (red beacon) on the way, which YOLO also takes for indicator_green
+TASK1_MISREAD = [('beacon_red', (-82.0, 11.0), 0.24), ('indicator_green', (-82.0, 11.0), 0.0)]
 
 
 def boat_speed(fwd):
@@ -56,8 +66,7 @@ class World:
         # (class, place, float radius): what the camera can report and the hull can touch
         self.things = []
         for xy, n, color in numbered:
-            self.things += [(f'indicator_{color}', xy, FLOAT_M['numbered']),
-                            (f'digit_{n}', (xy[0] + 0.15, xy[1]), 0.0)]
+            self.things += [(f'indicator_{color}', xy, FLOAT_M['numbered'])]
         self.things += [(f'buoy_{color}', xy, FLOAT_M['polyform']) for xy, color in polyforms]
         self.things += list(extra)
         self.gap, self.gap_at, self.track = 99.0, None, []
@@ -168,16 +177,24 @@ def test_another_colour_asked_goes_round_that_one():
     check(w.run(), w, color='red')
 
 
-@pytest.mark.parametrize('docked', [True, False])
-def test_the_marinas_numbered_green_bay_is_not_the_start(docked):
-    """fleet_s8: the marina's bays have numbers too; three in a row, and where it docked."""
+@pytest.mark.parametrize('docked, misread', [(True, True), (False, True), (False, False)])
+def test_the_marinas_green_bay_is_not_the_start(docked, misread):
+    """fleet_s8; within ZONE_M of the marina's just_* or MARINA_M of where it docked."""
     start = ((-64.5, 6.3), 90.0)        # backed out of bay 2, still facing it: seen first
     task = SprintTask(CFG, SprintConfig(hint=hint_for(start, START)))
-    w = World(start, task, extra=MARINA)
+    w = World(start, task, extra=marina(misread))
     if docked:
         w.ctx.memory['marina_xy'] = (-61.5, 6.3)
     state = w.run()
     check(state, w)
+    assert math.dist(task.start_xy, START) < 2.0
+
+
+def test_a_task1_robobuoy_taken_for_a_green_indicator_is_not_the_start():
+    """Within ZONE_M of a confirmed beacon: Task 1's (the same pyramid)."""
+    task = SprintTask(CFG, SprintConfig(hint=hint_for(AFTER_MARINA, START)))
+    w = World(AFTER_MARINA, task, extra=TASK1_MISREAD)
+    check(w.run(), w)
     assert math.dist(task.start_xy, START) < 2.0
 
 
@@ -188,3 +205,18 @@ def test_the_legs_to_the_target_and_out_are_faster_than_the_rest():
     top = {p: max([v for _, _, phase, v in w.track if phase == p] or [0.0])
            for p in ('find', 'start', 'target', 'out')}
     assert top['out'] > 1.5 and top['out'] > max(top['find'], top['start']) + 0.3
+
+
+def test_waits_while_the_other_boat_goes_round_the_target():
+    """Decided 2026-12-10: both boats in Task 2 at once; 5 m off the other one's ring."""
+    blue = [xy for xy, c in POLYFORMS if c == 'blue'][0]
+    other = (blue[0] + 2.5, blue[1])               # on the ring round it
+    task = SprintTask(CFG, SprintConfig(hint=hint_for(AFTER_MARINA, START)))
+    w = World(AFTER_MARINA, task)
+    w.ctx.peers = [{'name': 'azure', 'number': 1, 'xy': other, 'age_s': 0.3}]
+    assert w.run(seconds=120.0) == RUNNING and task.phase == 'target'
+    assert task.result.get('waited')
+    assert min(math.dist(c, other) for _, c, _, _ in w.track) > 5.0
+    w.ctx.peers = []                               # gone: round it and out
+    task.start = lambda ctx: None
+    check(w.run(seconds=300.0), w)

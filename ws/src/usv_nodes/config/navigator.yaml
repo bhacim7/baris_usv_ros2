@@ -23,8 +23,11 @@
       rally_hold_s: 15.0                  # a rally holds its point this long, then the task
                                           # it interrupted goes on (decided 2026-12-02)
       mission_run_timeout_s: 1200.0         # 2027: then home; 0 = never
-      exclusive: [task1, marina, task2, task4]  # 2027, two boats: one boat at a time in
-                                          # these (fleet_s2: both in the marina, stuck);
+      exclusive: [task1]                  # 2027, two boats: one boat at a time in these
+                                          # (decided 2026-12-10: only Task 1's gates; the
+                                          # others both at once, 5 m apart: side_path,
+                                          # marina and task2 wait near the other boat;
+                                          # fleet_s9 Marine waited for task2 for ever);
                                           # a boat alone is not held up
       task_order: [task2, task3, task5]   # after the entry gates; Task 6 interrupts (R3)
       task_timeout_s: 360.0               # a task taking longer is skipped (Task 2 with

@@ -96,14 +96,18 @@ def test_roboboat_2027_has_the_readiness_tasks_and_the_2027_course():
     assert sum(k for n, k in counts.items() if n.startswith('beacon')) == 10
     assert counts['beacon_blue'] == 2 and counts['window_off'] == 6
     assert counts['buoy_blue'] == 1 and counts['buoy_white'] == 1
-    assert counts['digit_1'] == counts['digit_2'] == counts['digit_3'] == 4
+    # Task 2's numbered RoboBuoys: one box with the indicator, the numbers not labelled
+    assert counts['indicator_green'] == 2 and counts['indicator_red'] == 3
+    assert not any(n.startswith('digit') for n in counts)
+    assert counts['just_green'] == 1 and counts['just_red'] == 2     # the marina's
     assert c.mission == {'roboboat.mission': 'readiness', 'roboboat.task_order': ['task2'],
                          'roboboat.hint.task2': '21.1,-1.5'}
     comp = course_mod.load(course_mod.select(read('roboboat_2027'), mission='roboboat_2027'))
     assert comp.mission == {'roboboat.mission': 'roboboat_2027',
                             'roboboat.plan': ['task1', 'marina', 'task2'],
                             'roboboat.safe_passage.entry_hint': '11,0',
-                            'roboboat.marina.hint': '34,-75'}
+                            'roboboat.marina.hint': '34,-75',
+                            'roboboat.sprint.hint': '19,-45'}
 
 
 def test_select_start_and_mission():
@@ -140,7 +144,8 @@ def test_2027_course_lies_ahead_of_the_competition_start():
     corners = [b for b in c.buoys if b[0].startswith('marker_')]
     xs, ys = [b[3] for b in corners], [b[4] for b in corners]
     in_2027 = [t for t in c.targets if t.y < 900.0]
-    assert len(in_2027) == 73 - 21 - 2         # all but the readiness buoys and its vessel
+    # All but the readiness buoys and its vessel; Task 2's numbers not reported (12 panels)
+    assert len(in_2027) == 73 - 21 - 2 - 12
     assert all(min(xs) <= t.x <= max(xs) + 0.5 and min(ys) - 0.5 <= t.y <= max(ys)
                for t in in_2027)
     readiness = [t for t in c.targets if t.y >= 900.0]
@@ -313,7 +318,7 @@ def test_far_variant_hides_the_green_from_the_channel():
 def test_the_marina_start_faces_the_middle_bay():
     c = course_mod.load(course_mod.select(read('roboboat_2027'), 'marina'))
     assert c.mission['roboboat.plan'] == ['marina']
-    green = [t for t in c.targets if c.class_names[t.class_id] == 'indicator_green'
+    green = [t for t in c.targets if c.class_names[t.class_id] == 'just_green'
              and t.y < 900.0]
     (bay2,) = [t for t in green if math.hypot(t.x - c.boat['east'], t.y - c.boat['north']) < 15]
     ahead = math.radians(c.boat['heading_deg'])

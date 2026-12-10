@@ -68,8 +68,11 @@ DOCK = [(x - CUBE_M / 2.0, -FINGER_M, x + CUBE_M / 2.0, 0.0) for x in FINGERS] +
 class World:
 
     def __init__(self, start, task, drift=None, indicators=INDICATORS, hidden=(), seed=1,
-                 map_off=(0.0, 0.0)):
+                 map_off=(0.0, 0.0), misread=0.0):
         self.task, self.drift, self.off = task, drift, (0.0, 0.0)
+        # The marina's indicators are just_<colour> (2027 labels); this share of the boxes
+        # YOLO calls indicator_<colour> (the same cylinder on Task 2's RoboBuoys)
+        self.misread = misread
         self.map_off = map_off                  # the whole map this far off (D8's limit)
         self.indicators, self.hidden = indicators, hidden
         self.rng = random.Random(seed)
@@ -106,6 +109,8 @@ class World:
             p = (self.xy[0] + (xy[0] - self.xy[0]) * k + self.off[0],
                  self.xy[1] + (xy[1] - self.xy[1]) * k + self.off[1])
             lat, lon = latlon(p[0], p[1], *ORIGIN)
+            if kind == 'indicator':
+                kind = 'indicator' if rng.random() < self.misread else 'just'
             name = f'{kind}_{color}' if color else kind
             ctx.detections.append({'class_name': name, 'position_ok': True, 'lat': lat,
                                    'lon': lon, 'distance_m': d, 'edge': abs(off) > 51.0})
@@ -240,6 +245,28 @@ def test_told_to_leave_once_docked_it_backs_out_and_is_done():
     again = MarinaTask(CFG, MarinaConfig())               # resumed after the rally
     again.start(w.ctx)
     assert again.step(w.ctx)[0] == DONE and again.take_reports() == []
+
+
+@pytest.mark.parametrize('misread', [0.2, 1.0])
+def test_docks_when_yolo_takes_the_indicators_for_task2s(misread):
+    """The marina's just_* boxes called indicator_* (some or all): the same bays."""
+    state, w = run(((3.0, -6.0), 200.0), misread=misread)
+    check(state, w)
+
+
+def test_waits_while_the_other_boat_is_at_the_bays():
+    """Decided 2026-12-10: both boats in the marina at once, this one waits 5 m+ off."""
+    other = (0.0, -1.5)                        # in bay 2's mouth
+    near = []
+    w = World(((0.0, -14.0), 0.0), MarinaTask(CFG, MarinaConfig(hint=(13.0, 0.0))))
+    w.ctx.peers = [{'name': 'azure', 'number': 1, 'xy': other, 'age_s': 0.3}]
+    state = w.run(seconds=60.0, stop=lambda w: near.append(math.dist(w.centre(), other)) and False)
+    assert state == RUNNING and w.task.result.get('waiting'), w.task.result
+    assert min(near) > 5.0, min(near)
+    w.ctx.peers = []                           # it has gone: in it goes
+    w.task.start = lambda ctx: None            # (go on, do not start over)
+    state = w.run(seconds=200.0)
+    check(state, w)
 
 
 def test_the_other_boat_on_the_way_is_kept_off():

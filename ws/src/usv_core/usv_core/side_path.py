@@ -33,9 +33,10 @@ import math
 
 NEAR_M = 7.0
 WIDE_EXTRA_M = 0.8            # more room round a buoy given as role 'wide'
-# Round another boat (role 'boat'): 3.2 m off its antenna; fleet_s3: 2.4 m was the path's
-# edge, the turn onto it cut inside and they met
-BOAT_EXTRA_M = 1.6
+# Round another boat (role 'boat'): 5 m off its antenna (decided 2026-12-10: the boats do
+# the same tasks at once, 5 m apart; was 3.2 m); fleet_s3: 2.4 m was the path's edge, the
+# turn onto it cut inside and they met
+BOAT_EXTRA_M = 3.4
 WIDE_M = 10.0                 # tried first: room for what the map has wrong
 HEADINGS = 16
 SECTOR = 2.0 * math.pi / HEADINGS
