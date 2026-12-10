@@ -276,7 +276,9 @@ class SprintTask:
             return True
         for lm in ctx.landmarks:
             p = (lm['east'], lm['north'])
-            if lm['kind'] in ('just', 'window') or (lm['kind'] == 'beacon' and lm['confirmed']):
+            # Confirmed only: fleet_s10 one wrong window box 0.9 m off the START (1 sighting)
+            # made it the marina's, Azure dropped it at 3 m and never found it again
+            if lm['confirmed'] and lm['kind'] in ('just', 'window', 'beacon'):
                 if math.dist(xy, p) < ZONE_M:
                     return True
         return False

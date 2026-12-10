@@ -220,3 +220,17 @@ def test_waits_while_the_other_boat_goes_round_the_target():
     w.ctx.peers = []                               # gone: round it and out
     task.start = lambda ctx: None
     check(w.run(seconds=300.0), w)
+
+
+def test_one_wrong_box_beside_the_start_does_not_make_it_the_marinas():
+    """fleet_s10: a window box seen once 0.9 m off the START; only confirmed ones count."""
+    task = SprintTask(CFG)
+    task.memory = {}
+    green = {'kind': 'indicator', 'color': 'green', 'confirmed': True, 'east': 0.0,
+             'north': 0.0}
+    window = {'kind': 'window', 'color': 'off', 'confirmed': False, 'east': 0.9,
+              'north': 0.0}
+    ctx = RunContext(now=0.0, boat_xy=(10.0, 0.0), heading=0.0, landmarks=[green, window])
+    assert not task._taken(ctx, (0.0, 0.0))
+    window['confirmed'] = True
+    assert task._taken(ctx, (0.0, 0.0))
