@@ -59,9 +59,9 @@ Son güncelleme: 3 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum:** fleet_s11 (iki tekne, tam plan; 14 Aralık: bölgeler yalnız onaylı
-      kayıtlardan, bulunan yer paylaşımı): Azure task2'yi bitiriyor mu, Marine logda "the other
-      boat found ..." diyor mu.
+- [ ] **Sıradaki oturum:** Task 2 Core Gazebo'da iki teknede çalışıyor (fleet_s11). Seçenekler:
+      paylaşımı ipuçsuz bir koşuda ölçmek; Task 2'nin süratini / çıkışını el kitabıyla
+      netleştirmek; sıradaki göreve (Task 4 / Task 5) geçmek.
 - [ ] Veri setine marinanın yalnız gösterge silindiri: etiketler `just_green`, `just_red`
       (koddaki adlar bunlar; başka ad verirsen söyle, `usv_core/classes.py` değişir).
 - [ ] 2027 el kitabı (1 Aralık'ta hâlâ yoktu) çıkınca `docs/roboboat-2027.md` §9'daki sorulara bakmak (ör. çadırda kendi

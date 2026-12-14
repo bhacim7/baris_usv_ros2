@@ -1458,6 +1458,14 @@ başlatan tekne yerini öbürüne bildirir, öbürü oraya önce bakar.
   bulamıyor (süre doluyor), paylaşımla marina 64 s'de, task2 ~95 s'de bitiyor.
 - `usv_interfaces` (NavStatus, Peer) değişti: derleme şart.
 
+**`fleet_s11` (14 Aralık; iki tekne, tam plan, paylaşımla):** Azure task1 90 s, marina 64 s,
+**task2 90,4 s, tamam**: lacivertin çevresinde 398° (5 m içinde), START'ın yanından çıktı (son
+konum START'a 3,2 m), temas yok; START'a 27. saniyede 5 m. Marine task1 93 s, marina 63 s,
+task2'ye 250 s'de başladı (Barış 285 s'de durdurdu). Marine Azure'un START'ını 186 s'de duydu
+(paylaşılan yer gerçeğe 0,85 m; task1 ve marina yerleri de geldi); START'a 28. saniyede 5 m (Azure
+27 s). Parkur ipucu zaten iyi olduğu için paylaşımın kazancı burada görünmüyor (beklenen); ipuçsuz
+bir koşuda ölçülebilir. En yakın geçişler (anten): START 1,5 m, kırmızı Polyform 2,2 m; temas yok.
+
 **Nesne tespiti nasıl çalışıyor (9 Aralık, Barış'a anlatıldı):** teknede YOLO modeli (Barış'ın veri
 setiyle eğitilmiş) kutu + sınıf adı verir, ZED derinliği ve GPS/pusula ile konum olur
 (`usv_core.detection`), `mapper` bunları haritada birleştirir (`world_map`: görüş sayısı, onay),
