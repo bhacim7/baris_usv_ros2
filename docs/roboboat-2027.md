@@ -920,6 +920,15 @@ kitabında bakılacak (§9).
   (test)" ile), varış raporu, yerinde durmanın Gazebo'da ölçülmesi (2 m / 4 m bandı tahmin).
 - Advanced/Disruptive (iki tekne birlikte rozet) 2027 protokolü ve rozet seviyeleri belli olunca.
 
+**Adım 11c, Parça 1 (14 Aralık, Barış: Task 5'e devam, önce Core iki teknede GCS'den):** son
+değişikliklerden (yalnız task1 sırayla, 5 m, marina / Task 2 beklemesi, yer paylaşımı) sonra
+rally'yi iki teknede uçtan uca, GCS arayüzünden denemek. GCS'ye eklendi: haritada sağ tık
+**"Judges' rally here (the GCS picks the boat)"** (tekneyi `allocation` seçer) ve **"Judges' rally
+here, both boats"** (aynı nokta iki tekneye: yol verme kuralı); seçilen nokta haritada kırmızı
+halka. Bakılacaklar: doğru tekne seçiliyor mu, görev bırakılıp noktaya gidiliyor mu, `arrived`
+raporu, kaldığı görevden devam, öbür tekneyle mesafe. Parça 2 (rozet iskeleti, Advanced /
+Disruptive) sonra.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

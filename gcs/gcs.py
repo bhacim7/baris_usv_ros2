@@ -685,6 +685,8 @@ class MapPanel(QtWidgets.QWidget):
     """
     # Sends index (1-5), lat, lon
     gps_selected = Signal(int, float, float, int)
+    # A judges' rally at a point picked on the map (simulation tests): lat, lon, both boats
+    rally_selected = Signal(float, float, bool)
 
     def __init__(self, image_path: str, north: float, south: float, west: float, east: float, parent=None):
         super().__init__(parent)
@@ -1361,6 +1363,13 @@ class MapPanel(QtWidgets.QWidget):
         header.setEnabled(False)
         menu.addSeparator()
 
+        # Judges' rally here (Task 5, as if from RoboCommand; simulation tests)
+        rally_one = menu.addAction("🚩 Judges' rally here (the GCS picks the boat)")
+        rally_one.triggered.connect(lambda: self.rally_selected.emit(lat, lon, False))
+        rally_both = menu.addAction("🚩 Judges' rally here, both boats")
+        rally_both.triggered.connect(lambda: self.rally_selected.emit(lat, lon, True))
+        menu.addSeparator()
+
         # --- USV 1 MENU ---
         menu_ida1 = menu.addMenu("🔴 For USV 1...")
 
@@ -1377,6 +1386,22 @@ class MapPanel(QtWidgets.QWidget):
             action_update.triggered.connect(lambda checked=False, m=i: self.gps_selected.emit(1, lat, lon, m))
 
         menu.exec(self.view.mapToGlobal(pos))
+
+    def show_rally(self, lat: float, lon: float):
+        """Mark the last judges' rally point on the map (a red ring, 5 m across)."""
+        p = self._scene_pos_from_latlon(lat, lon)
+        if p is None:
+            return
+        old = getattr(self, "_rally_item", None)
+        if old is not None:
+            self.scene.removeItem(old)
+        r = 6
+        item = QtWidgets.QGraphicsEllipseItem(p.x() - r, p.y() - r, 2 * r, 2 * r)
+        item.setPen(QtGui.QPen(QtGui.QColor("#ff1744"), 2))
+        item.setZValue(50)
+        item.setToolTip(f"Judges' rally {lat:.6f}, {lon:.6f}")
+        self.scene.addItem(item)
+        self._rally_item = item
 
     def _latlon_from_scene(self, px: float, py: float) -> tuple[float, float]:
         x_left = self._lon_to_x(self.west)
@@ -2411,6 +2436,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.map = MapPanel("roboboat.jpg", 27.381, 27.356, -82.455, -82.445)
 
         self.map.gps_selected.connect(self._on_map_gps_selected)
+        self.map.rally_selected.connect(self._judges_rally)
         vc.addWidget(self.map)
 
         # 3. Shared bottom (geofence, judges, course, UAV)
@@ -4110,6 +4136,16 @@ class MainWindow(QtWidgets.QMainWindow):
             lon = sum(p["lon"] for p in pts) / len(pts)
             task.update(lat=lat, lon=lon)
         self._assign_task(task)
+
+    def _judges_rally(self, lat, lon, both):
+        """A judges' rally at a point picked on the map: one boat (allocation) or both."""
+        task = {"task": "rally", "urgent": True, "lat": lat, "lon": lon}
+        if both:
+            for number in sorted(self._profiles):
+                self._assign_task(dict(task, boat=number))
+        else:
+            self._assign_task(task)
+        self.map.show_rally(lat, lon)
 
     def _robocommand_test_report(self):
         """Send one gate report for USV 1 at its last position (to check the path)."""
