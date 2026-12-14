@@ -45,6 +45,9 @@ GCS link (RoboBoat 2027 step 5a):
                                boat); talk to it with ws/tools/gcs_cli.py
     follow:=task1              (step 11b, with boats:=azure,marine) Marine waits until
                                Azure says task1 finished (its telemetry, kd), then starts
+    no_hints:=marine           these boats (comma list) get none of the course file's hints:
+                               they find each task themselves or from where the other boat
+                               found it (its telemetry, kf; decided 2026-12-14)
 
 Map measurements (phase 6 R1.6):
     survey:=true               no navigator; survey_drive drives the course's survey route
@@ -218,6 +221,11 @@ def setup(context):
             a = rng.uniform(0.0, 2.0 * math.pi)
             navigator_overrides[key] = (f'{ahead + float(hint_error) * math.cos(a):.2f},'
                                         f'{left + float(hint_error) * math.sin(a):.2f}')
+    # Boats without the hints: every hint key empty for them (no_hints:=)
+    no_hints = [b.strip() for b in LaunchConfiguration('no_hints').perform(context).split(',')
+                if b.strip()]
+    unhinted = {k: '' for k in navigator_overrides if k.startswith('roboboat.hint.')
+                or k.endswith(('.entry_hint', 'marina.hint', 'sprint.hint'))}
     follow = LaunchConfiguration('follow').perform(context).strip()
     if follow and LaunchConfiguration('link').perform(context).lower() != 'true':
         raise RuntimeError('follow:= needs link:=true: the boats hear each other over it')
@@ -275,6 +283,9 @@ def setup(context):
     # Gazebo's /clock, once for all boats (not in a namespace)
     ours = [Node(package='ros_gz_bridge', executable='parameter_bridge', name='clock_bridge',
                  arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock'], output='screen')]
+    if any(b not in names for b in no_hints):
+        raise RuntimeError(f'no_hints:={",".join(no_hints)}: not all of them are in this run '
+                           f'({",".join(names)})')
     for k, name in enumerate(names):
         profile = profiles[name]
         # Its Gazebo topics live under /usv_<boat>/ (make_course_world.py)
@@ -323,6 +334,7 @@ def setup(context):
                                          {'roboboat.start_after':
                                           f'{names[0]}:{follow}'
                                           if follow and name != names[0] else ''},
+                                         unhinted if name in no_hints else {},
                                          SIM_TIME],
                              respawn=True, respawn_delay=2.0))
         if link:
@@ -451,6 +463,9 @@ def generate_launch_description():
         DeclareLaunchArgument('channel_lookahead_m', default_value='',
                               description='RoboBoat: Pure Pursuit look-ahead through the '
                               'Task 2 channel (m); empty = navigator.yaml'),
+        DeclareLaunchArgument('no_hints', default_value='',
+                              description="RoboBoat: boats (comma list) without the course "
+                              "file's hints, e.g. marine"),
         DeclareLaunchArgument('hint_error_m', default_value='',
                               description="RoboBoat: move each of the course file's hints "
                               'this far in a random direction (seeded); empty = exact'),

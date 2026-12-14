@@ -1466,6 +1466,11 @@ task2'ye 250 s'de başladı (Barış 285 s'de durdurdu). Marine Azure'un START'�
 27 s). Parkur ipucu zaten iyi olduğu için paylaşımın kazancı burada görünmüyor (beklenen); ipuçsuz
 bir koşuda ölçülebilir. En yakın geçişler (anten): START 1,5 m, kırmızı Polyform 2,2 m; temas yok.
 
+**`no_hints:=marine` (14 Aralık):** launch'ta listelenen teknelere parkur dosyasının ipuçları
+(`entry_hint`, `marina.hint`, `sprint.hint`, `roboboat.hint.*`) boş verilir; görevleri kendisi ya da
+öbür teknenin paylaştığı yerden bulur. Paylaşımı ölçmek için: Azure ipuçlu (önden gider, yerleri
+bulup paylaşır), Marine ipuçsuz. Sıradaki koşu `fleet_s12`: layout 3, core, seed 3, GCS açık.
+
 **Nesne tespiti nasıl çalışıyor (9 Aralık, Barış'a anlatıldı):** teknede YOLO modeli (Barış'ın veri
 setiyle eğitilmiş) kutu + sınıf adı verir, ZED derinliği ve GPS/pusula ile konum olur
 (`usv_core.detection`), `mapper` bunları haritada birleştirir (`world_map`: görüş sayısı, onay),
