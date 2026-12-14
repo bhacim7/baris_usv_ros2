@@ -59,8 +59,8 @@ Son güncelleme: 3 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum:** Adım 11c Parça 1: rally_s3 (rally_s2'de marina hatası düzeltildi; GCS'den
-      haritadan rally: USV seçerek ve iki tekneye aynı nokta). Sonra Parça 2 (rozet iskeleti).
+- [ ] **Sıradaki oturum:** rally_s3 incelendi (rally çalıştı). Barış karar verecek: Task 1 EXIT
+      görülmeden arama noktası düzeltmesi, Task 2 haritası 3 m kayık; sonra Parça 2 (rozet iskeleti).
 - [ ] GCS sağ tık "For USV 2..." ne için kullanılacak? (Barış söyleyecek)
 - [ ] Veri setine marinanın yalnız gösterge silindiri: etiketler `just_green`, `just_red`
       (koddaki adlar bunlar; başka ad verirsen söyle, `usv_core/classes.py` değişir).

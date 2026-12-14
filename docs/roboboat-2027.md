@@ -944,6 +944,30 @@ GCS: rally menüsü "Judges' rally here..." altında: GCS seçsin / USV 1 / USV 
 "For USV 2..." (USV 1'inki gibi; ne için kullanılacağını Barış sonra söyleyecek), USV 2'nin hiç
 tanımlanmamış nokta etiketleri (`MISSION_TAGS_2`) eklendi.
 
+**`rally_s3` (14 Aralık), iki tekne, tam plan + 5 rally (GCS haritasından):**
+- **Rally (Task 5 Core) çalıştı.** Azure: 220 s (USV 1 seçildi; Task 2'deyken), 358 s ve 404 s
+  (iki tekneye; Azure HOME'dayken). Marine: 358 s ve 404 s (Task 2'deyken). Varış 11–15 s
+  (10–14 m'den), Azure'un ilki 24 s (27 m). Hepsi 16 s bekledi, noktaya en çok 2,0 m. Sonra kenara
+  konan göreve döndü (task2 ya da HOME). İki tekneye aynı nokta: biri noktada, öbürü 5,4–6,3 m
+  ötede bekledi (yol verme çalıştı). En yakın 4,7 m (434 s, ikisi aynı anda ayrılırken; 5 m
+  hedefin biraz altında, 4 m sınırının üstünde). `arrived` raporu bag'de yok, GCS'de görülmeli.
+- **Task 1:** Azure 99 s, yanlış 0, en yakın 0,81 m. **Marine 133 s, bir yanlış:** green_b'yi
+  sancağına alıp kuzeyinden geçti, sonra döndü ve doğru geçti. Sebep (kayıt yeniden oynatıldı):
+  Marine EXIT'i henüz görmemişti; geçiş, "bakılmamış suya bak" noktasını green_b'nin ötesine
+  (kuzeyine) koydu ve yol red_a'nın batısından dolaşıp green_b'nin yanlış tarafından gitti
+  (green_b'nin rengi 175 s'de biliniyordu; yol tek şamandıranın tarafına bakmıyor, kapı çiftine
+  bakıyor). Azure EXIT'i 74 s'de görmüştü. fleet_s12'deki Azure'un yeşilin solundan geçmesi de
+  aynı sebep olabilir (bakılacak).
+- **Marina:** ikisi de bölme 2, tek denemede; sapma ±0,07 m; Azure güverteye 0,23 m, Marine
+  0,55 m; temas yok. (rally_s2 düzeltmesinden sonra.)
+- **Task 2:** Azure ilk denemede hedefin etrafında 322° dönmüştü, rally kesti; dönünce Task 2
+  baştan (START'tan) başladı (karar: kenara konan görev baştan), 397° (1,1 tur) dönüp çıktı, HOME
+  349 s. Marine START'ın 4 m yanında Azure hedefteyken bekledi (bekleme kuralı çalıştı), sonra iki
+  rally kesti, bitmedi (koşu durduruldu). **Haritada Task 2 ~3 m kayık** (Azure: START ve mavi
+  hedef ~3 m kuzeyde; tekne konumu o anda gerçeğe 1,2 m): tur doğru çizildi ama gerçek mavi
+  şamandıraya gövde merkezinden 0,8 m kadar yaklaştı (temas yok). D8 sınırı (GPS kayarken
+  haritaya giren yer kayık kalır).
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
