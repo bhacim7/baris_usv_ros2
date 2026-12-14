@@ -68,6 +68,14 @@ STEADY_DPS = 40.0
 GONE_S = 2.5
 GONE_M = 8.0
 ENTRY_M = 8.0                 # a blue light this near the circled ENTRY is the ENTRY
+# The EXIT seen further than the map takes boxes (12 m): looked for there, not elsewhere.
+# rally_s3 (2026-12-14): Marine saw it at 17 m (65 boxes) and searched beyond green_b
+# instead, passing it on the wrong side; it was mapped only 40 s later
+FAR_M = 11.0
+FAR_SAME_M = 5.0              # far boxes this near each other are one light
+FAR_BOXES = 3                 # ... seen in this many frames
+FAR_ALPHA = 0.2
+FAR_THERE_M = 3.0             # there and still no EXIT: not it
 RING_MIN_M = 2.5              # the smallest lap, whatever stands near
 NEAR_LAP_M = 1.7              # room kept between the lap and another buoy's centre
 LAPS = 1.08                   # a whole turn and what the GPS drift may take off it
@@ -532,6 +540,9 @@ class SafePassage:
         self.look_at = None                   # the unseen point being gone to
         self.looked_at = None                 # when the coverage was last updated
         self.circled_exit = None
+        self.far = None                       # ((x, y), frames) of a far blue light
+        self.far_frame = None
+        self.far_gone = []                    # far places gone to with no EXIT there
         self.side = SideDrive(self.cfg, self._keep_off, self.drive_cfg, self.task.lookahead_m,
                               hold_m=HOLD_M)
         self.started = ctx.now
@@ -546,6 +557,7 @@ class SafePassage:
             [lm for lm in ctx.landmarks
              if lm['kind'] != 'beacon' or lm['id'] in self.placer.at], self.hint)
         self._keep_entry()
+        self._see_far(ctx)
         self._report(ctx)
         if self.looked_at is None or ctx.now - self.looked_at >= 0.2:
             self.looked_at = ctx.now
@@ -634,11 +646,17 @@ class SafePassage:
             self.ring = self._ring_for(self._at(goal), ctx)
             self.side.aim(self._at(goal), self.ring)
         else:
-            self._aim_unseen(ctx, self.memory.get('entry_xy') or self._start(ctx), field=True)
+            far = self._far_exit(ctx)
+            if far is not None:
+                self.side.aim(far)
+            else:
+                self._aim_unseen(ctx, self.memory.get('entry_xy') or self._start(ctx),
+                                 field=True)
         state, cmd = self._drive(ctx)
         if state == RUNNING or goal is None or self.view.way_out is None:
             return RUNNING, cmd
         self._enter(ctx, 'exit')
+        found_here(ctx, 'task1_exit', self._at(self.view.way_out))    # for the other boat
         self.circled_exit = self.view.way_out.landmark_id
         self.move = Circle(self.cfg, self._at(self.view.way_out), 'beacon', self.ring,
                            clockwise=False, laps=LAPS, drive=self.drive_cfg, avoid=True,
@@ -705,6 +723,50 @@ class SafePassage:
             if ctx.now - since < WAIT_S:
                 return True
         return False
+
+    def _see_far(self, ctx):
+        """Keep where a blue light is seen beyond the map's reach (not the ENTRY): self.far."""
+        if ctx.detections_time == self.far_frame or ctx.boat_xy is None:
+            return
+        self.far_frame = ctx.detections_time
+        entry = self.placer.at.get(self.entry_id) or self.memory.get('entry_xy')
+        for name, xy in detections_xy(ctx):
+            if name != 'beacon_blue' or math.dist(xy, ctx.boat_xy) <= FAR_M or \
+                    (entry is not None and math.dist(xy, entry) <= ENTRY_M) or \
+                    any(math.dist(xy, g) <= FAR_THERE_M for g in self.far_gone):
+                continue
+            if self.far is not None and math.dist(xy, self.far[0]) <= FAR_SAME_M:
+                at, n = self.far
+                self.far = ((at[0] + FAR_ALPHA * (xy[0] - at[0]),
+                             at[1] + FAR_ALPHA * (xy[1] - at[1])), n + 1)
+            elif self.far is None or self.far[1] < FAR_BOXES:
+                self.far = (xy, 1)
+
+    def _far_exit(self, ctx):
+        """
+        Return where to look for the EXIT the map does not have yet, or None.
+
+        A blue light seen far (_see_far), else where the other boat circled its EXIT; there
+        and no EXIT on the map: not it.
+        """
+        far = self.far[0] if self.far is not None and self.far[1] >= FAR_BOXES else None
+        if far is not None and math.dist(ctx.boat_xy, far) <= FAR_THERE_M:
+            self.far_gone.append(far)
+            self.far = far = None
+        mine = far is not None
+        if far is None:
+            far = peer_found(ctx, 'task1_exit')
+            if far is not None and math.dist(ctx.boat_xy, far) <= FAR_THERE_M:
+                self.far_gone.append(far)
+            if far is not None and any(math.dist(far, g) <= FAR_THERE_M for g in self.far_gone):
+                far = None
+        if far is None:
+            return None
+        if self.result.get('far') != ('seen' if mine else 'peer'):
+            self.result['far'] = 'seen' if mine else 'peer'
+            self.log('task1: a blue light far off, the EXIT perhaps: going to look' if mine
+                     else 'task1: looking for the EXIT where the other boat found it')
+        return far
 
     def _aim_unseen(self, ctx, centre, field=False):
         """Aim at water not looked at yet; field: on through the field, away from centre."""

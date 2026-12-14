@@ -22,6 +22,12 @@ Task 2, Emergency Response Sprint, Core (RoboBoat 2027, step 12).
   out     back past the START, START_PASS_M on its far side from the target (decided
           2026-12-09: the drawing comes back down that way); the sprint's clock stops
 
+Where the field is: the map's places moved by what the camera sees (`shift`). rally_s3
+(2026-12-14): Azure's map had Task 2 3 m off (mapped while the GPS drifted, D8); it went
+round the map's blue and came 0.8 m from the real one. The boxes of the START and of the
+target near their map places (CAMERA_M: one of each in the field) give the shift; the
+START, the target, the ring round it and the field's buoys go by it.
+
 Driven by side_path with every buoy an obstacle passed on either side (no colour rule
 here). To the target once it is on the map, and out, at sprint_share of the cruise PWM: the
 task is a sprint (the Primer: "with speed"; how it is scored is a handbook question).
@@ -33,8 +39,9 @@ tested (test/test_sprint_task.py).
 from dataclasses import dataclass
 import math
 
-from usv_core.roboboat_drive import (Circle, DriveTo, found_here, peer_found, peer_marks,
-                                     peer_near, seen_objects)
+from usv_core.roboboat_drive import (AVOID_RANGE_M, Circle, detections_xy, DriveTo,
+                                     found_here, OBSTACLE_RADIUS_M, peer_found, peer_marks,
+                                     peer_near, placed_objects, seen_objects)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.safe_passage_task import Coverage, SideDrive
 
@@ -49,6 +56,10 @@ MARINA_M = 5.0                # ... or this near where the boat docked (memory m
 FIX_M = 8.0                   # the point beside the START is fixed once this near it
 PEER_M = 5.0                  # the other boat this near the ring round the target: wait ...
 WAIT_M = 8.0                  # ... stopped, once this far out of the ring (decided 2026-12-10)
+CAMERA_M = 6.0                # a box of the START's or the target's class this near its place
+SHIFT_TAU_S = 1.0             # the shift follows the boxes this fast
+STEADY_DPS = 40.0             # turning faster, the heading lags and the boxes land aside
+START_CLASS = 'indicator_green'
 
 
 @dataclass(frozen=True)
@@ -82,8 +93,13 @@ class SprintTask:
         self.memory = ctx.memory
         self.cover = Coverage()
         self.look_at = None
-        self.start_xy = None          # the START (map)
+        self.start_map = None         # the START on the map
+        self.target_map = None
+        self.start_xy = None          # ... and where they are, by the camera (shift)
         self.target_xy = None
+        self.shift = (0.0, 0.0)
+        self._frame = None            # the last frame measured, (time, heading) then
+        self.placed = {}              # placed_objects' memory (the ring)
         self.sprint_from = None
         self.out_xy = None            # where the way out ends (fixed when it begins)
         self.in_xy = None             # beside the START going in (fixed FIX_M from it)
@@ -100,15 +116,17 @@ class SprintTask:
             return RUNNING, None
         self.cover.look(ctx.now, ctx.boat_xy, ctx.heading)
         # Until it goes round the target: a green taken before what is round it was seen
-        if self.start_xy is not None and self.phase in ('find', 'start', 'target') \
-                and self._taken(ctx, self.start_xy):
+        if self.start_map is not None and self.phase in ('find', 'start', 'target') \
+                and self._taken(ctx, self.start_map):
             self.log("task2: that green was the marina's or Task 1's, not the START")
-            self.start_xy = None
+            self.start_map = None
             found_here(ctx, 'task2', None)
             self._enter(ctx, 'find')
-        if self.start_xy is None or self.phase == 'find':
-            self.start_xy = self._start_buoy(ctx) or self.start_xy
-        self.target_xy = self._find_target(ctx) or self.target_xy
+        if self.start_map is None or self.phase == 'find':
+            self.start_map = self._start_buoy(ctx) or self.start_map
+        self.target_map = self._find_target(ctx) or self.target_map
+        self._measure(ctx)
+        self.start_xy, self.target_xy = self._moved(self.start_map), self._moved(self.target_map)
         return getattr(self, '_' + self.phase)(ctx)
 
     def take_reports(self):
@@ -160,7 +178,7 @@ class SprintTask:
             return RUNNING, cmd
         self.sprint_from = ctx.now
         self.result['start'] = round(ctx.now, 1)
-        found_here(ctx, 'task2', self.start_xy)          # for the other boat
+        found_here(ctx, 'task2', self.start_map)         # for the other boat
         self._enter(ctx, 'target')
         return RUNNING, None
 
@@ -170,7 +188,7 @@ class SprintTask:
         found = [lm for lm in ctx.landmarks if lm['confirmed'] and lm['kind'] == kind]
         if not found:
             return None
-        near = self.start_xy or ctx.boat_xy
+        near = self.start_map or ctx.boat_xy
         lm = min(found, key=lambda m: math.dist((m['east'], m['north']), near))
         return (lm['east'], lm['north'])
 
@@ -196,7 +214,7 @@ class SprintTask:
             self._enter(ctx, 'circle')
             self.move = Circle(self.cfg, self.target_xy, 'buoy_' + self.task.color,
                                self.task.ring_m, clockwise=self.task.clockwise, laps=LAPS,
-                               drive=self.drive_cfg, avoid=True)
+                               drive=self.drive_cfg, avoid=True, place=self._round)
             self.move.start(ctx)
             return RUNNING, None
         # Not seen yet: into the field, away from the START
@@ -291,12 +309,66 @@ class SprintTask:
         out = []
         for lm in ctx.landmarks:
             xy = (lm['east'], lm['north'])
-            if not lm['confirmed'] or (self.start_xy and math.dist(xy, self.start_xy) < 1.5):
+            if not lm['confirmed'] or (self.start_map and math.dist(xy, self.start_map) < 1.5):
                 continue
             if lm['kind'].startswith('buoy_') or lm['kind'] == 'indicator':
-                if math.dist(xy, self.start_xy or ctx.boat_xy) <= FIELD_M:
-                    out.append(xy)
+                if math.dist(xy, self.start_map or ctx.boat_xy) <= FIELD_M:
+                    out.append(self._moved(xy))
         return out
+
+    def _moved(self, xy):
+        """Return a map place of the field moved by the camera's shift."""
+        return None if xy is None else (xy[0] + self.shift[0], xy[1] + self.shift[1])
+
+    def _in_field(self, xy):
+        centre = self.start_map or self.target_map
+        return centre is not None and math.dist(xy, centre) <= FIELD_M
+
+    def _measure(self, ctx):
+        """
+        Move the shift towards what this frame's boxes of the START and the target say.
+
+        Each box nearest its place now within CAMERA_M; while turning fast, not at all.
+        """
+        frame = ctx.detections_time
+        if ctx.map_origin is None or ctx.now - frame > 0.5 or \
+                (self._frame is not None and frame == self._frame[0]):
+            return
+        last, self._frame = self._frame, (frame, ctx.heading)
+        if last is None or frame <= last[0]:
+            return
+        dt = min(0.5, frame - last[0])
+        if abs((ctx.heading - last[1] + 180.0) % 360.0 - 180.0) / dt > STEADY_DPS:
+            return
+        boxes = detections_xy(ctx)
+        offs = []
+        for place, name in ((self.start_map, START_CLASS),
+                            (self.target_map, 'buoy_' + self.task.color)):
+            if place is None:
+                continue
+            at = self._moved(place)
+            near = [xy for n, xy in boxes if n == name and math.dist(xy, at) <= CAMERA_M]
+            if near:
+                box = min(near, key=lambda xy: math.dist(xy, at))
+                offs.append((box[0] - place[0], box[1] - place[1]))
+        if not offs:
+            return
+        want = (sum(o[0] for o in offs) / len(offs), sum(o[1] for o in offs) / len(offs))
+        g = 1.0 - math.exp(-dt / SHIFT_TAU_S)
+        self.shift = (self.shift[0] + g * (want[0] - self.shift[0]),
+                      self.shift[1] + g * (want[1] - self.shift[1]))
+        if math.hypot(*self.shift) > 1.0 and 'shift_m' not in self.result:
+            self.log('task2: the field is off where the map has it, going by the camera')
+        self.result['shift_m'] = round(math.hypot(*self.shift), 1)
+
+    def _round(self, ctx):
+        """Return Circle's place(ctx): the target where the camera has it and the rest."""
+        reach = self.task.ring_m + AVOID_RANGE_M
+        others = [(xy, OBSTACLE_RADIUS_M.get(kind, 0.25))
+                  for kind, xy in placed_objects(ctx, self.shift, self.placed)
+                  if not kind.startswith('digit_')
+                  and 1.0 < math.dist(xy, self.target_xy) <= reach]
+        return self.target_xy, others
 
     def _along(self, ctx):
         """Return the unit direction from the START into the field, or None."""
@@ -365,13 +437,16 @@ class SprintTask:
         at speed everything (the follower cuts corners more: 18 of 80 within 0.5 m of the
         yellow on the way out).
         """
-        mine = [p for p in (self.start_xy, self.target_xy) if p is not None]
+        mine = [p for p in (self.start_map, self.target_map) if p is not None]
         fast = self.side.cruise_offset is not None
-        out = [((lm['east'], lm['north']),
-                'wide' if fast or any(math.dist((lm['east'], lm['north']), p) < 0.5
-                                      for p in mine) else 'object')
-               for lm in ctx.landmarks
-               if lm['confirmed'] and not lm['kind'].startswith('digit_')]
+        out = []
+        for lm in ctx.landmarks:
+            if not lm['confirmed'] or lm['kind'].startswith('digit_'):
+                continue
+            xy = (lm['east'], lm['north'])
+            wide = fast or any(math.dist(xy, p) < 0.5 for p in mine)
+            out.append((self._moved(xy) if self._in_field(xy) else xy,
+                        'wide' if wide else 'object'))
         placed = [('', xy) for xy, _ in out]
         out += [(xy, 'object') for _, xy in seen_objects(ctx, placed, self.seen)]
         return out + peer_marks(ctx)

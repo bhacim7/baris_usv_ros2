@@ -968,6 +968,21 @@ tanımlanmamış nokta etiketleri (`MISSION_TAGS_2`) eklendi.
   şamandıraya gövde merkezinden 0,8 m kadar yaklaştı (temas yok). D8 sınırı (GPS kayarken
   haritaya giren yer kayık kalır).
 
+**Düzeltmeler (14 Aralık, Barış: "1 ve 2'yi yapıp deneyelim"):**
+- **Task 1, EXIT uzakta görülünce:** yeniden oynatınca planlanan yollarda yanlış geçiş yoktu;
+  asıl sebep Marine'in EXIT'i 151 s'de 17,5 m'den, 175 s'de yine ~17 m'den görmesi (65 kutu),
+  ama haritanın yalnız 12 m içini alması: EXIT 189 s'ye kadar haritada yoktu ve tekne arama
+  noktasına (green_b'nin ötesi) gitti, dönerken green_b'yi yanlış yanda abeam geçti. Şimdi:
+  12 m'den (FAR_M 11) uzakta ENTRY olmayan bir mavi ışık 3 karede görülünce EXIT orada aranır
+  (yol kuralla planlanır; yaklaşınca harita alır). Yoksa öbür teknenin EXIT'i: EXIT turuna
+  başlayan tekne yerini `found['task1_exit']` ile paylaşır. Varıp EXIT yoksa o nokta bırakılır.
+  Kayıt yeniden oynatıldı: Marine 151,2 s'de EXIT'e yöneldi. Testler: uzak kameralı dünya
+  (Primer + iki rastgele alan), ENTRY / yakın kutu / varınca bırakma / öbür teknenin EXIT'i.
+- **Task 2, harita kayıkken:** kamera START'ın ve hedefin kutularını haritadaki yerlerinin
+  CAMERA_M (6 m) içinde gördükçe alanın kayması (`shift`) ölçülür; START, hedef, tur ve
+  alanın şamandıraları ona göre. Test: harita (-1, +3) m kayık; eski kod maviye çarpıyordu
+  (-0,18 m), yenisi gerçek hedefin etrafında, temas yok. Sırada `rally_s4`.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

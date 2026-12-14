@@ -252,3 +252,24 @@ def test_where_it_began_goes_to_the_other_boat_and_it_looks_there_first():
     alone = World(((-60.0, 0.0), 180.0), SprintTask(CFG), seed=2)
     alone.run()
     assert w2.task.result['start'] < alone.task.result.get('start', 1e9)
+
+
+class OffMap(World):
+    """The map's places all OFF_M away from the real ones (mapped while the GPS drifted, D8)."""
+
+    OFF_M = (-1.0, 3.0)
+
+    def look(self):
+        super().look()
+        e, n = self.OFF_M
+        self.ctx.landmarks = [dict(lm, east=lm['east'] + e, north=lm['north'] + n)
+                              for lm in self.ctx.landmarks]
+
+
+@pytest.mark.parametrize('seed', [1, 2])
+def test_the_field_off_on_the_map_it_goes_round_the_real_target(seed):
+    """rally_s3: Task 2 3 m off on Azure's map, round the map's blue, 0.8 m from the real one."""
+    task = SprintTask(CFG, SprintConfig(hint=hint_for(AFTER_MARINA, START)))
+    w = OffMap(AFTER_MARINA, task, seed=seed)
+    check(w.run(), w)
+    assert task.result['shift_m'] > 2.0

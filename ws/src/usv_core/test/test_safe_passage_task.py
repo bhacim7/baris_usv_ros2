@@ -349,3 +349,58 @@ def test_a_new_plan_round_the_other_side_is_taken_only_if_much_shorter(up, more,
     assert (rest is not None) == held
     if held:
         assert rest == side.poses
+
+
+class FarCamera(World):
+    """The camera also boxes the blue lights 12-20 m off, which the map does not take."""
+
+    def look(self, dt, rate):
+        super().look(dt, rate)
+        ctx = self.ctx
+        for xy, role in self.buoys:
+            d = math.dist(xy, self.xy)
+            off = (math.degrees(math.atan2(xy[0] - self.xy[0], xy[1] - self.xy[1]))
+                   - ctx.heading + 180.0) % 360.0 - 180.0
+            if role in ('entry', 'exit') and 12.0 < d <= 20.0 and abs(off) <= 55.0:
+                lat, lon = latlon(xy[0] + self.off[0], xy[1] + self.off[1], *ORIGIN)
+                ctx.detections.append({'class_name': 'beacon_blue', 'position_ok': True,
+                                       'lat': lat, 'lon': lon})
+
+
+@pytest.mark.parametrize('buoys, start', [(PRIMER, PRIMER_START)] +
+                         [(FIELDS[k], FIELD_START) for k in sorted(FIELDS)])
+def test_the_exit_seen_far_off_is_where_it_looks(buoys, start):
+    """rally_s3: Marine saw the EXIT at 17 m, searched beyond green_b, passed it wrong."""
+    w = FarCamera(buoys, start, SafePassage(CFG, SafePassageConfig(entry_hint=(11.0, 0.0))))
+    check(w.run(), w)
+    exit_xy = [xy for xy, role in buoys if role == 'exit'][0]
+    assert math.dist(w.ctx.memory['found']['task1_exit'], exit_xy) < 1.0   # for the other boat
+
+
+def test_the_far_light_and_the_other_boats_exit():
+    task = SafePassage(CFG)
+    ctx = RunContext(now=0.0, boat_xy=(0.0, 0.0), heading=0.0, map_origin=ORIGIN,
+                     memory={})
+    task.start(ctx)
+    task.memory['entry_xy'] = (0.0, -5.0)
+    peer_exit = (10.0, 20.0)
+    ctx.peers = [{'found': {'task1_exit': peer_exit}}]
+    assert task._far_exit(ctx) == peer_exit           # nothing seen: the other boat's
+
+    def frame(t, *places):
+        ctx.now = ctx.detections_time = t
+        ctx.detections = [{'class_name': 'beacon_blue', 'position_ok': True,
+                           'lat': latlon(*p, *ORIGIN)[0], 'lon': latlon(*p, *ORIGIN)[1]}
+                          for p in places]
+        task._see_far(ctx)
+
+    frame(0.1, (0.0, -12.0))                           # by the ENTRY, behind: not it
+    frame(0.2, (5.0, 5.0))                             # within the map's reach: not far
+    assert task.far is None
+    for k in range(3):
+        frame(0.3 + 0.1 * k, (2.0, 16.0))
+    assert math.dist(task._far_exit(ctx), (2.0, 16.0)) < 0.1     # its own, seen, first
+    ctx.boat_xy = (2.0, 14.0)                          # there and no EXIT on the map
+    assert task._far_exit(ctx) == peer_exit
+    ctx.boat_xy = (10.0, 18.5)
+    assert task._far_exit(ctx) is None                 # nor there
