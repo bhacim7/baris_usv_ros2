@@ -108,7 +108,7 @@ class MarinaTask:
         self.memory = ctx.memory
         self.placer = Placer(MARINA_KINDS, consensus=True, forget=False,
                              colored=('indicator', 'just'))
-        self.back = None              # the chosen bay's back from the boat's fix (east, north)
+        self.back = None              # the chosen bay's back as measured (map place)
         self.scan = None              # (since when, which way)
         self._frame_at = None
         self.cover = Coverage()
@@ -388,7 +388,7 @@ class MarinaTask:
         """Return the chosen bay's back: measured from the boat if it has been, else the map's."""
         if self.back is None or ctx is None:
             return self._map_back()
-        return (ctx.boat_xy[0] + self.back[0], ctx.boat_xy[1] + self.back[1])
+        return self.back
 
     def _on_line(self, ctx, out_m):
         b, o = self._back_now(ctx), self.view.out
@@ -406,8 +406,10 @@ class MarinaTask:
 
         Its indicator, or its building's two windows (their middle is the bay's centre
         line); boxes within BAY_MATCH_M of where the bay's back is now thought to be.
-        Between frames self.back stays fixed relative to the fix: the fix moves with the
-        boat, the drift in it is the same for the boat and the boxes.
+        Kept as a place (the boxes are placed from the same fix as the boat, so a slow drift
+        is in both). It was kept as an offset from the boat, which moved it with the boat:
+        rally_s2 (2026-12-14) backing out for a retry the camera lost the bay and the
+        approach's goal ran ahead of Azure, 30 m to the shore.
 
         Only a green indicator is the chosen bay's (a free bay is green): fleet_s5
         (2026-12-03) the nearest indicator box was the red neighbour's and Azure docked
@@ -440,13 +442,12 @@ class MarinaTask:
                 seen = min(pairs, key=lambda p: math.dist(p, now))
         if seen is None:
             return
-        rel = (seen[0] - ctx.boat_xy[0], seen[1] - ctx.boat_xy[1])
         if self.back is None:
-            self.back = rel
+            self.back = seen
             self.result['measured'] = True
         else:
-            self.back = (self.back[0] + BAY_ALPHA * (rel[0] - self.back[0]),
-                         self.back[1] + BAY_ALPHA * (rel[1] - self.back[1]))
+            self.back = (self.back[0] + BAY_ALPHA * (seen[0] - self.back[0]),
+                         self.back[1] + BAY_ALPHA * (seen[1] - self.back[1]))
 
     def _centre(self, ctx):
         h = math.radians(ctx.heading)

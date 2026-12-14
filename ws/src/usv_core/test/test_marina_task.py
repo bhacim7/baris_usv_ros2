@@ -221,6 +221,15 @@ def test_where_it_docked_goes_to_the_other_boat_and_it_looks_there_first():
     check(w2.run(), w2)
 
 
+def test_the_bay_measured_stays_where_it_is_when_the_boat_moves():
+    """rally_s2: kept as an offset from the boat, the approach after a retry ran to the shore."""
+    w = World(((0.0, -10.0), 0.0), MarinaTask(CFG))
+    w.run(stop=lambda w: w.task.phase == 'dock' and w.task.back is not None)
+    before = w.task._entry(w.ctx)
+    w.ctx.boat_xy = (w.ctx.boat_xy[0] + 10.0, w.ctx.boat_xy[1] - 5.0)   # no frame since
+    assert math.dist(w.task._entry(w.ctx), before) < 1e-9
+
+
 def test_told_to_leave_going_in_it_backs_out_and_starts_over():
     """An urgent rally before it has docked: out of the bay first (decided 12-02), find."""
     w = World(((0.0, -10.0), 0.0), MarinaTask(CFG, MarinaConfig()))

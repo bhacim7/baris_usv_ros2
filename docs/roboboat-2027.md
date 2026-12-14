@@ -929,6 +929,21 @@ halka. Bakılacaklar: doğru tekne seçiliyor mu, görev bırakılıp noktaya gi
 raporu, kaldığı görevden devam, öbür tekneyle mesafe. Parça 2 (rozet iskeleti, Advanced /
 Disruptive) sonra.
 
+**`rally_s2` (14 Aralık):** Azure task1 100 s, marina 96,6 s (bitmedi), Marine task1 91 s, marinada
+durduruldu; rally denenemedi. **Azure marinadan kıyıya gitti:** bölme 2'ye girerken (152 s) çizgiden
+2,04 m kaydı, geri çıktı (retry); yeniden yaklaşırken kamera bölmeyi görmedi ve yaklaşma hedefi
+tekneyle birlikte kaydı (her an teknenin ~5 m güneydoğusu), Azure onu 30 m kıyıya kadar kovaladı;
+Barış'ın rally'si gelince durdu. Sebep `marina_task`: ölçülen bölme (`self.back`) teknenin o anki
+konumuna göre fark olarak saklanıp her adım teknenin yeni konumuna ekleniyordu; kamera gördükçe
+tazelendiği için yanaşırken görünmüyordu. **Düzeltme:** haritada sabit nokta olarak saklanıyor.
+Kayıt görev koduna yeniden oynatıldı (açık döngü): hedef sabit kaldı, yaklaşma → hizalanma →
+yanaşma. Test: ölçümden sonra tekne kayınca hedef yerinde (düzeltmeden önce kalıyordu). Haritada
+ayrıca marina göstergelerinin bir kopyası (1,7 m, dört onaylı) ve iki komşunun renk değiştirmesi
+vardı (bölme haritada 2,5 m kayık; görev kameradaki yeşile göre düzeltti); ayrıca bakılacak.
+GCS: rally menüsü "Judges' rally here..." altında: GCS seçsin / USV 1 / USV 2 / ikisi; sağ tıkta
+"For USV 2..." (USV 1'inki gibi; ne için kullanılacağını Barış sonra söyleyecek), USV 2'nin hiç
+tanımlanmamış nokta etiketleri (`MISSION_TAGS_2`) eklendi.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

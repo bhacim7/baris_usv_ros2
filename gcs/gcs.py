@@ -685,8 +685,9 @@ class MapPanel(QtWidgets.QWidget):
     """
     # Sends index (1-5), lat, lon
     gps_selected = Signal(int, float, float, int)
-    # A judges' rally at a point picked on the map (simulation tests): lat, lon, both boats
-    rally_selected = Signal(float, float, bool)
+    # A judges' rally at a point picked on the map (simulation tests): lat, lon, to whom
+    # (0: the GCS picks the boat, 1 / 2: that USV, -1: both)
+    rally_selected = Signal(float, float, int)
 
     def __init__(self, image_path: str, north: float, south: float, west: float, east: float, parent=None):
         super().__init__(parent)
@@ -1364,10 +1365,12 @@ class MapPanel(QtWidgets.QWidget):
         menu.addSeparator()
 
         # Judges' rally here (Task 5, as if from RoboCommand; simulation tests)
-        rally_one = menu.addAction("🚩 Judges' rally here (the GCS picks the boat)")
-        rally_one.triggered.connect(lambda: self.rally_selected.emit(lat, lon, False))
-        rally_both = menu.addAction("🚩 Judges' rally here, both boats")
-        rally_both.triggered.connect(lambda: self.rally_selected.emit(lat, lon, True))
+        menu_rally = menu.addMenu("🚩 Judges' rally here...")
+        for text, to in (("The GCS picks the boat", 0), ("USV 1", 1), ("USV 2", 2),
+                         ("Both boats (the same point)", -1)):
+            action = menu_rally.addAction(text)
+            action.triggered.connect(lambda checked=False, to=to:
+                                     self.rally_selected.emit(lat, lon, to))
         menu.addSeparator()
 
         # --- USV 1 MENU ---
@@ -1384,6 +1387,15 @@ class MapPanel(QtWidgets.QWidget):
             action_update = menu_ida1.addAction(f"✏️ Change point {i + 1}")
             # m=i captures i inside the lambda (Python closure trick)
             action_update.triggered.connect(lambda checked=False, m=i: self.gps_selected.emit(1, lat, lon, m))
+
+        # --- USV 2 MENU (the same; what it is for comes later) ---
+        menu_ida2 = menu.addMenu("🔵 For USV 2...")
+        action_add2 = menu_ida2.addAction("➕ Add to the end of the list")
+        action_add2.triggered.connect(lambda: self.gps_selected.emit(2, lat, lon, -1))
+        menu_ida2.addSeparator()
+        for i in range(len(self.cached_pts_2)):
+            action_update = menu_ida2.addAction(f"✏️ Change point {i + 1}")
+            action_update.triggered.connect(lambda checked=False, m=i: self.gps_selected.emit(2, lat, lon, m))
 
         menu.exec(self.view.mapToGlobal(pos))
 
@@ -2197,6 +2209,8 @@ class MainWindow(QtWidgets.QMainWindow):
             "TASK3_LEFT",
             "DOCKING"
         ]
+        # USV 2's list had no labels (its points were never set from the map): the same names
+        self.MISSION_TAGS_2 = list(self.MISSION_TAGS_1)
 
 
         # Style sheet (STRONGER, BRIGHT WHITE)
@@ -4137,12 +4151,14 @@ class MainWindow(QtWidgets.QMainWindow):
             task.update(lat=lat, lon=lon)
         self._assign_task(task)
 
-    def _judges_rally(self, lat, lon, both):
-        """A judges' rally at a point picked on the map: one boat (allocation) or both."""
+    def _judges_rally(self, lat, lon, to):
+        """A judges' rally at a point picked on the map: 0 allocation, 1 / 2 that USV, -1 both."""
         task = {"task": "rally", "urgent": True, "lat": lat, "lon": lon}
-        if both:
+        if to == -1:
             for number in sorted(self._profiles):
                 self._assign_task(dict(task, boat=number))
+        elif to:
+            self._assign_task(dict(task, boat=to))   # as if RoboCommand named the boat
         else:
             self._assign_task(task)
         self.map.show_rally(lat, lon)
