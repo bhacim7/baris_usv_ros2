@@ -1432,6 +1432,32 @@ olduğu için). Temas yok, en yakın 5,0 m.
 - Testler (host): usv_core 580, usv_sim 100, navigator_io 19 geçti. Ayrıca `test_course` iki eski
   eksik: parkura `sprint.hint` eklenmişti (9 Aralık) ama testte ve `roboboat_2027_far`'da yoktu.
 
+**`fleet_s10` (10 Aralık; iki tekne, tam plan):** Azure task1 142 s, marina 65,5 s, task2 bitmedi;
+Marine task1 110 s, marina 70 s, task2 87 s, eve döndü. Temas yok, en yakın 8,2 m. Marine,
+Azure task2'deyken beklemeden başladı (bekleme kuralı çalıştı).
+- **Azure START'ı bıraktı:** START'ı marinaya giderken 156 s'de onaylamıştı (49 görüş, 0,1 m);
+  task2'de doğrudan oraya gitti (240 s'de 3,3 m). Yanından geçerken kamera taklidi START'ın 0,9 m
+  yanında **bir kerelik yanlış `window` kutusu** verdi; bölge kuralı onaysız kayıtları da saydığı için
+  START'ı "marinanın" sayıp bıraktı, kopyası da aynı sebeple reddedildi, bulamadan dolaştı.
+  **Düzeltme (commitli):** bölgeler yalnız onaylı `just` / `window` / `beacon` kayıtlarından.
+- **Marine START'ı** ilk kez 349 s'de, task2'ye başladıktan sonra ipucu noktasına giderken onayladı
+  (marinaya giderken uzaktan geçti); doğrudan gitmesinin sebebi parkurdaki ipucu.
+
+**Bulunan görev yerini öbür tekneye bildirme (14 Aralık, Barış'ın önerisi):** bir görevi orada
+başlatan tekne yerini öbürüne bildirir, öbürü oraya önce bakar.
+- **Ne:** yalnız yer (renkler değişebilir), ipucu olarak; alan tekne kendi kamerasıyla doğrular
+  (START bölge kuralları aynen). task1: girişin çevresinden dönünce ENTRY'nin yeri; marina:
+  yanaşınca bölmelerin `before_m` (4 m) önü (parkur ipucunun yeri); task2: START'ın yanından
+  geçince (sürat saati başlarken) START; START sonradan bırakılırsa geri çekilir.
+- **Nasıl:** görev `memory['found'][görev] = xy` (`roboboat_drive.found_here`); navigator enlem-
+  boylama çevirip `NavStatus.found` ('task@lat,lon'); telemetry_bridge pakette `kf`; öbür teknede
+  `Peers.take` -> `Peer.found` -> navigator -> `ctx.peers[...]['found']` (kendi haritasında);
+  görevler `peer_found(ctx, görev)` varsa ipucu yerine onu kullanır (logda "the other boat found
+  ...").
+- **Test:** paket gidip geliyor; ipucusuz ve uzaktan başlayan tekne yalnızken marinayı da START'ı da
+  bulamıyor (süre doluyor), paylaşımla marina 64 s'de, task2 ~95 s'de bitiyor.
+- `usv_interfaces` (NavStatus, Peer) değişti: derleme şart.
+
 **Nesne tespiti nasıl çalışıyor (9 Aralık, Barış'a anlatıldı):** teknede YOLO modeli (Barış'ın veri
 setiyle eğitilmiş) kutu + sınıf adı verir, ZED derinliği ve GPS/pusula ile konum olur
 (`usv_core.detection`), `mapper` bunları haritada birleştirir (`world_map`: görüş sayısı, onay),

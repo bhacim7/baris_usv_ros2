@@ -56,6 +56,7 @@ from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import NavSatFix
 from std_msgs.msg import Float32, Int8
 from std_srvs.srv import SetBool, Trigger
+from usv_core.gcs_link import found_text, parse_found
 from usv_core.mixer import NEUTRAL
 from usv_core.mission import competition_factories, MissionManager, Request
 from usv_core.mission_tasks import factories as mission_task_factories
@@ -237,7 +238,8 @@ class NavigatorNode(Node):
     def on_peer(self, msg):
         self.nav.peers[msg.number] = {'name': msg.name, 'number': msg.number,
                                       'lat': msg.latitude, 'lon': msg.longitude,
-                                      'task': msg.task, 'heard': self.now_s()}
+                                      'task': msg.task, 'heard': self.now_s(),
+                                      'found': parse_found(msg.found)}
         m = self.nav.run
         if not m.waiting:
             return
@@ -340,6 +342,7 @@ class NavigatorNode(Node):
         if self.roboboat:
             msg.task_queue = [str(t) for t in self.nav.upcoming()]
             msg.tasks_done = [str(t) for t in self.nav.finished()]
+            msg.found = found_text(self.nav.found())
         msg.manual = bool(self.nav.manual)
         msg.mission_active = bool(self.nav.mission_active)
         msg.emergency = bool(self.nav.emergency.active)

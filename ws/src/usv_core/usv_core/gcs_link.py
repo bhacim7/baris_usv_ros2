@@ -341,6 +341,9 @@ def telemetry(state, boat, q, aq):
         'kq': '>'.join(str(t) for t in state.get('task_queue', ()))[:48],
         # 2027 step 12: what the boat has finished with; the other boat may wait for it
         'kd': '>'.join(str(t) for t in state.get('tasks_done', ()))[:48],
+        # 2027 (decided 2026-12-14): where it found a task and began it, 'task@lat,lon'
+        # each: the other boat looks there first (found_text / parse_found)
+        'kf': '>'.join(str(t) for t in state.get('found', ())),
     }
 
 
@@ -373,14 +376,34 @@ def _tasks(text):
     return [t for t in str(text or '').split('>') if t]
 
 
+def found_text(found):
+    """Return ['task@lat,lon'] of {task: (lat, lon)}, 7 decimals (1 cm), by task."""
+    return [f'{t}@{lat:.7f},{lon:.7f}' for t, (lat, lon) in sorted(found.items())]
+
+
+def parse_found(items):
+    """Return {task: (lat, lon)} of ['task@lat,lon'] (found_text); bad entries left out."""
+    out = {}
+    for item in items or ():
+        task, at, place = str(item).partition('@')
+        lat, comma, lon = place.partition(',')
+        try:
+            if task and at and comma:
+                out[task] = (float(lat), float(lon))
+        except ValueError:
+            continue
+    return out
+
+
 class Peers:
     """
     The other boats, from their telemetry: where each is, what it does, what it finished.
 
     take(packet, now) returns the boat's state when the packet is another boat's telemetry
     newer than the last one (both links bring it: NewestFilter), else None. The state:
-    number, name, lat, lon, heading, task, done (list), left (list), heard (time) and
-    new_done: the tasks it finished since its last packet (logged once, on both sides).
+    number, name, lat, lon, heading, task, done (list), left (list), heard (time), found
+    (['task@lat,lon'], parse_found) and new_done: the tasks it finished since its last
+    packet (logged once, on both sides).
     """
 
     def __init__(self, own, names=None):
@@ -406,6 +429,7 @@ class Peers:
                  'heading': _r(pkt.get('h'), 1),
                  'task': TASK_NAMES.get(task, str(task)) if isinstance(task, int) else str(task),
                  'done': done, 'left': _tasks(pkt.get('kq')), 'heard': now,
+                 'found': _tasks(pkt.get('kf')),
                  'new_done': [t for t in done if t not in prev.get('done', ())]}
         self.boats[number] = state
         return state

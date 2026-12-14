@@ -208,6 +208,19 @@ def test_from_far_off_as_after_task1():
     check(state, w)
 
 
+def test_where_it_docked_goes_to_the_other_boat_and_it_looks_there_first():
+    """Decided 2026-12-14: before_m before the bays (the course hint's place) is noted."""
+    state, w = run(((0.0, -10.0), 0.0))
+    check(state, w)
+    found = w.ctx.memory['found']['marina']
+    assert math.dist(found, (0.0, -MarinaConfig().before_m)) < 1.0
+    # The other boat, 55 m off and no hint (from_far_off needs one): there first
+    w2 = World(((-40.0, -40.0), 140.0), MarinaTask(CFG))
+    w2.ctx.peers = [{'name': 'azure', 'number': 1, 'xy': None, 'age_s': 99.0,
+                     'found': {'marina': found}}]
+    check(w2.run(), w2)
+
+
 def test_told_to_leave_going_in_it_backs_out_and_starts_over():
     """An urgent rally before it has docked: out of the bay first (decided 12-02), find."""
     w = World(((0.0, -10.0), 0.0), MarinaTask(CFG, MarinaConfig()))

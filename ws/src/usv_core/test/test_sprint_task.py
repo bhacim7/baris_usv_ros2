@@ -234,3 +234,21 @@ def test_one_wrong_box_beside_the_start_does_not_make_it_the_marinas():
     assert not task._taken(ctx, (0.0, 0.0))
     window['confirmed'] = True
     assert task._taken(ctx, (0.0, 0.0))
+
+
+def test_where_it_began_goes_to_the_other_boat_and_it_looks_there_first():
+    """Decided 2026-12-14: the START it began at is noted; the other boat goes there."""
+    task = SprintTask(CFG, SprintConfig(hint=hint_for(AFTER_MARINA, START)))
+    w = World(AFTER_MARINA, task)
+    check(w.run(), w)
+    found = w.ctx.memory['found']['task2']
+    assert math.dist(found, START) < 1.0
+    # The other boat, no hint of its own, from where the course hint would not take it
+    other = SprintTask(CFG)
+    w2 = World(((-60.0, 0.0), 180.0), other, seed=2)
+    w2.ctx.peers = [{'name': 'azure', 'number': 1, 'xy': None, 'age_s': 99.0,
+                     'found': {'task2': found}}]
+    check(w2.run(), w2)
+    alone = World(((-60.0, 0.0), 180.0), SprintTask(CFG), seed=2)
+    alone.run()
+    assert w2.task.result['start'] < alone.task.result.get('start', 1e9)

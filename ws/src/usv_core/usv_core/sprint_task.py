@@ -33,7 +33,8 @@ tested (test/test_sprint_task.py).
 from dataclasses import dataclass
 import math
 
-from usv_core.roboboat_drive import Circle, DriveTo, peer_marks, peer_near, seen_objects
+from usv_core.roboboat_drive import (Circle, DriveTo, found_here, peer_found, peer_marks,
+                                     peer_near, seen_objects)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.safe_passage_task import Coverage, SideDrive
 
@@ -103,6 +104,7 @@ class SprintTask:
                 and self._taken(ctx, self.start_xy):
             self.log("task2: that green was the marina's or Task 1's, not the START")
             self.start_xy = None
+            found_here(ctx, 'task2', None)
             self._enter(ctx, 'find')
         if self.start_xy is None or self.phase == 'find':
             self.start_xy = self._start_buoy(ctx) or self.start_xy
@@ -158,6 +160,7 @@ class SprintTask:
             return RUNNING, cmd
         self.sprint_from = ctx.now
         self.result['start'] = round(ctx.now, 1)
+        found_here(ctx, 'task2', self.start_xy)          # for the other boat
         self._enter(ctx, 'target')
         return RUNNING, None
 
@@ -335,6 +338,12 @@ class SprintTask:
                 self.start_xy[1] + k * side[1] - OUT_PAST_M * along[1])
 
     def _hint(self, ctx):
+        peer = peer_found(ctx, 'task2')           # the other boat's START: there first
+        if peer is not None:
+            if self.memory.get('task2_hint') != peer:
+                self.log('task2: the other boat found the START, looking there first')
+            self.memory['task2_hint'] = peer
+            return peer
         if 'task2_hint' not in self.memory:
             self.memory['task2_hint'] = None
             start = self.memory.get('start_xy') or ctx.boat_xy

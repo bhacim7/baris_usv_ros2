@@ -284,3 +284,16 @@ def test_the_other_boats_telemetry_is_the_message():
     # A boat not in the list still shows; a 2026 task code comes back as its name
     other = peers.take(gcs_link.telemetry({'task': 'T3_START'}, 3, 0, -1), now=1.2)
     assert other['name'] == 'boat3' and other['task'] == 'T3_START'
+
+
+def test_where_a_task_was_found_goes_to_the_other_boat():
+    """Decided 2026-12-14: the boat that found a task tells the other where ('kf')."""
+    found = {'task2': (27.3737758, -82.4530894), 'marina': (27.3741, -82.4529)}
+    text = gcs_link.found_text(found)
+    assert text == ['marina@27.3741000,-82.4529000', 'task2@27.3737758,-82.4530894']
+    pkt = gcs_link.telemetry({'found': text}, 1, 3, -1)
+    got = gcs_link.Peers(own=2).take(pkt, now=0.0)
+    assert gcs_link.parse_found(got['found']) == found
+    assert gcs_link.telemetry({}, 1, 0, -1)['kf'] == ''
+    assert gcs_link.parse_found(['task2@x,1', 'bad', '@1,2', 'task1@1.5,2']) == \
+        {'task1': (1.5, 2.0)}

@@ -143,7 +143,8 @@ class TelemetryBridge(Node):
                           advised_course=m.advised_course_deg, angle_error=m.angle_error_deg,
                           control_error=m.control_error_deg, target_color=m.target_color,
                           target_color_source=m.target_color_source,
-                          task_queue=list(m.task_queue), tasks_done=list(m.tasks_done))
+                          task_queue=list(m.task_queue), tasks_done=list(m.tasks_done),
+                          found=list(m.found))
         new = [t for t in m.tasks_done if t not in self.told]
         if new and self.peers.names:
             self.get_logger().info(f'IVC: telling the other boats {", ".join(new)} finished')
@@ -180,7 +181,7 @@ class TelemetryBridge(Node):
         msg = Peer(number=peer['number'], name=peer['name'], link=link,
                    latitude=float(peer['lat']), longitude=float(peer['lon']),
                    heading_deg=float(peer['heading']), task=peer['task'],
-                   tasks_done=peer['done'], task_queue=peer['left'])
+                   tasks_done=peer['done'], task_queue=peer['left'], found=peer['found'])
         msg.header.stamp = self.get_clock().now().to_msg()
         self.peer_pub.publish(msg)
 

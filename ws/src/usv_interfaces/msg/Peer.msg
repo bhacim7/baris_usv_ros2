@@ -10,3 +10,4 @@ float32 heading_deg
 string task                         # what it does now
 string[] tasks_done                 # what it has finished with (done or skipped), in order
 string[] task_queue                 # what it still has to do
+string[] found                      # where it found a task and began it: 'task@lat,lon'

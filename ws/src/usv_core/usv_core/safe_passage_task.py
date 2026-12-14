@@ -29,8 +29,8 @@ import math
 
 from usv_core import safe_passage, side_path
 from usv_core.classes import INDICATOR_COLOR, JUST_COLOR
-from usv_core.roboboat_drive import (BACK_PWM, Circle, detections_xy, DriveTo, Move,
-                                     peer_marks)
+from usv_core.roboboat_drive import (BACK_PWM, Circle, detections_xy, DriveTo, found_here,
+                                     Move, peer_found, peer_marks)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.world_map import kind_of
 
@@ -619,6 +619,7 @@ class SafePassage:
         # Held four times on the way round: go on, the rest of the task still counts
         self.memory['entry_circled'] = True
         self.memory['entry_xy'] = self.move.target
+        found_here(ctx, 'task1', self.move.target)      # for the other boat
         self._enter(ctx, 'transit')
         return RUNNING, None
 
@@ -801,6 +802,10 @@ class SafePassage:
                 self.memory['hint'] = (e + ahead * math.sin(h) - left * math.cos(h),
                                        n + ahead * math.cos(h) + left * math.sin(h))
             self.hint = self.memory['hint']
+        peer = peer_found(ctx, 'task1')           # the other boat's ENTRY: looked at first
+        if peer is not None and self.hint != peer:
+            self.log('task1: the other boat found the ENTRY, looking there first')
+            self.hint = peer
 
     def _note(self, ctx, event):
         self.log(f'task1: {event}')

@@ -273,6 +273,30 @@ def peer_marks(ctx):
     return [(xy, 'boat') for xy in peer_places(ctx)]
 
 
+def peer_found(ctx, task):
+    """
+    Return where another boat found task and began it (its telemetry), or None.
+
+    Decided 2026-12-14 (Baris): the boat that finds a task first tells the other, which
+    looks there first; only the place (colours may change), so it is a hint the task checks
+    with its own camera. Any time heard (it does not move): the last one said.
+    """
+    for p in getattr(ctx, 'peers', None) or ():
+        xy = (p.get('found') or {}).get(task)
+        if xy is not None:
+            return xy
+    return None
+
+
+def found_here(ctx, task, xy):
+    """Note in the run's memory where task was found and begun (None: take it back)."""
+    found = ctx.memory.setdefault('found', {})
+    if xy is None:
+        found.pop(task, None)
+    else:
+        found[task] = (round(xy[0], 2), round(xy[1], 2))
+
+
 def peer_near(ctx, xy, radius_m):
     """Return the nearest other boat heard lately within radius_m of xy, or None."""
     near = [p for p in peer_places(ctx) if _dist(p, xy) <= radius_m]

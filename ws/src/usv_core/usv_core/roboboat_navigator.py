@@ -30,7 +30,7 @@ from usv_core.nav_config import NavConfig
 from usv_core.roboboat_course import CourseModel
 from usv_core.roboboat_run import RoboBoatRun, RunConfig, RunContext
 from usv_core.roboboat_tasks import default_phases
-from usv_core.world_map import enu
+from usv_core.world_map import enu, latlon
 
 COURSE_PERIOD_S = 0.5
 # The readiness run's phases that pass a gate set, and the gate they report (2026 GatePass)
@@ -92,6 +92,7 @@ class RoboBoatNavigator(NavigatorBase):
         # 2027 step 11b: the other boats as heard (the node fills it: number -> {name, number,
         # lat, lon, task, heard}) and this boat's number on the link
         self.peers = {}
+        self.origin = None            # the map's, as of the last cycle (found())
         self.boat_number = 1
         self.status = {'current_task': self.run.phase, 'angle_error': None,
                        'control_error': None, 'adviced_course': None, 'target_dist': None,
@@ -126,6 +127,18 @@ class RoboBoatNavigator(NavigatorBase):
         """Return the phase for the GCS (WAIT_PEER while the other boat goes first)."""
         return self.run.shown() if hasattr(self.run, 'shown') else self.run.phase
 
+    def found(self):
+        """
+        Return {task: (lat, lon)} of where the run found a task and began it (memory found).
+
+        For the other boat (decided 2026-12-14): it looks there first. Map places, turned to
+        lat, lon with the map's origin.
+        """
+        found = getattr(self.run, 'memory', {}).get('found') or {}
+        if self.origin is None:
+            return {}
+        return {t: latlon(xy[0], xy[1], *self.origin) for t, xy in found.items()}
+
     def finished(self):
         """Return the tasks the run has finished with (mission manager), [] for readiness."""
         return self.run.finished() if hasattr(self.run, 'finished') else []
@@ -159,6 +172,7 @@ class RoboBoatNavigator(NavigatorBase):
             return
         perception = perception or Perception()
         boat_xy = None
+        self.origin = perception.origin
         if perception.origin is not None and gps[0]:
             boat_xy = enu(gps[0], gps[1], *perception.origin)
         if self.last_course_time is None or now - self.last_course_time >= COURSE_PERIOD_S:
@@ -184,7 +198,9 @@ class RoboBoatNavigator(NavigatorBase):
         """Return the other boats for the run: name, number, task, place in the map, age."""
         return [{'name': p['name'], 'number': p['number'], 'age_s': now - p['heard'],
                  'task': p.get('task', ''),
-                 'xy': enu(p['lat'], p['lon'], *origin) if origin is not None else None}
+                 'xy': enu(p['lat'], p['lon'], *origin) if origin is not None else None,
+                 'found': {t: enu(lat, lon, *origin) for t, (lat, lon)
+                           in (p.get('found') or {}).items()} if origin is not None else {}}
                 for p in self.peers.values()]
 
     def _collect_reports(self, gps):

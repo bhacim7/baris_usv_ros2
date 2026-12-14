@@ -38,8 +38,9 @@ from dataclasses import dataclass
 import math
 
 from usv_core import marina_model
-from usv_core.roboboat_drive import (BACK_PWM, detections_xy, DriveTo, PathFollower,
-                                     peer_marks, peer_near, seen_objects)
+from usv_core.roboboat_drive import (BACK_PWM, detections_xy, DriveTo, found_here,
+                                     PathFollower, peer_found, peer_marks, peer_near,
+                                     seen_objects)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 from usv_core.safe_passage_task import Coverage, Placer, SideDrive
 from usv_core.world_map import kind_of
@@ -307,6 +308,9 @@ class MarinaTask:
             self._enter(ctx, 'hold')
             self.memory['marina_docked'] = True
             self.memory['marina_xy'] = here       # Task 2: the marina is not its START
+            v = self.view                          # for the other boat: before_m before it
+            found_here(ctx, 'marina', (v.middle[0] + self.task.before_m * v.out[0],
+                                       v.middle[1] + self.task.before_m * v.out[1]))
             self.result['off_line_m'] = round(off, 2)
             self.reports.append({'type': 'docking', 'lat': ctx.lat or None,
                                  'lon': ctx.lon or None,
@@ -455,6 +459,12 @@ class MarinaTask:
         return (b - ctx.heading + 180.0) % 360.0 - 180.0
 
     def _hint(self, ctx):
+        peer = peer_found(ctx, 'marina')          # where the other boat docked: there first
+        if peer is not None:
+            if self.memory.get('marina_hint') != peer:
+                self.log('marina: the other boat found the marina, looking there first')
+            self.memory['marina_hint'] = peer
+            return peer
         if 'marina_hint' not in self.memory:
             self.memory['marina_hint'] = None
             start = self.memory.get('start_xy') or ctx.boat_xy
