@@ -1471,6 +1471,18 @@ bir koşuda ölçülebilir. En yakın geçişler (anten): START 1,5 m, kırmız�
 öbür teknenin paylaştığı yerden bulur. Paylaşımı ölçmek için: Azure ipuçlu (önden gider, yerleri
 bulup paylaşır), Marine ipuçsuz. Sıradaki koşu `fleet_s12`: layout 3, core, seed 3, GCS açık.
 
+**`fleet_s12` (14 Aralık; layout 3, core, seed 3, Marine ipuçsuz, GCS açık):** Azure task1 95 s,
+marina 58 s, task2 92 s, eve; Marine task1 82 s, marina 72 s, task2'ye 253 s'de başladı (Barış
+durdurdu). **Paylaşım çalıştı:** Marine yerleri görevlerinden önce duydu: task1 ENTRY 39 s'de
+(gerçeğe 1,2 m), marina 147 s'de, START 185 s'de (gerçeğe 0,5 m). Kendi ipucu olmadan: marinanın
+önüne başladıktan 45 s sonra (ipuçlu Azure 36 s), START'a 28 s sonra 5 m (Azure 29 s); task1'i
+Azure'dan kısa sürede bitirdi. Kusurlar:
+- Azure task1'de (23,5 s) `task1_06_red`'e 4,2 s temas ve bir yeşili yanlış yandan geçiş (Barış
+  gördü). Task 1 düzen 3'te; el kitabıyla birlikte bakılacak Task 1 işlerine eklendi.
+- 194 s'de iki tekne (Azure task2'de laciverte giderken, Marine marinaya giderken) gövde merkezleri
+  4,6 m: ikisi de hareket halinde, yolun 5 m halkası öbürünün telsizle bildirdiği (0,1 s eski,
+  GPS'i 1–2 m) yerine göre; `_mind_peers` (4 m) devreye girmedi. Temas yok; küçük.
+
 **Nesne tespiti nasıl çalışıyor (9 Aralık, Barış'a anlatıldı):** teknede YOLO modeli (Barış'ın veri
 setiyle eğitilmiş) kutu + sınıf adı verir, ZED derinliği ve GPS/pusula ile konum olur
 (`usv_core.detection`), `mapper` bunları haritada birleştirir (`world_map`: görüş sayısı, onay),

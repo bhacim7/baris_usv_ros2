@@ -92,7 +92,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   iki tekne temiz, marina yeşil; GPU 115 W fark etmedi. 9 Aralık: Adım 12 Parça 1
   (`sprint_task.py`, Task 2 Core) yazıldı; t2_s1, fleet_s8, fleet_s9 koşuldu; 10 Aralık
   düzeltmeleri (just_* sınıfı, START bölgeleri, yalnız task1 sırayla + 5 m) yapıldı; 14 Aralık: bulunan görev yerinin
-  öbür tekneye bildirilmesi; fleet_s11 iki tekne task2 tamam.
+  öbür tekneye bildirilmesi; fleet_s11 iki tekne task2 tamam; fleet_s12
+  (layout 3, Marine ipuçsuz) paylaşım çalıştı.
   Sonra Adım 12.
 - Ana makinede ROS'suz bakılacaklar: `ws/tools/safe_passage_report.py`, `ws/tools/dev/replay.py`
   (2027 görevini oynatmıyor). "Bitti" görünen koşuya da kayıttan bak.
