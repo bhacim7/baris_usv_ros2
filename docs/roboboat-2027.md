@@ -1062,7 +1062,8 @@ Azure: Task 1 (yanlış 0), marina (bölme 2), Task 2, HOME. Marine Azure'un Tas
   Rapor bu yüzden turu "NO" saydı ve tur sırasında green_b / green_c'nin abeam geçişlerini
   yanlış saydı (transit değil, turun içinde). Haritada EXIT'in iki kopyası vardı (biri 2,8 m
   doğuda); GPS o sırada gerçeğe 0,7–1,8 m. Barış'a soruldu: EXIT turunu biraz uzatmak (ucuz)
-  ya da turun merkezini kameraya göre tutmayı incelemek.
+  ya da turun merkezini kameraya göre tutmayı incelemek. **Karar (Barış, 15 Aralık): şimdilik
+  sorun değil, düzeltilmeyecek.**
 - **GCS ekrana sığmıyordu:** ekran 2560×1600, ölçek %200 (Xft.dpi 192): Qt'ye göre 2048 px
   genişlik; GCS'nin en az genişliği 2101 px'ti (rozet adları açılır listeyi 310 px yaptı).
   Liste kısa adlarla ve 16 karakterle sınırlandı (başlık ipucunda), sistem günlüğü en az 240 px:
