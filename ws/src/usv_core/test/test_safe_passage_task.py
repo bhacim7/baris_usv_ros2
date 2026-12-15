@@ -381,7 +381,9 @@ def test_the_far_light_and_the_other_boats_exit():
     task = SafePassage(CFG)
     ctx = RunContext(now=0.0, boat_xy=(0.0, 0.0), heading=0.0, map_origin=ORIGIN,
                      memory={})
+    ctx.memory['task1'] = {'reported': {}, 'entry_circled': True}
     task.start(ctx)
+    assert task.phase == 'transit'                    # far lights are taken only there
     task.memory['entry_xy'] = (0.0, -5.0)
     peer_exit = (10.0, 20.0)
     ctx.peers = [{'found': {'task1_exit': peer_exit}}]
@@ -404,3 +406,13 @@ def test_the_far_light_and_the_other_boats_exit():
     assert task._far_exit(ctx) == peer_exit
     ctx.boat_xy = (10.0, 18.5)
     assert task._far_exit(ctx) is None                 # nor there
+
+
+def test_the_entry_seen_far_off_is_not_taken_for_the_exit():
+    """rally_s4: the ENTRY's light seen far while finding it; after its lap, 28 s held."""
+    (x, y), hdg = FIELD_START
+    h = math.radians(hdg)
+    start = ((x - 8.0 * math.sin(h), y - 8.0 * math.cos(h)), hdg)     # 19 m before it
+    w = FarCamera(FIELDS[2], start, SafePassage(CFG, SafePassageConfig(entry_hint=(19.0, 0.0))))
+    check(w.run(), w)
+    assert w.ctx.now < 150.0

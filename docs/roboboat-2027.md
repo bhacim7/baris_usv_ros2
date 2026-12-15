@@ -983,6 +983,22 @@ tanımlanmamış nokta etiketleri (`MISSION_TAGS_2`) eklendi.
   alanın şamandıraları ona göre. Test: harita (-1, +3) m kayık; eski kod maviye çarpıyordu
   (-0,18 m), yenisi gerçek hedefin etrafında, temas yok. Sırada `rally_s4`.
 
+**`rally_s4` (14 Aralık), iki tekne, tam plan, sonunda bir rally:** iki tekne de bütün planı
+bitirdi, temas yok.
+- **Task 1:** Marine 86 s, yanlış 0, transit 36 s (rally_s3'te 78 s); Azure'un EXIT'ini 100 s'de
+  duymuştu (`task1_exit`). Azure 118,5 s, yanlış 0, ama **yeni bir hata:** ENTRY'yi bulurken
+  uzaktan gördüğü mavi ışığı (ENTRY'nin kendisi) uzak EXIT sandı; turdan sonra hedef ENTRY'nin
+  üstü oldu, 28 s yol bulamadı, sonra DriveTo ile ENTRY'ye doğru (en yakın 1,67 m). Düzeltildi:
+  uzak ışık yalnız transit'te toplanır, ENTRY'ye ENTRY_M yakın olan hiç alınmaz. Kayıt yeniden
+  oynatıldı (hedef normal arama noktası); test (ENTRY 19 m'den görülerek başlanır; eski kod
+  `no_way`).
+- **Marina:** ikisi de bölme 2, tek denemede; sapma ±0,10 m; güverteye 0,10 / 0,11 m.
+- **Task 2:** ikisi de bitirdi: gerçek mavinin etrafında 380° / 373°; sprint 57,5 s / 60,1 s;
+  Marine START'ta Azure'u beklemedi (Azure 266 s'de çıkmıştı). Kamera kayması 1,2 / 1,7 m
+  ölçüldü (bu koşuda harita az kayıktı; 3 m'lik durum testte).
+- **Rally:** sonda iki tekneye; Azure 20 m'den 18 s'de, Marine 15 m'den 10 s'de vardı; en yakın
+  5,4 m; koşu beklerken bitti.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

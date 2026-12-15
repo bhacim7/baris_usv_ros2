@@ -725,8 +725,14 @@ class SafePassage:
         return False
 
     def _see_far(self, ctx):
-        """Keep where a blue light is seen beyond the map's reach (not the ENTRY): self.far."""
-        if ctx.detections_time == self.far_frame or ctx.boat_xy is None:
+        """
+        Keep where a blue light is seen beyond the map's reach (not the ENTRY): self.far.
+
+        In the transit only: before it the far blue light is the ENTRY (rally_s4, 2026-12-14:
+        seen far while finding it, Azure took the ENTRY for the EXIT, 28 s without a path).
+        """
+        if self.phase != 'transit' or ctx.detections_time == self.far_frame or \
+                ctx.boat_xy is None:
             return
         self.far_frame = ctx.detections_time
         entry = self.placer.at.get(self.entry_id) or self.memory.get('entry_xy')
@@ -750,6 +756,9 @@ class SafePassage:
         and no EXIT on the map: not it.
         """
         far = self.far[0] if self.far is not None and self.far[1] >= FAR_BOXES else None
+        entry = self.placer.at.get(self.entry_id) or self.memory.get('entry_xy')
+        if far is not None and entry is not None and math.dist(far, entry) <= ENTRY_M:
+            self.far = far = None
         if far is not None and math.dist(ctx.boat_xy, far) <= FAR_THERE_M:
             self.far_gone.append(far)
             self.far = far = None
