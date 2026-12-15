@@ -63,6 +63,9 @@ Son güncelleme: 3 Aralık 2026.
       DriveTo 5 m); badge_s2 (Advanced tekrar) ve badge_s3 (Disruptive).
 - [ ] El kitabı sorusu: iki tekne rozetin farklı görevlerini yapınca rozet sayılıyor mu? Aynı
       koşuda rozet isteğinden önce yapılmış görev sayılıyor mu?
+- [ ] El kitabı açıklanınca: rozette öbür tekneye giden görev bu teknenin planından da çıksın mı?
+      (badge_s1/s2: Azure Task 1'den sonra kendi planındaki marinayı da yaptı; çıkarsa rozet ve
+      koşu daha hızlı biter. Kodda küçük bir değişiklik: Barış, 15 Aralık.)
 - [ ] GCS sağ tık "For USV 2..." ne için kullanılacak? (Barış söyleyecek)
 - [ ] Veri setine marinanın yalnız gösterge silindiri: etiketler `just_green`, `just_red`
       (koddaki adlar bunlar; başka ad verirsen söyle, `usv_core/classes.py` değişir).

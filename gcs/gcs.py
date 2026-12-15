@@ -2618,8 +2618,13 @@ class MainWindow(QtWidgets.QMainWindow):
         # the GCS picks the boat by usv_core.allocation, the operator does not
         self.cmb_rc_task = QtWidgets.QComboBox()
         self.cmb_rc_task.addItems(["task4 (water delivery)", "rally (20 m north)",
-                                   "task1"] + [f"badge:{k} ({v['title']})"
-                                               for k, v in BADGES.items()])
+                                   "task1"] + [f"badge:{k}" for k in BADGES])
+        for i, v in enumerate(BADGES.values()):
+            self.cmb_rc_task.setItemData(3 + i, v["title"], Qt.ToolTipRole)
+        # Not as wide as its longest item: the GCS must fit 2048 px (2560 at 200 %)
+        self.cmb_rc_task.setSizeAdjustPolicy(
+            QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.cmb_rc_task.setMinimumContentsLength(16)
         btn_rc_task = QtWidgets.QPushButton("Judges' task (test)")
         btn_rc_task.setToolTip("A task as if from the judges: the GCS picks the boat itself")
         btn_rc_task.clicked.connect(self._robocommand_test_task)
@@ -2645,7 +2650,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.sys_log.setStyleSheet("QPlainTextEdit { background-color: black; color: #4fc3f7;"
                                    " font-family: Consolas, monospace; font-size: 9pt;"
                                    " border: none; }")
-        self.sys_log.setMinimumWidth(320)
+        self.sys_log.setMinimumWidth(240)     # the GCS fits 2048 px wide (2560 at 200 %)
         sl.addWidget(self.sys_log)
         bot_lay.addWidget(sys_box, 1)
         self._rc = None

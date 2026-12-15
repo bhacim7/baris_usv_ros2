@@ -1049,6 +1049,25 @@ Task 5 Advanced mı: mekanizma bizim yorumumuzla Advanced (koşu başında rozet
 bölüşerek); ama istek RoboCommand'dan değil GCS test düğmesinden geldi (protokol yok), rozet
 seviyeleri ve bölüşmenin sayılıp sayılmadığı belli değil.
 
+**`badge_s2` (15 Aralık), Advanced tekrar:** üç düzeltme tuttu: Marine 6,9 s'de marinaya, START'a
+dokunmadan; Task 1'e marinadan hemen yola çıktı (ENTRY'ye 84 s); en yakın 7,6 m; temas yok.
+Azure: Task 1 (yanlış 0), marina (bölme 2), Task 2, HOME. Marine Azure'un Task 1'ini 19 s bekledi
+(Task 1 sırayla). Koşu Marine Task 2'deyken durduruldu.
+- **Task 1'de farklı yollar:** Azure güneyden başladı, EXIT'i bilmiyordu, alanın batısından
+  aradı, 69,9 s'de uzaktan gördü (yeşil_a, kırmızı_b, kırmızı_a, yeşil_b). Marine marinadan
+  (kuzeydoğudan) gelirken EXIT'i görüp haritaya almıştı (35 görüş); ENTRY turundan sonra
+  doğrudan EXIT'e en kısa kurala uygun yoldan gitti (kırmızı_c, yeşil_c). Sorun değil.
+- **Marine'in EXIT turu gerçekte tam değil:** tekne kendi hesabıyla 392° döndü, ama gerçek
+  EXIT'in etrafında 343°; turun merkezi gerçek EXIT'ten 2,2 m kayık, gerçek EXIT'e 2,8–7,4 m.
+  Rapor bu yüzden turu "NO" saydı ve tur sırasında green_b / green_c'nin abeam geçişlerini
+  yanlış saydı (transit değil, turun içinde). Haritada EXIT'in iki kopyası vardı (biri 2,8 m
+  doğuda); GPS o sırada gerçeğe 0,7–1,8 m. Barış'a soruldu: EXIT turunu biraz uzatmak (ucuz)
+  ya da turun merkezini kameraya göre tutmayı incelemek.
+- **GCS ekrana sığmıyordu:** ekran 2560×1600, ölçek %200 (Xft.dpi 192): Qt'ye göre 2048 px
+  genişlik; GCS'nin en az genişliği 2101 px'ti (rozet adları açılır listeyi 310 px yaptı).
+  Liste kısa adlarla ve 16 karakterle sınırlandı (başlık ipucunda), sistem günlüğü en az 240 px:
+  1889 px.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
