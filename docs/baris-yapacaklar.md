@@ -59,14 +59,7 @@ Son güncelleme: 3 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum (14 Aralık'ta ara verildi; hiçbir komut çalıştırılmadı):** "devam edelim"
-      denince Claude komutları yeniden verecek: container'da test (`pytest test -q`) ve
-      `colcon build --packages-select usv_core`; host'ta commit + push (4 dosya: ENTRY'yi uzak
-      EXIT sanma düzeltmesi + rally_s4 belgesi); sonra `seed:=7` ile `rally_s5` koşusu ve
-      `fleet_report`. Bakılacaklar: Task 1'de turdan sonra takılma yok (Azure ENTRY'ye
-      gitmiyor), yanlış geçiş 0; uzak EXIT / paylaşılan EXIT kullanıldı mı; Task 2 gerçek
-      hedefin etrafında, kamera kayması; marina tek deneme; rally varış ve 5 m. Temizse Parça 2
-      (rozet iskeleti).
+- [ ] **Sıradaki oturum:** rally_s5 temiz (15 Aralık). Sırada Adım 11c Parça 2 (rozet iskeleti).
 - [ ] GCS sağ tık "For USV 2..." ne için kullanılacak? (Barış söyleyecek)
 - [ ] Veri setine marinanın yalnız gösterge silindiri: etiketler `just_green`, `just_red`
       (koddaki adlar bunlar; başka ad verirsen söyle, `usv_core/classes.py` değişir).

@@ -999,6 +999,19 @@ bitirdi, temas yok.
 - **Rally:** sonda iki tekneye; Azure 20 m'den 18 s'de, Marine 15 m'den 10 s'de vardı; en yakın
   5,4 m; koşu beklerken bitti.
 
+**`rally_s5` (15 Aralık), iki tekne, tam plan, `seed:=7` (yalnız sensör gürültüsü; yerleşim
+aynı):** iki tekne de bütün planı bitirdi, temas yok, en yakın 8,6 m.
+- **Task 1:** Azure 84,5 s, Marine 86,9 s, yanlış 0, en yakın 0,83 m. ENTRY'yi EXIT sanma
+  düzeltmesi tuttu: Azure turdan sonra takılmadı (transit 34 → 65 s). Yeniden oynatma: Azure
+  EXIT'i 51,8 s'de uzaktan gördü; Marine ENTRY'yi Azure'un bildirdiği yerde aradı, transit'e
+  Azure'un EXIT'iyle başladı, 141 s'de uzaktan kendisi de gördü.
+- **Marina:** ikisi de bölme 2, tek denemede; sapma ±0,08 m; temas yok.
+- **Task 2:** Azure sprint 58,6 s, Marine 88,5 s'lik görev; Marine START'ı Azure'un bildirdiği
+  yerde aradı. **Kamera kayması:** Azure 1,2 m, Marine 2,9 m (rally_s3'teki 3 m'ye yakın).
+  Tur aşamasında gerçek mavinin etrafında 417° / 411°; Marine'in turu kayma o sırada
+  oturduğu için yumurta biçimli (gerçek maviye 1,4–4,4 m, anten). Düzeltme sahada çalıştı.
+- Rally bu koşuda atılmadı. Sırada Parça 2 (rozet iskeleti).
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
