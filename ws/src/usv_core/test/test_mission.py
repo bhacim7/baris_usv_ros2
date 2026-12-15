@@ -339,3 +339,37 @@ def test_a_task_asked_again_is_not_put_aside_twice():
     run(m, 7, 7)
     assert m.phase == 'b' and m.upcoming() == ['a']
     assert 'request_merged' in [k for _, k, _ in m.events]
+
+
+# --------------------------------------------------------------------------- Mission Badges
+def test_a_badge_task_from_the_judges_comes_first_and_is_not_done_twice():
+    """2026-12-15: after the task now, before the rest of the plan, and out of the plan."""
+    rec = []
+    tasks = {n: factory(5, rec) for n in ('task1', 'marina', 'task2')}
+    m = MissionManager(MissionConfig(plan=('task1', 'marina', 'task2')), tasks)
+    run(m, 0, 1)                                           # task1 under way
+    assert m.request(Request('task2', source='robocommand'), now=1.5)
+    assert m.upcoming() == ['task2', 'marina']
+    assert phases(run(m, 2, 20)) == ['task1', 'task2', 'marina', HOME]
+
+
+def test_a_badge_task_the_boat_is_on_counts_and_is_not_done_again():
+    rec = []
+    tasks = {n: factory(5, rec) for n in ('task1', 'marina')}
+    m = MissionManager(MissionConfig(plan=('task1', 'marina')), tasks)
+    run(m, 0, 1)
+    assert m.request(Request('task1', source='robocommand'), now=1.5)
+    assert 'request_merged' in [k for _, k, _ in m.events]
+    assert phases(run(m, 2, 20)) == ['task1', 'marina', HOME]
+
+
+def test_the_judges_asking_the_waiting_boat_start_it_at_once():
+    """Advanced: a badge at the start, Marine to the marina, not waiting for Azure's task1."""
+    rec = []
+    tasks = {n: factory(2, rec) for n in ('task1', 'marina')}
+    m = MissionManager(MissionConfig(plan=('task1', 'marina'), start_after='azure:task1'),
+                       tasks)
+    run(m, 0, 3)
+    assert m.shown() == 'WAIT_PEER'
+    assert m.request(Request('marina', source='robocommand'), now=3.5)
+    assert phases(run(m, 4, 12)) == ['marina', 'task1', HOME]

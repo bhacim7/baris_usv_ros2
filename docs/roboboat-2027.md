@@ -1012,6 +1012,25 @@ aynı):** iki tekne de bütün planı bitirdi, temas yok, en yakın 8,6 m.
   oturduğu için yumurta biçimli (gerçek maviye 1,4–4,4 m, anten). Düzeltme sahada çalıştı.
 - Rally bu koşuda atılmadı. Sırada Parça 2 (rozet iskeleti).
 
+**Adım 11c, Parça 2: rozet iskeleti (15 Aralık).** Kararlar (Barış): rozetin görevleri **önce**,
+planın geri kalanı sonra; iki mod GCS'den seçilir: **speed** (öncelikli; her görev bir tekneye,
+ikisi aynı anda) ve **thorough** (her görev iki tekneye; "iki tekne birlikte" her teknenin
+yapması demekse diye). Disruptive'in yorumu bana bırakıldı: istek tekneler başka görevlerdeyken
+gelir, aynı mekanizma.
+- `allocation.py`: `BADGES` (üç rozet; her biri task1 + marina; Task 5 isteğe cevabın kendisi,
+  paylaştırılmaz; seviyeler boş, yayımlanınca), `share_badge(badge, boats, mode)`. Speed: o
+  görevi şu an yapan tekne onu tutar, kalanlar `allocate` ile. `WAIT_PEER` boşta sayılır.
+- `mission.py`: hakemin (`robocommand`) isteği bekleyen tekneyi başlatır (Advanced: Marine Azure'un
+  Task 1'ini beklemeden marinaya); şu an yapılan görev istenirse "yapılıyor" sayılır, ikinci kez
+  yapılmaz; istenen görev plandan da çıkar (iki kez yapılmaz).
+- GCS: "Judges' task (test)" listesinde üç rozet; "Badge mode" (speed / thorough). Görevler acil
+  değil (`urgent 0`, `src robocommand`).
+- Testler: allocation (Advanced, Disruptive, thorough, reddedilenler), mission (önce rozet, plandan
+  çıkma, yapılanın sayılması, bekleyenin başlaması). Sırada Gazebo: `badge_s1` (Advanced),
+  `badge_s2` (Disruptive).
+- Açık (el kitabı): iki tekne farklı görevleri yapınca rozet sayılıyor mu; rozet için daha önce
+  aynı koşuda yapılmış görev sayılıyor mu (şimdilik yeniden yapılıyor).
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

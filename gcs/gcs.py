@@ -22,7 +22,7 @@ import serial.tools.list_ports
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, os.path.join(REPO, 'ws', 'src', 'usv_core'))
 from usv_core import gcs_link  # noqa: E402
-from usv_core.allocation import allocate, BoatState  # noqa: E402
+from usv_core.allocation import allocate, BADGES, BoatState, share_badge  # noqa: E402
 from PySide6.QtGui import QImageReader
 from collections import OrderedDict
 from datetime import datetime
@@ -2618,12 +2618,21 @@ class MainWindow(QtWidgets.QMainWindow):
         # the GCS picks the boat by usv_core.allocation, the operator does not
         self.cmb_rc_task = QtWidgets.QComboBox()
         self.cmb_rc_task.addItems(["task4 (water delivery)", "rally (20 m north)",
-                                   "task1"])
+                                   "task1"] + [f"badge:{k} ({v['title']})"
+                                               for k, v in BADGES.items()])
         btn_rc_task = QtWidgets.QPushButton("Judges' task (test)")
         btn_rc_task.setToolTip("A task as if from the judges: the GCS picks the boat itself")
         btn_rc_task.clicked.connect(self._robocommand_test_task)
         rl.addWidget(self.cmb_rc_task, 3, 0, 1, 2)
         rl.addWidget(btn_rc_task, 3, 2)
+        # How a Mission Badge is shared (Task 5 Advanced / Disruptive; Baris, 2026-12-15):
+        # speed = each task to one boat, both at once; thorough = each task to both boats
+        self.cmb_badge_mode = QtWidgets.QComboBox()
+        self.cmb_badge_mode.addItems(["speed", "thorough"])
+        self.cmb_badge_mode.setToolTip("Mission Badge: speed = each task to one boat; "
+                                       "thorough = every task to both boats")
+        rl.addWidget(QtWidgets.QLabel("Badge mode"), 4, 0)
+        rl.addWidget(self.cmb_badge_mode, 4, 1, 1, 2)
         bot_lay.addWidget(rc_box)
 
         # System log: what is about neither boat alone (links, RoboCommand, the judges'
@@ -4118,9 +4127,28 @@ class MainWindow(QtWidgets.QMainWindow):
                                  task=str(st.get("task", "")), upcoming=queue))
         return out
 
+    def _assign_badge(self, badge):
+        """Share a Mission Badge's tasks out to the boats (usv_core.allocation.share_badge)."""
+        mode = self.cmb_badge_mode.currentText()
+        title = BADGES.get(badge, {}).get("title", badge)
+        self.on_status(f"JUDGES' BADGE {title} ({mode})")
+        for name, number, reason in share_badge(badge, self._boat_states(), mode):
+            if number is None:
+                self.on_status(f"BADGE TASK {name} NOT ASSIGNED: {reason}")
+                continue
+            # Not urgent: after the task the boat is on, before the rest of its plan
+            self._send_reliable({"target_id": number, "cmd": "task", "task": name,
+                                 "urgent": 0, "src": "robocommand"})
+            boat = self._profiles.get(number, {}).get("name", number)
+            self.on_status(f"BADGE TASK {name} -> USV {number} ({boat})")
+            self._boat_log(number, f"JUDGES' BADGE {title}: {name}")
+
     def _assign_task(self, task):
         """Give a judges' task to the boat usv_core.allocation picks, and say why."""
         name = task["task"]
+        if name.startswith("badge:"):
+            self._assign_badge(name[len("badge:"):])
+            return
         number, reason = allocate(name, self._boat_states(), named=task.get("boat"))
         if number is None:
             self.on_status(f"JUDGES' TASK {name} NOT ASSIGNED: {reason}")

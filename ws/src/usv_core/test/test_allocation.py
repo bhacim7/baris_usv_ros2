@@ -50,3 +50,27 @@ def test_a_badge_is_shared_out_between_the_boats():
     assert [n for _, n, _ in out] == [1, 2, 1]
     out = share_out(['task4', 'task1'], boats())
     assert [n for _, n, _ in out] == [2, 1]
+
+
+def test_a_badge_speed_each_task_to_one_boat_the_one_on_it_keeps_it():
+    from usv_core.allocation import share_badge
+    # Advanced: Azure on task1, Marine waiting for it
+    start = boats(azure={'task': 'task1', 'upcoming': ['marina', 'task2']},
+                  marine={'task': 'WAIT_PEER', 'upcoming': ['task1', 'marina', 'task2']})
+    assert share_badge('assessment', start) == [('task1', 1, ''), ('marina', 2, '')]
+    # Disruptive: Azure on task2, Marine claiming task1
+    later = boats(azure={'task': 'task2', 'upcoming': []},
+                  marine={'task': 'WAIT:task1', 'upcoming': ['marina', 'task2']})
+    assert share_badge('dynamic', later) == [('task1', 2, ''), ('marina', 1, '')]
+    # Both free: one each
+    assert sorted(n for _, n, _ in share_badge('logistics', boats())) == [1, 2]
+
+
+def test_a_badge_thorough_every_task_to_every_boat_and_what_is_refused():
+    from usv_core.allocation import share_badge
+    assert share_badge('assessment', boats(), 'thorough') == [
+        ('task1', 1, ''), ('task1', 2, ''), ('marina', 1, ''), ('marina', 2, '')]
+    assert share_badge('assessment', boats(azure={'manual': True}), 'thorough') == [
+        ('task1', 2, ''), ('marina', 2, '')]
+    assert share_badge('nope', boats())[0][1] is None
+    assert share_badge('assessment', boats(), 'fast')[0][1] is None

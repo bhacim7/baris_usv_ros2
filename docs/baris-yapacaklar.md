@@ -59,7 +59,10 @@ Son güncelleme: 3 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum:** rally_s5 temiz (15 Aralık). Sırada Adım 11c Parça 2 (rozet iskeleti).
+- [ ] **Sıradaki oturum:** Adım 11c Parça 2 rozet iskeleti yazıldı (15 Aralık): badge_s1 (Advanced,
+      speed), badge_s2 (Disruptive).
+- [ ] El kitabı sorusu: iki tekne rozetin farklı görevlerini yapınca rozet sayılıyor mu? Aynı
+      koşuda rozet isteğinden önce yapılmış görev sayılıyor mu?
 - [ ] GCS sağ tık "For USV 2..." ne için kullanılacak? (Barış söyleyecek)
 - [ ] Veri setine marinanın yalnız gösterge silindiri: etiketler `just_green`, `just_red`
       (koddaki adlar bunlar; başka ad verirsen söyle, `usv_core/classes.py` değişir).

@@ -164,8 +164,19 @@ class MissionManager:
             return False
         self._event(now, 'request', task=req.task, urgent=req.urgent, source=req.source,
                     request_id=req.request_id, params=dict(req.params))
+        if req.source == 'robocommand' and self.waiting:
+            # The judges ask this boat for work: it does not wait for the other boat any more
+            # (a Mission Badge at the start: each boat its own task at once)
+            self.log(f'The judges asked for {req.task}: not waiting for {self.waiting}')
+            self.release(now)
+        if not req.urgent and self.current is not None and self.phase == req.task:
+            # Being done now (a badge task the boat is already on): it counts, not again
+            self.plan = deque(r for r in self.plan if r.task != req.task)
+            self._event(now, 'request_merged', task=req.task)
+            return True
         if self.phase == WAIT_START:
             # Not started yet: urgent or not, it is the first thing to do
+            self._drop(req.task, now)
             (self.queue.appendleft if req.urgent else self.queue.append)(req)
             return True
         if req.urgent:
@@ -197,11 +208,17 @@ class MissionManager:
         self._begin(req, now, ctx)
 
     def _drop(self, task, now):
-        """Take a task out of the stack and the queue: it is asked again (same task)."""
-        before = len(self.stack) + len(self.queue)
+        """
+        Take a task out of the stack, the queue and the plan: it is asked again (same task).
+
+        Out of the plan too (2026-12-15): a badge's task done on request is not done again
+        when the plan comes to it.
+        """
+        before = len(self.stack) + len(self.queue) + len(self.plan)
         self.stack = [(r, t) for r, t in self.stack if r.task != task]
         self.queue = deque(r for r in self.queue if r.task != task)
-        if len(self.stack) + len(self.queue) < before:
+        self.plan = deque(r for r in self.plan if r.task != task)
+        if len(self.stack) + len(self.queue) + len(self.plan) < before:
             self._event(now, 'request_merged', task=task)
 
     def _refusal(self, name):
