@@ -1031,6 +1031,24 @@ gelir, aynı mekanizma.
 - Açık (el kitabı): iki tekne farklı görevleri yapınca rozet sayılıyor mu; rozet için daha önce
   aynı koşuda yapılmış görev sayılıyor mu (şimdilik yeniden yapılıyor).
 
+**`badge_s1` (15 Aralık), Advanced, speed, `badge:assessment` koşu başında:** paylaştırma doğru:
+Task 1 Azure'da kaldı, Marine beklemeyi bırakıp 21,9 s'de marinaya gitti (bölme, 77 s), sonra
+Task 1 ve Task 2. Azure Task 1'den sonra kendi planındaki marinayı da yaptı ("rozet önce, plan
+sonra": benim "Azure marinayı atlar" beklentim yanlıştı). Üç sorun, üçü de düzeltildi:
+- **Marine Task 2'nin START'ına dokundu (56 s, 1,1 s):** marina görevi `indicator` landmark'larını
+  (marina göstergesi yanlış okunursa diye) marinanın işareti sayıp yoldan çıkarıyordu; START da
+  bir `indicator_green`. Şimdi `indicator` yalnız marinanın `just` / pencerelerinin 3 m
+  yakınındaysa marinanın (`OWN_M`); başka yerde engel. Test (eski kod kalıyor).
+- **Marine Task 1'e marinadan başlayınca 29 s kıpırdamadı:** ENTRY 80 m uzakta, tek arama
+  bitmedi (`no_way`), sonra DriveTo. Task 1 de uzak hedefleri 20 m'lik ayaklarla planlıyor
+  (`LEG_M`, Task 2 ve marina gibi). Yeniden oynatma: yol 3–4 s'de bulundu.
+- **İki tekne 2,1 m (142 s):** o DriveTo, marinanın boşalmasını bekleyen Azure'un yanından geçti
+  (DriveTo öbür tekneden ~2 m duruyordu). DriveTo önce 5 m (`PEER_WIDE_M`, yolların 5 m'si),
+  yer yoksa eskisi gibi.
+Task 5 Advanced mı: mekanizma bizim yorumumuzla Advanced (koşu başında rozet isteği, iki tekne
+bölüşerek); ama istek RoboCommand'dan değil GCS test düğmesinden geldi (protokol yok), rozet
+seviyeleri ve bölüşmenin sayılıp sayılmadığı belli değil.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

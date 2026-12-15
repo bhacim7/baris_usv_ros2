@@ -46,6 +46,11 @@ from usv_core.safe_passage_task import Coverage, Placer, SideDrive
 from usv_core.world_map import kind_of
 
 MARINA_KINDS = ('indicator', 'just', 'window')
+# An indicator is the marina's only this near its plain ones or its windows (YOLO may call
+# the marina's indicator_*); elsewhere it is a numbered RoboBuoy, an obstacle. badge_s1
+# (2026-12-15): Task 2's START, indicator_green, was left out of the way and Marine drove
+# over it on its way to the marina
+OWN_M = 3.0
 WALL_M = 0.9                  # path to the dock's edges: half the real hull and a margin
 ALIGN_DEG = 5.0
 ALIGN_MAX_S = 15.0
@@ -478,12 +483,26 @@ class MarinaTask:
                     start[1] + ahead * math.cos(h) + left * math.sin(h))
         return self.memory['marina_hint']
 
+    @staticmethod
+    def _marks(ctx):
+        """Return where the marina's own marks are: its plain indicators and its windows."""
+        return [(lm['east'], lm['north']) for lm in ctx.landmarks
+                if lm['confirmed'] and lm['kind'] in ('just', 'window')]
+
+    @staticmethod
+    def _own(kind, xy, marks):
+        """Return whether a landmark or box of this kind at xy is the marina's (OWN_M)."""
+        if kind == 'indicator':
+            return any(math.dist(xy, m) <= OWN_M for m in marks)
+        return kind in MARINA_KINDS
+
     def _landmarks(self, ctx):
         """Return the map's landmarks, the marina's placed by the camera now."""
         sx, sy = self.placer.shift
+        marks = self._marks(ctx)
         out = []
         for lm in ctx.landmarks:
-            if lm['kind'] in MARINA_KINDS:
+            if self._own(lm['kind'], (lm['east'], lm['north']), marks):
                 if lm['id'] not in self.placer.at:
                     continue
                 e, n = self.placer.at[lm['id']]
@@ -503,11 +522,13 @@ class MarinaTask:
         Also what the camera sees that no map object explains: fleet_s1 (2026-12-03) Azure
         set off from Task 1's EXIT with the EXIT 1.1 m off in its map and brushed it.
         """
+        marks = self._marks(ctx)
         out = [((lm['east'], lm['north']), 'object') for lm in self._landmarks(ctx)
-               if lm['confirmed'] and lm['kind'] not in MARINA_KINDS]
+               if lm['confirmed'] and not self._own(lm['kind'], (lm['east'], lm['north']),
+                                                    marks)]
         placed = [('', xy) for xy, _ in out]
         out += [(xy, 'object') for kind, xy in seen_objects(ctx, placed, self.seen)
-                if kind not in MARINA_KINDS]
+                if not self._own(kind, xy, marks)]
         return out
 
     def _walls(self, ctx):

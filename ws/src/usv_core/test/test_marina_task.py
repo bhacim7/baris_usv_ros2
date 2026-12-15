@@ -316,3 +316,24 @@ def test_the_map_off_along_the_row_it_still_docks_in_the_green_bay(start, off):
     """
     w = World(start, MarinaTask(CFG, MarinaConfig()), map_off=off)
     check(w.run(), w)
+
+
+def test_a_numbered_robobuoy_away_from_the_marina_is_kept_off():
+    """badge_s1: Task 2's START (indicator_green) was taken for the marina's, run over."""
+    task = MarinaTask(CFG, MarinaConfig())
+    ctx = RunContext(now=1.0, boat_xy=(0.0, -30.0), heading=0.0, map_origin=ORIGIN,
+                     memory={'start_xy': (0.0, -30.0), 'start_heading': 0.0})
+    task.start(ctx)
+
+    def lm(i, kind, color, xy):
+        lat, lon = latlon(*xy, *ORIGIN)
+        return {'id': i, 'kind': kind, 'color': color, 'east': xy[0], 'north': xy[1],
+                'lat': lat, 'lon': lon, 'confirmed': True, 'sightings': 30, 'last_seen': 1.0}
+
+    ctx.landmarks = [lm(1, 'just', 'red', (-2.0, 0.0)), lm(2, 'just', 'green', (0.0, 0.0)),
+                     lm(3, 'window', 'off', (0.5, 0.6)),
+                     lm(4, 'indicator', 'green', (2.0, 0.0)),      # the marina's, misread
+                     lm(5, 'indicator', 'green', (0.0, -16.0))]    # a RoboBuoy on the way
+    kept = [xy for xy, _ in task._buoys(ctx)]
+    assert (0.0, -16.0) in kept
+    assert all(math.dist(xy, (2.0, 0.0)) > 0.5 for xy in kept)

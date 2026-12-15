@@ -67,6 +67,7 @@ BIAS_TAU_S = 5.0
 STEADY_DPS = 40.0
 GONE_S = 2.5
 GONE_M = 8.0
+LEG_M = 20.0                  # goals further than this are planned to in legs
 ENTRY_M = 8.0                 # a blue light this near the circled ENTRY is the ENTRY
 # The EXIT seen further than the map takes boxes (12 m): looked for there, not elsewhere.
 # rally_s3 (2026-12-14): Marine saw it at 17 m (65 boxes) and searched beyond green_b
@@ -543,8 +544,10 @@ class SafePassage:
         self.far = None                       # ((x, y), frames) of a far blue light
         self.far_frame = None
         self.far_gone = []                    # far places gone to with no EXIT there
+        # Far goals in legs: badge_s1 (2026-12-15) Marine began Task 1 from the marina, 80 m
+        # from the ENTRY; one search ran out of expansions, 29 s without moving
         self.side = SideDrive(self.cfg, self._keep_off, self.drive_cfg, self.task.lookahead_m,
-                              hold_m=HOLD_M)
+                              hold_m=HOLD_M, leg_m=LEG_M)
         self.started = ctx.now
         self._enter(ctx, 'transit' if self.memory.get('entry_circled') else 'find')
 

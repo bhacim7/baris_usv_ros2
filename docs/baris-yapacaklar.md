@@ -59,8 +59,8 @@ Son güncelleme: 3 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum:** Adım 11c Parça 2 rozet iskeleti yazıldı (15 Aralık): badge_s1 (Advanced,
-      speed), badge_s2 (Disruptive).
+- [ ] **Sıradaki oturum:** badge_s1 incelendi, üç düzeltme (START'a dokunma, Task 1 uzaktan başlama,
+      DriveTo 5 m); badge_s2 (Advanced tekrar) ve badge_s3 (Disruptive).
 - [ ] El kitabı sorusu: iki tekne rozetin farklı görevlerini yapınca rozet sayılıyor mu? Aynı
       koşuda rozet isteğinden önce yapılmış görev sayılıyor mu?
 - [ ] GCS sağ tık "For USV 2..." ne için kullanılacak? (Barış söyleyecek)

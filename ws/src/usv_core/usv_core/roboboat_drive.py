@@ -140,6 +140,10 @@ EXPLAINED_M = 1.5             # a box this near a placed map object is that obje
 SEEN_KEEP_S = 2.0             # a box not explained stays an obstacle this long (in the last
 SEEN_MERGE_M = 0.5            # metres the camera loses it below its view); boxes this
 SEEN_RADIUS_M = 0.25          # close are one; drawn this big when its kind has no radius
+# DriveTo round the other boat: this far from its antenna first (the 5 m of the paths, decided
+# 2026-12-10), else PEER_RADIUS_M + keep. badge_s1 (2026-12-15): Marine's DriveTo passed
+# Azure, waiting by the marina, at 2.1 m
+PEER_WIDE_M = 5.0
 PEER_RADIUS_M = 1.6           # the other boat: its length (it turns on the spot) and room
 PEER_FRESH_S = 3.0            # a boat not heard this long is not planned round
 
@@ -504,13 +508,14 @@ class DriveTo(Move):
             placed += [(kind, xy) for kind, xy in seen_objects(ctx, placed, self.seen)]
         objects = [(kind, xy) for kind, xy in placed if _dist(xy, here) <= reach]
         peers = [xy for xy in peer_places(ctx) if _dist(xy, here) <= reach]   # always
-        for keep in (KEEP_OTHER_M, KEEP_GATE_M):
+        for keep, peer_m in ((KEEP_OTHER_M, PEER_WIDE_M), (KEEP_OTHER_M, None),
+                             (KEEP_GATE_M, None)):
             circles = [(xy, OBSTACLE_RADIUS_M.get(kind, SEEN_RADIUS_M) + keep)
                        for kind, xy in objects]
             circles += [(b, BUMP_RADIUS_M + keep) for b in self.bumps]
             # Already nearer than that (it came to us): just short of here, so the way leads
             # off it rather than none being found and the line going straight on
-            circles += [(p, max(0.1, min(PEER_RADIUS_M + keep, _dist(p, here) - 0.3)))
+            circles += [(p, max(0.1, min(peer_m or PEER_RADIUS_M + keep, _dist(p, here) - 0.3)))
                         for p in peers]
             path = plan_through(straight, Obstacles(circles), self.path)
             if path is not None:
