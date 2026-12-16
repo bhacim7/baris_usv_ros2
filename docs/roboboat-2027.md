@@ -1098,6 +1098,18 @@ badge_s3 kaydıyla yeniden hesaplandı: Azure (Marine sancağında) 213 s'de, ar
 yol vermeye başlayacaktı; Marine devam edecekti. Testler: yol verme (sancak / iskele / önden
 geçen / uzaklaşan / uzak), hız tahmini, ileri engeller.
 
+**badge_s4 (16 Aralık, Disruptive tekrar):** temas yok, en yakın 7,1 m (kesişme yaşanmadı).
+- Marine Task 1'den sonra marinanın başında 15 s durdu: marinaya ilk 20 m'lik ara noktası Task 2'nin
+  START'ında bekleyen Azure'un 5 m'lik alanına düştü, yol bulunamadı; Azure ayrılınca yola çıktı.
+  Düzeltme: ara noktanın ucu öbür teknenin alanının 0,5 m dışına kaydırılır (`leg_clear`). Kayıtla
+  yeniden oynatıldı: yol 183,1 s'de hemen bulunuyor.
+- Azure rozet için Task 1'i yine yalnız EXIT turuyla yaptı (hafızada ENTRY turu atıldı). Karar
+  (Barış): hakemin istediği, bu koşuda zaten yapılmış görev **sıfırdan** yapılır (`task_from_scratch`;
+  Task 1 `forget`: ENTRY'nin yeri yalnız ilk bakılacak yer olarak kalır). Kenara konup geri dönülen
+  görevde "yapılanı atla" aynen kalıyor.
+- Açık soru (Barış): Disruptive'de tekne o anki görevi bırakıp rozete hemen mi geçmeli? Bugün
+  görevini bitirip geçiyor (rozet önce, plan sonra).
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

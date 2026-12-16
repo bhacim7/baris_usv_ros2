@@ -68,6 +68,7 @@ STEADY_DPS = 40.0
 GONE_S = 2.5
 GONE_M = 8.0
 LEG_M = 20.0                  # goals further than this are planned to in legs
+LEG_CLEAR_M = 0.5             # a leg's end this far outside another boat's room
 ENTRY_M = 8.0                 # a blue light this near the circled ENTRY is the ENTRY
 # The EXIT seen further than the map takes boxes (12 m): looked for there, not elsewhere.
 # rally_s3 (2026-12-14): Marine saw it at 17 m (65 boxes) and searched beyond green_b
@@ -326,6 +327,27 @@ class Placer:
         return turn / (ctx.now - last[0]) <= STEADY_DPS
 
 
+def leg_clear(goal, buoys):
+    """
+    Move a leg's end out of the room kept round the other boats ('boat' marks).
+
+    badge_s4 (2026-12-16): Marine's first leg to the marina ended on Azure waiting at Task 2's
+    START; no way to a point inside its 5 m, so Marine stood 15 s until Azure left.
+    """
+    r = side_path.KEEPS_M[0] + side_path.BOAT_EXTRA_M + LEG_CLEAR_M
+    for _ in range(4):
+        near = [p for p, role in buoys if role == 'boat' and math.dist(p, goal) < r]
+        if not near:
+            break
+        p = min(near, key=lambda q: math.dist(q, goal))
+        d = math.dist(p, goal)
+        if d < 1e-3:
+            goal = (goal[0] + r, goal[1])
+        else:
+            goal = (p[0] + (goal[0] - p[0]) * r / d, p[1] + (goal[1] - p[1]) * r / d)
+    return goal
+
+
 class SideDrive(Move):
     """
     Follow side_path plans to a goal that may move, planning again as the field changes.
@@ -418,8 +440,8 @@ class SideDrive(Move):
                 # Far (the marina 50 m on from Task 1: one search over all that water runs out
                 # of expansions): a point leg_m on the way, the next as the boat gets there
                 k = self.leg_m / d
-                goal, ring = (pose[0] + k * (goal[0] - pose[0]),
-                              pose[1] + k * (goal[1] - pose[1])), 0.0
+                goal, ring = leg_clear((pose[0] + k * (goal[0] - pose[0]),
+                                        pose[1] + k * (goal[1] - pose[1])), buoys), 0.0
             self.planner = side_path.Planner(pose, goal, buoys, ring, self.path,
                                              self.clockwise, self.walls(ctx),
                                              self.open_cost)
@@ -550,6 +572,17 @@ class SafePassage:
                               hold_m=HOLD_M, leg_m=LEG_M)
         self.started = ctx.now
         self._enter(ctx, 'transit' if self.memory.get('entry_circled') else 'find')
+
+    @staticmethod
+    def forget(memory):
+        """
+        Forget what this run did of Task 1, to do it all again (the judges ask for it).
+
+        The ENTRY's place is kept as where to look for it first.
+        """
+        was = memory.get('task1') or {}
+        memory['task1'] = {'reported': was.get('reported', {}),
+                           'hint': was.get('entry_xy') or was.get('hint')}
 
     def step(self, ctx):
         if ctx.boat_xy is None:

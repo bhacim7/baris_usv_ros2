@@ -416,3 +416,21 @@ def test_the_entry_seen_far_off_is_not_taken_for_the_exit():
     w = FarCamera(FIELDS[2], start, SafePassage(CFG, SafePassageConfig(entry_hint=(19.0, 0.0))))
     check(w.run(), w)
     assert w.ctx.now < 150.0
+
+
+def test_forget_keeps_where_the_entry_was_and_nothing_else():
+    from usv_core.safe_passage_task import SafePassage
+    memory = {'task1': {'entry_circled': True, 'entry_xy': (3.0, 4.0), 'entry_id': 7,
+                        'hint': (1.0, 1.0), 'reported': {5: 'red'}}, 'other': 1}
+    SafePassage.forget(memory)
+    assert memory == {'task1': {'reported': {5: 'red'}, 'hint': (3.0, 4.0)}, 'other': 1}
+
+
+def test_a_leg_ending_on_the_other_boat_is_moved_out_of_its_room():
+    """badge_s4: Marine's leg to the marina ended on Azure at Task 2's START; it stood 15 s."""
+    from usv_core import side_path
+    from usv_core.safe_passage_task import leg_clear, LEG_CLEAR_M
+    r = side_path.KEEPS_M[0] + side_path.BOAT_EXTRA_M + LEG_CLEAR_M
+    moved = leg_clear((0.0, 20.0), [((1.0, 20.0), 'boat'), ((5.0, 5.0), 'red')])
+    assert abs(math.dist(moved, (1.0, 20.0)) - r) < 1e-6 and moved[0] < 0.0
+    assert leg_clear((0.0, 20.0), [((0.0, 30.0), 'boat'), ((0.0, 20.5), 'red')]) == (0.0, 20.0)

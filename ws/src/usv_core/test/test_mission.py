@@ -392,3 +392,29 @@ def test_crossing_the_boat_with_the_other_on_its_starboard_gives_way():
     assert cmd((6.0, 12.0), (-1.5, 0.0), 2.0) == (1600, 1500)
     assert cmd((6.0, 4.0), (1.5, 0.0), 3.0) == (1600, 1500)
     assert cmd((16.0, 4.0), (-1.5, 0.0), 4.0) == (1600, 1500)
+
+
+def test_a_badge_task_this_run_did_is_done_again_from_scratch():
+    """badge_s4: Azure's Task 1 for the badge was the EXIT's lap alone (its memory said done)."""
+    rec, forgot = [], []
+
+    def make(params):
+        task = Steps(3, rec)
+        task.forget = lambda memory: forgot.append(dict(memory))
+        return task
+    tasks = {'task1': make, 'task2': factory(8, rec)}
+    m = MissionManager(MissionConfig(plan=('task1', 'task2')), tasks)
+    m.memory['task1'] = {'entry_circled': True}
+    run(m, 0, 4)                                   # task1 done, task2 on
+    assert m.phase == 'task2' and forgot == []     # the first time: nothing to forget
+    assert m.request(Request('task1', source='robocommand'), now=4.5)
+    trace = run(m, 5, 20)
+    assert phases(trace) == ['task2', 'task1', HOME]
+    assert len(forgot) == 1
+    assert 'task_from_scratch' in [k for _, k, _ in m.events]
+    # The same task asked by the GCS operator (not the judges) is not done from scratch
+    m2 = MissionManager(MissionConfig(plan=('task1', 'task2')), tasks)
+    run(m2, 0, 4)
+    m2.request(Request('task1', source='gcs'), now=4.5)
+    run(m2, 5, 20)
+    assert len(forgot) == 1

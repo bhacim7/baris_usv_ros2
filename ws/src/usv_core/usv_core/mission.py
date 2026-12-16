@@ -156,6 +156,7 @@ class MissionManager:
         self._start_pending = False
         self.deferred = None              # an urgent request waiting for the task to get clear
         self.giving_way = None            # the boat this one holds back for (crossing)
+        self.fresh = set()                # requests begun from scratch (not again on resume)
         self.ended = []                   # tasks this run has finished with (done or skipped)
         self.waiting = cfg.start_after    # the other boat's task to wait for; '' = go
         self._waiting_task = None         # keeps station meanwhile
@@ -481,6 +482,16 @@ class MissionManager:
                     request_id=req.request_id)
         self.log(f'Task {req.task}' + (f' ({req.source})' if req.source not in ('', 'plan')
                                        else ''))
+        if req.source == 'robocommand' and req.task in self.ended and \
+                id(req) not in self.fresh:
+            # The judges ask again for a task this run did (a badge): all of it, from the
+            # start; what a task put aside skips (its memory) is forgotten. badge_s4
+            # (2026-12-16): Azure's Task 1 for the badge was the EXIT's lap alone
+            self.fresh.add(id(req))
+            forget = getattr(task, 'forget', None)
+            if forget is not None:
+                forget(self.memory)
+            self._event(now, 'task_from_scratch', task=req.task)
         if req.task in self.cfg.exclusive and req.source != 'jump':
             self.gate = {'since': None, 'by': None}
             self._waiting_task = None     # keep station where it is now
