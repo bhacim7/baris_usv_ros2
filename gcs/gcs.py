@@ -4141,9 +4141,10 @@ class MainWindow(QtWidgets.QMainWindow):
             if number is None:
                 self.on_status(f"BADGE TASK {name} NOT ASSIGNED: {reason}")
                 continue
-            # Not urgent: after the task the boat is on, before the rest of its plan
+            # Urgent (Task 5: an unexpected request answered at once): the task the boat is
+            # on is put aside, done again after the badge; a badge task it is on counts
             self._send_reliable({"target_id": number, "cmd": "task", "task": name,
-                                 "urgent": 0, "src": "robocommand"})
+                                 "urgent": 1, "src": "robocommand", "p": {"badge": badge}})
             boat = self._profiles.get(number, {}).get("name", number)
             self.on_status(f"BADGE TASK {name} -> USV {number} ({boat})")
             self._boat_log(number, f"JUDGES' BADGE {title}: {name}")

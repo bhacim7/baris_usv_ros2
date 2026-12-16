@@ -418,3 +418,34 @@ def test_a_badge_task_this_run_did_is_done_again_from_scratch():
     m2.request(Request('task1', source='gcs'), now=4.5)
     run(m2, 5, 20)
     assert len(forgot) == 1
+
+
+def _badge(task, badge='assessment'):
+    return Request(task, urgent=True, params={'badge': badge}, source='robocommand')
+
+
+def test_disruptive_a_badge_puts_the_task_on_aside_at_once():
+    """Task 5: an unexpected request answered at once (badge_s4 waited for Task 2 to end)."""
+    rec = []
+    tasks = {n: factory(6, rec) for n in ('task1', 'task2', 'marina')}
+    m = MissionManager(MissionConfig(plan=('task2', 'marina')), tasks)
+    run(m, 0, 2)
+    assert m.phase == 'task2'
+    assert m.request(_badge('task1'), now=2.5)
+    assert m.request(_badge('marina'), now=2.6)        # the badge's second task: after it
+    trace = run(m, 3, 40)
+    assert phases(trace) == ['task1', 'marina', 'task2', HOME]
+    assert 'task_suspended' in [k for _, k, _ in m.events]
+
+
+def test_disruptive_a_badge_task_the_boat_is_on_goes_on_and_the_next_follows():
+    rec = []
+    tasks = {n: factory(6, rec) for n in ('task1', 'task2', 'marina')}
+    m = MissionManager(MissionConfig(plan=('marina', 'task2')), tasks)
+    run(m, 0, 2)
+    assert m.phase == 'marina'
+    assert m.request(_badge('marina'), now=2.5)        # on it: counts, not again
+    assert m.request(_badge('task1'), now=2.6)         # not put before the marina
+    trace = run(m, 3, 40)
+    assert phases(trace) == ['marina', 'task1', 'task2', HOME]
+    assert 'task_suspended' not in [k for _, k, _ in m.events]

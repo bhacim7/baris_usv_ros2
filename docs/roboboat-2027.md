@@ -1107,8 +1107,12 @@ geçen / uzaklaşan / uzak), hız tahmini, ileri engeller.
   (Barış): hakemin istediği, bu koşuda zaten yapılmış görev **sıfırdan** yapılır (`task_from_scratch`;
   Task 1 `forget`: ENTRY'nin yeri yalnız ilk bakılacak yer olarak kalır). Kenara konup geri dönülen
   görevde "yapılanı atla" aynen kalıyor.
-- Açık soru (Barış): Disruptive'de tekne o anki görevi bırakıp rozete hemen mi geçmeli? Bugün
-  görevini bitirip geçiyor (rozet önce, plan sonra).
+- Disruptive'de anında geçiş (Barış: "görevin isteri neyse o"; Task 5: beklenmedik isteğe
+  **anında** cevap): GCS rozet görevlerini acil gönderir (`urgent 1`, `p: {badge}`). Tekne o anki
+  görevi kenara koyar, rozetin görevlerini gönderildiği sırayla yapar, sonra kenara konanı
+  (baştan, hafızayla) ve planın kalanını. Rozetteki bir görevi zaten yapıyorsa o devam eder,
+  sayılır (`merged_badge`); rozetin sonraki görevi onun arkasına girer (`_badge_on`,
+  `_queue_urgent`). Rally (Core) eskisi gibi.
 
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 

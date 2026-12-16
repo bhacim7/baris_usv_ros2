@@ -157,6 +157,7 @@ class MissionManager:
         self.deferred = None              # an urgent request waiting for the task to get clear
         self.giving_way = None            # the boat this one holds back for (crossing)
         self.fresh = set()                # requests begun from scratch (not again on resume)
+        self.merged_badge = None          # (badge, task): the task on counts for that badge
         self.ended = []                   # tasks this run has finished with (done or skipped)
         self.waiting = cfg.start_after    # the other boat's task to wait for; '' = go
         self._waiting_task = None         # keeps station meanwhile
@@ -179,15 +180,28 @@ class MissionManager:
             # (a Mission Badge at the start: each boat its own task at once)
             self.log(f'The judges asked for {req.task}: not waiting for {self.waiting}')
             self.release(now)
-        if not req.urgent and self.current is not None and self.phase == req.task:
+        badge = req.params.get('badge')
+        if (not req.urgent or badge) and self.current is not None and self.phase == req.task:
             # Being done now (a badge task the boat is already on): it counts, not again
             self.plan = deque(r for r in self.plan if r.task != req.task)
+            if badge:
+                self.merged_badge = (badge, req.task)
             self._event(now, 'request_merged', task=req.task)
             return True
         if self.phase == WAIT_START:
             # Not started yet: urgent or not, it is the first thing to do
             self._drop(req.task, now)
-            (self.queue.appendleft if req.urgent else self.queue.append)(req)
+            if req.urgent:
+                self._queue_urgent(req)
+            else:
+                self.queue.append(req)
+            return True
+        if req.urgent and badge and self._badge_on(badge):
+            # The badge's next task for this boat: after the one begun for it, before what
+            # was put aside (its tasks come one after the other, in the order sent)
+            self._drop(req.task, now)
+            self._queue_urgent(req)
+            self._event(now, 'request_queued', task=req.task, badge=badge)
             return True
         if req.urgent:
             task = self.current[1] if self.current is not None else None
@@ -207,6 +221,21 @@ class MissionManager:
             if self.phase == HOME:        # nothing was left: do it now
                 self._advance(now)
         return True
+
+    def _badge_on(self, badge):
+        """Whether a task of this badge is being done now or waits to start (deferred)."""
+        if self.merged_badge == (badge, self.phase):
+            return True                   # the task it is on counts for the badge
+        reqs = [self.current[0] if self.current is not None else None, self.deferred]
+        reqs += list(self.queue)
+        return any(r is not None and r.urgent and r.params.get('badge') == badge for r in reqs)
+
+    def _queue_urgent(self, req):
+        """Queue an urgent request after the urgent ones already waiting (order kept)."""
+        i = 0
+        while i < len(self.queue) and self.queue[i].urgent:
+            i += 1
+        self.queue.insert(i, req)
 
     def _interrupt(self, req, now, ctx=None):
         """Put the current task aside (not HOME) and begin the urgent request."""
@@ -448,7 +477,11 @@ class MissionManager:
 
     def _advance(self, now, ctx=None):
         """Start what comes next: a task put aside, a request, the plan, else HOME."""
-        if self.stack:
+        if self.queue and self.queue[0].urgent:
+            # An urgent one queued behind another (a badge's second task): before what was
+            # put aside
+            self._begin(self.queue.popleft(), now, ctx)
+        elif self.stack:
             req, task = self.stack.pop()
             self._event(now, 'task_resumed', task=req.task)
             self.log(f'Resuming {req.task}')
