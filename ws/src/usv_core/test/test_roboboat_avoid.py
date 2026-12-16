@@ -80,3 +80,12 @@ def test_through_points_in_order():
     assert path is not None and keeps_clear(path, obs)
     assert path[0] == (0.0, 0.0) and path[-1] == (0.0, 12.0)
     assert (0.0, 3.0) in path and (0.0, 8.0) in path
+
+
+def test_a_way_round_a_big_circle_is_found_and_keeps_out_of_it():
+    """badge_s6: round the other boat's 5 m the chords between the nodes cut 0.4 m in."""
+    boat = (0.0, 0.0)
+    obs = Obstacles([(boat, 5.0)])
+    path = plan((2.0, 10.0), (-2.0, -5.0), obs)     # home 5.4 m past it, on the far side
+    assert path is not None
+    assert min(point_segment_dist(boat, a, b) for a, b in zip(path, path[1:])) >= 5.0

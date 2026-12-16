@@ -1141,6 +1141,17 @@ marinaya beklemeden geçti (`leg_clear` çalıştı). Sorunlar:
   `SideDrive.searching_s`). Kayıtla: yalnız bu dönüşte (359–364, 398–405 s) devreye giriyor; diğer
   altı Task 2 koşusunda hiç.
 
+**badge_s6 (16 Aralık):** temas yok; başta yol verme yok (Azure 10,4 s'de ayrıldı, önce 21,7 s); rozet
+badge_s5'teki gibi doğru. Azure'un yeniden başlayan Task 2'sinde uzun arama kuralı yine aynı yerlerde
+devreye girdi (357–369, 394–400 s), bu sefer sarıya temas yok. Marine eve dönerken Task 2'ye sprintle
+giden Azure'a (sancağında, 1,45 m/s) 342 s'de yol verdi: kural doğru yerde.
+- **Evde 1,9 m (hull merkezleri):** Azure eve dönerken evinde duran Marine'in yanından geçti. Evler
+  6 m aralıklı, Azure'un evi Marine'e 5,2 m. Sebep yol planlayıcısında: her çemberin etrafına 8
+  düğüm konuyor, büyük (5 m) çemberde ardışık düğümler arası çizgi çemberin 0,4 m içinden geçiyor;
+  5 m'lik dolaşma hiç bulunamıyor, DriveTo 2,6 m'ye düşüyordu (yol ~2,7 m). Düzeltme
+  (`roboboat_avoid`): düğümler çizgi de dışarıda kalacak kadar dışarıda (`CHORD_EXTRA_M`; ~3 m'den
+  küçük engellerde değişiklik yok). Kayıtla: planlanan yolun Marine'e ortancası 3,0 → 5,0 m.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

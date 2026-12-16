@@ -29,6 +29,7 @@ import math
 
 NODE_RING = 8                 # points round each circle / wall end
 NODE_EXTRA_M = 0.25           # how far outside the clearance those points sit
+CHORD_EXTRA_M = 0.05          # ... and the line between two of them, at least
 NEAR_M = 4.0                  # obstacles further than this from start-goal are left out
 STICK_M = 0.6
 SWITCH_COST_M = 1.0
@@ -129,7 +130,10 @@ class Obstacles:
             centres += [(w0, r), (w1, r)]
         out = []
         for c, r in centres:
-            rr = r + NODE_EXTRA_M
+            # Far enough out that the line from one to the next stays outside the clearance
+            # too (badge_s6, 2026-12-16: round the other boat's 5 m the chords cut 0.4 m in,
+            # no way round it was found and DriveTo went 2.7 m past it; under ~3 m as before)
+            rr = max(r + NODE_EXTRA_M, (r + CHORD_EXTRA_M) / math.cos(math.pi / NODE_RING))
             for k in range(NODE_RING):
                 a = 2.0 * math.pi * k / NODE_RING
                 p = (c[0] + rr * math.cos(a), c[1] + rr * math.sin(a))
