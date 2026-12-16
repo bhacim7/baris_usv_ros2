@@ -392,6 +392,8 @@ def test_crossing_the_boat_with_the_other_on_its_starboard_gives_way():
     assert cmd((6.0, 12.0), (-1.5, 0.0), 2.0) == (1600, 1500)
     assert cmd((6.0, 4.0), (1.5, 0.0), 3.0) == (1600, 1500)
     assert cmd((16.0, 4.0), (-1.5, 0.0), 4.0) == (1600, 1500)
+    # A boat standing (its fixes' noise; badge_s5 at home, stop-and-go): not crossing
+    assert cmd((6.0, 4.0), (-0.4, 0.2), 5.0) == (1600, 1500)
 
 
 def test_a_badge_task_this_run_did_is_done_again_from_scratch():

@@ -1114,6 +1114,33 @@ geçen / uzaklaşan / uzak), hız tahmini, ileri engeller.
   sayılır (`merged_badge`); rozetin sonraki görevi onun arkasına girer (`_badge_on`,
   `_queue_urgent`). Rally (Core) eskisi gibi.
 
+**badge_s5 (16 Aralık, Disruptive, anında geçiş):** rozet istenildiği gibi çalıştı: Azure Task 2'yi
+222,4 s'de hemen bıraktı, Task 1'i ENTRY turu, geçiş ve EXIT turuyla sıfırdan yaptı (117 s), Task 2'ye
+dönüp bitirdi, eve döndü; Marine marinayı bölmeden bitirdi (sayıldı), Task 2, ev. Marine Task 1'den
+marinaya beklemeden geçti (`leg_clear` çalıştı). Sorunlar:
+- **Başlangıçta yol verme (hata):** öbür teknenin ilk konumu boş (0, 0) geldi, hızı milyonlarca m/s
+  hesaplandı ve yavaş söndü (11 s'de hâlâ 15 m/s). Azure, yanında 3,3 m'de duran Marine'e 0,7–14 s
+  "yol verdi", yerinde döndü (~12 s kayıp); ileri engel noktaları da onlarca metre öteye düştü.
+- **Evde yol verme (hata):** Azure eve gelirken evde duran Marine (hız gürültüsü 0,1–0,3 m/s, pruvanın
+  8–60° sağı) için 440–459 s'de defalarca dur-kalk; en yakın 4,2 m. Duran tekne yol verme kuralına
+  girmemeli (kesişme hareket halindeki iki tekne için).
+- **Task 2'de temas (Azure, 400,4 s, 0,9 s, sarı):** dönüşte sprint hızında; sarı Azure'un haritasında
+  gerçek yerinden 1,2 m kayık, yol haritadakinden ~1,6–1,8 m geçti, gerçeğine 0,5 m. Kayma ölçümü
+  (`shift`) kenara konup yeniden başlayan Task 2'de uygulanmış mı, bakılacak.
+
+**badge_s5 düzeltmeleri (16 Aralık, Barış: "devam edelim"):**
+- Öbür teknenin konumu: (0, 0) / NaN konum alınmıyor (son bilinen kalır; hiç yoksa `xy` None),
+  5 m/s'den hızlı sıçrama hız sayılmıyor (`_real_fix`, `PEER_MAX_MPS`).
+- Yol verme yalnız öbür tekne ≥0,7 m/s ile gidiyorsa (`GIVE_WAY_MOVING_MPS`; duranın gürültüsü
+  0,5 m/s'ye kadar). Kayıtla: badge_s5'te başta ve evde yol verme kalmadı; badge_s3'teki gerçek
+  kesişme yine 213 s'de yakalanıyor.
+- Task 2 teması: `shift` uygulanmıştı (sarı haritada 1,2 m kayık kaldı). Kamera sarıyı gerçek yerinde
+  gördü (görülen nesne işaretleri), ama yeni yolun araması bitmedi (397,2 s'de başladı; seviye 0 ve 1
+  tükendi, seviye 2'de 80 bin genişlemede, ~200 döngü). Tekne sprintte eski yolla gidip köşeyi sarıya
+  doğru 1,4 m kesti. Düzeltme: yeni yol 1 s'den uzun aranıyorsa sprint yok (`SEARCH_SLOW_S`,
+  `SideDrive.searching_s`). Kayıtla: yalnız bu dönüşte (359–364, 398–405 s) devreye giriyor; diğer
+  altı Task 2 koşusunda hiç.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

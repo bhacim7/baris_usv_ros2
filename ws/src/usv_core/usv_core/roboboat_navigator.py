@@ -24,6 +24,7 @@ the loop carries on.
 """
 
 from dataclasses import dataclass, field
+import math
 
 from usv_core.nav_base import NavigatorBase
 from usv_core.nav_config import NavConfig
@@ -38,6 +39,7 @@ GATE_PHASES = {'T1_ENTRY': 'entry', 'T1_EXIT': 'exit'}
 PEER_VEL_DT_S = 0.5           # the other boat's velocity from fixes this far apart ...
 PEER_VEL_ALPHA = 0.5          # ... smoothed this much
 PEER_VEL_GAP_S = 3.0          # a gap longer than this: no velocity until heard again
+PEER_MAX_MPS = 5.0            # a jump faster than this is not the boat moving
 
 
 @dataclass
@@ -46,6 +48,12 @@ class Perception:
     origin: tuple = None                              # /usv/map origin (lat, lon)
     detections: list = field(default_factory=list)    # latest /usv/detections frame
     detections_time: float = 0.0
+
+
+def _real_fix(lat, lon):
+    """Whether a boat's position is a fix (not the 0, 0 or NaN of no fix yet)."""
+    return lat is not None and lon is not None and math.isfinite(lat) and \
+        math.isfinite(lon) and (lat, lon) != (0.0, 0.0)
 
 
 def course_summary(view):
@@ -206,11 +214,22 @@ class RoboBoatNavigator(NavigatorBase):
         other was, not where it was going.
         """
         last = self.peers.get(entry['number'])
+        if not _real_fix(entry['lat'], entry['lon']):
+            # No fix yet (0, 0; badge_s5 2026-12-16: a jump from there read as millions of
+            # m/s, and Azure gave way to Marine standing by it for 14 s): what was known stays
+            if last is not None:
+                self.peers[entry['number']] = dict(last, **{k: v for k, v in entry.items()
+                                                            if k not in ('lat', 'lon')})
+            else:
+                self.peers[entry['number']] = dict(entry, vel=(0.0, 0.0), ref=None)
+            return
         vel, ref = (0.0, 0.0), (entry['heard'], entry['lat'], entry['lon'])
         if last is not None:
-            vel, ref = last.get('vel', vel), last.get('ref', ref)
+            vel, ref = last.get('vel', vel), last.get('ref') or ref
             dt = entry['heard'] - ref[0]
-            if dt > PEER_VEL_GAP_S:           # not heard for a while: start again
+            jump = enu(entry['lat'], entry['lon'], ref[1], ref[2])
+            if dt > PEER_VEL_GAP_S or math.hypot(*jump) > PEER_MAX_MPS * max(dt, PEER_VEL_DT_S):
+                # Not heard for a while, or a jump no boat makes: start again from here
                 vel, ref = (0.0, 0.0), (entry['heard'], entry['lat'], entry['lon'])
             elif dt >= PEER_VEL_DT_S:         # over a while: one fix's noise is not a speed
                 de, dn = enu(entry['lat'], entry['lon'], ref[1], ref[2])
@@ -223,7 +242,8 @@ class RoboBoatNavigator(NavigatorBase):
         """Return the other boats for the run: name, number, task, place in the map, age."""
         return [{'name': p['name'], 'number': p['number'], 'age_s': now - p['heard'],
                  'task': p.get('task', ''), 'vel': p.get('vel', (0.0, 0.0)),
-                 'xy': enu(p['lat'], p['lon'], *origin) if origin is not None else None,
+                 'xy': enu(p['lat'], p['lon'], *origin)
+                 if origin is not None and _real_fix(p['lat'], p['lon']) else None,
                  'found': {t: enu(lat, lon, *origin) for t, (lat, lon)
                            in (p.get('found') or {}).items()} if origin is not None else {}}
                 for p in self.peers.values()]

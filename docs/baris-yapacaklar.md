@@ -60,7 +60,8 @@ Son güncelleme: 3 Aralık 2026.
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
 - [ ] **Sıradaki oturum:** badge_s4 incelendi; ara nokta ve rozet görevini sıfırdan yapma
-      düzeltmeleri ve Disruptive'de anında geçiş yazıldı (16 Aralık); badge_s5 bekleniyor.
+      badge_s5 düzeltmeleri yazıldı (16 Aralık: boş konum, duran tekneye yol verme,
+      uzun aramada sprint yok); badge_s6 bekleniyor.
 - [ ] El kitabı sorusu: iki tekne rozetin farklı görevlerini yapınca rozet sayılıyor mu? Aynı
       koşuda rozet isteğinden önce yapılmış görev sayılıyor mu?
 - [ ] El kitabı açıklanınca: rozette öbür tekneye giden görev bu teknenin planından da çıksın mı?

@@ -80,6 +80,9 @@ GIVE_WAY_M = 4.0
 GIVE_WAY_S = 6.0
 GIVE_WAY_RANGE_M = 15.0
 STARBOARD_DEG = 112.5
+# The other boat slower than this is not crossing (badge_s5: it stood, its fixes' noise up to
+# 0.5 m/s; stop-and-go)
+GIVE_WAY_MOVING_MPS = 0.7
 
 
 @dataclass(frozen=True)
@@ -371,6 +374,8 @@ class MissionManager:
             if math.hypot(*r) > GIVE_WAY_RANGE_M:
                 continue
             ve, vn = p.get('vel') or (0.0, 0.0)
+            if math.hypot(ve, vn) < GIVE_WAY_MOVING_MPS:
+                continue
             w = (ve - mine[0], vn - mine[1])
             w2 = w[0] * w[0] + w[1] * w[1]
             t = 0.0 if w2 < 1e-6 else max(0.0, min(GIVE_WAY_S, -(r[0] * w[0] + r[1] * w[1]) / w2))

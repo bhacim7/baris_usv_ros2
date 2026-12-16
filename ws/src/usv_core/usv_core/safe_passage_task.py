@@ -423,6 +423,10 @@ class SideDrive(Move):
                 return RUNNING, cmd
         return self._guard(ctx, self._follow(self.path, ctx, dt), dt)
 
+    def searching_s(self, now):
+        """How long a new way has been searched for (0: not searching)."""
+        return now - self.planned_at if self.planner is not None else 0.0
+
     def _plan(self, ctx, pose):
         due = ctx.now - self.planned_at >= REPLAN_S and self.pivot is None
         if due or ctx.now - self.planned_at >= LOOK_AGAIN_S:

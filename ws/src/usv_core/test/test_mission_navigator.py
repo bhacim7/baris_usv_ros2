@@ -108,3 +108,24 @@ def test_the_other_boats_velocity_from_its_fixes():
     nav.hear_peer({'name': 'azure', 'number': 1, 'lat': lat, 'lon': lon, 'task': 'task2',
                    'heard': 20.0, 'found': {}})
     assert nav.peers[1]['vel'] == (0.0, 0.0)
+
+
+def test_no_fix_and_jumps_are_not_the_other_boats_speed():
+    """badge_s5: Marine's first message had no fix (0, 0): millions of m/s, 14 s giving way."""
+    from usv_core.world_map import latlon
+    nav = RoboBoatNavigator(log=lambda m: None, mission_started=True, manual=False)
+    lat0, lon0 = 27.37, -82.45
+
+    def hear(t, east, no_fix=False):
+        lat, lon = (0.0, 0.0) if no_fix else latlon(east, 0.0, lat0, lon0)
+        nav.hear_peer({'name': 'marine', 'number': 2, 'lat': lat, 'lon': lon, 'task': '',
+                       'heard': t, 'found': {}})
+    hear(0.0, 0.0, no_fix=True)
+    assert nav._peers(0.0, (lat0, lon0))[0]['xy'] is None
+    for k in range(1, 24):
+        hear(k / 12.0, 0.0)                              # standing still
+    assert nav.peers[2]['vel'] == (0.0, 0.0)
+    hear(2.1, 0.0, no_fix=True)                          # no fix again: the last one stays
+    assert nav.peers[2]['lat'] != 0.0 and nav.peers[2]['heard'] == 2.1
+    hear(2.6, 50.0)                                      # 50 m in 0.6 s: not a speed
+    assert nav.peers[2]['vel'] == (0.0, 0.0)

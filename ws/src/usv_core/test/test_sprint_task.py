@@ -273,3 +273,18 @@ def test_the_field_off_on_the_map_it_goes_round_the_real_target(seed):
     w = OffMap(AFTER_MARINA, task, seed=seed)
     check(w.run(), w)
     assert task.result['shift_m'] > 2.0
+
+
+def test_no_sprint_while_a_new_way_is_still_searched_for():
+    """badge_s5: on the old way at speed while the new one took seconds, it touched the yellow."""
+    task = SprintTask(CFG, SprintConfig(hint=hint_for(AFTER_MARINA, START)))
+    start = task.start
+
+    def slow_search(ctx):
+        start(ctx)
+        task.side.searching_s = lambda now: 2.0
+    task.start = slow_search
+    w = World(AFTER_MARINA, task)
+    check(w.run(), w)
+    assert max(v for _, _, phase, v in w.track if phase == 'out') < 1.5
+    assert task.result.get('slowed')

@@ -56,6 +56,7 @@ MARINA_M = 5.0                # ... or this near where the boat docked (memory m
 FIX_M = 8.0                   # the point beside the START is fixed once this near it
 PEER_M = 5.0                  # the other boat this near the ring round the target: wait ...
 WAIT_M = 8.0                  # ... stopped, once this far out of the ring (decided 2026-12-10)
+SEARCH_SLOW_S = 1.0           # a new way searched for this long: cruise, not sprint
 PEER_SLOW_M = 10.0            # the other boat this near: cruise, not sprint (badge_s3: 1.4 m)
 CAMERA_M = 6.0                # a box of the START's or the target's class this near its place
 SHIFT_TAU_S = 1.0             # the shift follows the boxes this fast
@@ -275,7 +276,11 @@ class SprintTask:
             self.side.start(ctx)
             return (DONE if state == DONE else RUNNING), None
         fast = self.side.cruise_offset
-        if fast is not None and peer_near(ctx, ctx.boat_xy, PEER_SLOW_M) is not None:
+        # Not at speed with the other boat near, nor on an old way while a new one is still
+        # searched for (badge_s5, 2026-12-16: the yellow seen 1.2 m off its map place, the
+        # search for a way round it took seconds; at speed on the old way, the hull touched it)
+        if fast is not None and (peer_near(ctx, ctx.boat_xy, PEER_SLOW_M) is not None or
+                                 self.side.searching_s(ctx.now) > SEARCH_SLOW_S):
             self.side.cruise_offset = None    # this step only
             self.result['slowed'] = self.result.get('slowed', 0) + 1
         state, cmd = self.side.step(ctx)
