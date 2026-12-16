@@ -1069,6 +1069,35 @@ Azure: Task 1 (yanlış 0), marina (bölme 2), Task 2, HOME. Marine Azure'un Tas
   Liste kısa adlarla ve 16 karakterle sınırlandı (başlık ipucunda), sistem günlüğü en az 240 px:
   1889 px.
 
+**`badge_s3` (15 Aralık), Disruptive, speed, rozet ~182–229 s arası (Azure Task 2'de, Marine
+marinada):** paylaştırma kurala uygun: marina onu yapan Marine'de kaldı, Task 1 Azure'a gitti
+(işi az olan). Azure Task 2'den sonra Task 1'i yeniden yaptı (40,5 s), sonra HOME; Marine marina →
+Task 2 → HOME. Temas yok. Bulgular (Barış: şimdilik düzeltme yok, sonra):
+- **En ciddi: 221,7 s'de iki tekne 1,4 m (gövde merkezleri).** Azure Task 2'nin çıkışında sprint
+  hızıyla doğu-güneydoğuya, Marine marinaya kuzey-kuzeydoğuya; yolları (-212,5, 859,5)'te kesişti.
+  İki tekne birbirini 12 Hz'de duyuyordu (bağlantı sorunu değil). Sebep: yollar öbür tekneyi o anki
+  yerinde duran bir engel sayıyor (5 m), hareketini öngörmüyor; kesişen yollarda kimin yol
+  vereceği kuralı yok; sprint hızında 4 m'lik son çare (`_mind_peers`) geç kalıyor. Düşünülecek:
+  öbür teknenin birkaç saniye sonraki yeri (yön + hız), kesişmede yol verme (COLREG: öbürünü
+  sancağında gören verir), öbür tekne ~10 m içindeyken sprint yok.
+- **Rozet için yeniden yapılan Task 1 eksik:** hafızada `entry_circled` olduğu için Azure ENTRY
+  turunu atlayıp doğrudan transit + EXIT yaptı (kenara konan görev kuralı). Rozet için Task 1
+  baştan (ENTRY dahil) yapılmalı mı: el kitabı.
+- `fleet_report`'un "the message" satırı Task 1 iki kez yapılınca sonuncusunu alıyor (rapor kusuru).
+
+**Kesişme düzeltmesi (16 Aralık, Barış: "devam edelim"):** üç katman:
+- **Öngörü:** navigator öbür teknenin hızını art arda konumlarından hesaplıyor (`hear_peer`:
+  0,5 s aralıklı, yumuşatılmış; 3 s duyulmazsa sıfırdan). Yollar ve DriveTo öbür tekneyi şimdiki
+  yerinde ve hareket ediyorsa (≥0,3 m/s) 1,5 s ile 3 s sonraki yerlerinde de 5 m'lik engel sayıyor
+  (`peer_points`).
+- **Yol verme (COLREG 15):** iki tekne 6 s içinde 4 m'den yakına gelecekse (15 m içinde), öbürünü
+  sancağında (pruvadan 0–112,5°) gören tekne ileri itişi keser; öbürü devam eder (`_give_way`,
+  olay `give_way`).
+- **Sprint:** öbür tekne 10 m içindeyken Task 2'de sprint yok (`PEER_SLOW_M`).
+badge_s3 kaydıyla yeniden hesaplandı: Azure (Marine sancağında) 213 s'de, aralarında 15 m varken
+yol vermeye başlayacaktı; Marine devam edecekti. Testler: yol verme (sancak / iskele / önden
+geçen / uzaklaşan / uzak), hız tahmini, ileri engeller.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

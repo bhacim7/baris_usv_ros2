@@ -146,6 +146,8 @@ SEEN_RADIUS_M = 0.25          # close are one; drawn this big when its kind has 
 PEER_WIDE_M = 5.0
 PEER_RADIUS_M = 1.6           # the other boat: its length (it turns on the spot) and room
 PEER_FRESH_S = 3.0            # a boat not heard this long is not planned round
+PEER_MOVING_MPS = 0.3         # the other boat this fast: planned round where it is going ...
+PEER_AHEAD_S = (1.5, 3.0)     # ... these seconds on
 
 
 @dataclass(frozen=True)
@@ -266,15 +268,36 @@ def peer_places(ctx):
             if p.get('xy') is not None and p.get('age_s', 0.0) <= PEER_FRESH_S]
 
 
+def peer_points(ctx):
+    """
+    Return where the other boats heard lately are, and where each moving one will be.
+
+    PEER_AHEAD_S on along its velocity (`vel`) if it moves at PEER_MOVING_MPS or more:
+    badge_s3 (2026-12-15) the two boats' paths crossed and they passed at 1.4 m, each going
+    round where the other was.
+    """
+    out = []
+    for p in getattr(ctx, 'peers', None) or ():
+        xy = p.get('xy')
+        if xy is None or p.get('age_s', 0.0) > PEER_FRESH_S:
+            continue
+        out.append(xy)
+        ve, vn = p.get('vel') or (0.0, 0.0)
+        if math.hypot(ve, vn) >= PEER_MOVING_MPS:
+            out += [(xy[0] + ve * t, xy[1] + vn * t) for t in PEER_AHEAD_S]
+    return out
+
+
 def peer_marks(ctx):
     """
     Return the other boats heard lately as [(xy, 'boat')] for a side path (side_path).
 
-    'boat' keeps KEEPS_M + BOAT_EXTRA_M off its antenna (5 m, decided 2026-12-10). fleet_s2
+    'boat' keeps KEEPS_M + BOAT_EXTRA_M off its antenna (5 m, decided 2026-12-10), and off
+    where it will be PEER_AHEAD_S from now if it is moving (its `vel`). fleet_s2
     (2026-12-03) the two boats went into the marina side by side and got stuck; fleet_s3
     with 2.4 m the path ran along that edge and the turn onto it cut inside.
     """
-    return [(xy, 'boat') for xy in peer_places(ctx)]
+    return [(xy, 'boat') for xy in peer_points(ctx)]
 
 
 def peer_found(ctx, task):
@@ -507,7 +530,7 @@ class DriveTo(Move):
         if self.see:
             placed += [(kind, xy) for kind, xy in seen_objects(ctx, placed, self.seen)]
         objects = [(kind, xy) for kind, xy in placed if _dist(xy, here) <= reach]
-        peers = [xy for xy in peer_places(ctx) if _dist(xy, here) <= reach]   # always
+        peers = [xy for xy in peer_points(ctx) if _dist(xy, here) <= reach]   # always
         for keep, peer_m in ((KEEP_OTHER_M, PEER_WIDE_M), (KEEP_OTHER_M, None),
                              (KEEP_GATE_M, None)):
             circles = [(xy, OBSTACLE_RADIUS_M.get(kind, SEEN_RADIUS_M) + keep)

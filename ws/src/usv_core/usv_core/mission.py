@@ -72,6 +72,14 @@ BACK_OFF_M = 2.5              # nearer still: astern
 STUCK_S = 8.0                 # held up this long: the higher number backs off
 ASTERN_PWM = 1400
 PEER_FRESH_S = 3.0            # heard this lately: where it is now
+# Crossing (badge_s3, 2026-12-15: 1.4 m, Azure sprinting out of Task 2 across Marine's way to
+# the marina): if the boats would come within GIVE_WAY_M in the next GIVE_WAY_S, the one that
+# has the other on its starboard side (0 .. STARBOARD_DEG off the bow) holds back, the other
+# goes on (COLREG rule 15)
+GIVE_WAY_M = 4.0
+GIVE_WAY_S = 6.0
+GIVE_WAY_RANGE_M = 15.0
+STARBOARD_DEG = 112.5
 
 
 @dataclass(frozen=True)
@@ -147,6 +155,7 @@ class MissionManager:
         self.reports = []                 # (task, report dict) since the navigator last took
         self._start_pending = False
         self.deferred = None              # an urgent request waiting for the task to get clear
+        self.giving_way = None            # the boat this one holds back for (crossing)
         self.ended = []                   # tasks this run has finished with (done or skipped)
         self.waiting = cfg.start_after    # the other boat's task to wait for; '' = go
         self._waiting_task = None         # keeps station meanwhile
@@ -307,7 +316,7 @@ class MissionManager:
                 ahead = (p, d)
         if ahead is None:
             self.blocked = None
-            return command
+            return self._give_way(ctx, command)
         peer, d = ahead
         name = peer.get('name', '?')
         if self.blocked is None or self.blocked[0] != name:
@@ -319,6 +328,34 @@ class MissionManager:
         if astern:
             return (min(ASTERN_PWM, command[0]), command[1])
         return (min(1500, command[0]), command[1])     # turning (or astern) still allowed
+
+    def _give_way(self, ctx, command):
+        """Hold back the forward thrust while a crossing boat on the starboard side passes."""
+        h = math.radians(ctx.heading)
+        mine = ((ctx.speed or 0.0) * math.sin(h), (ctx.speed or 0.0) * math.cos(h))
+        for p in getattr(ctx, 'peers', None) or ():
+            xy = p.get('xy')
+            if xy is None or p.get('age_s', math.inf) > PEER_FRESH_S:
+                continue
+            r = (xy[0] - ctx.boat_xy[0], xy[1] - ctx.boat_xy[1])
+            if math.hypot(*r) > GIVE_WAY_RANGE_M:
+                continue
+            ve, vn = p.get('vel') or (0.0, 0.0)
+            w = (ve - mine[0], vn - mine[1])
+            w2 = w[0] * w[0] + w[1] * w[1]
+            t = 0.0 if w2 < 1e-6 else max(0.0, min(GIVE_WAY_S, -(r[0] * w[0] + r[1] * w[1]) / w2))
+            cpa = math.hypot(r[0] + w[0] * t, r[1] + w[1] * t)
+            off = (math.degrees(math.atan2(r[0], r[1])) - ctx.heading + 180.0) % 360.0 - 180.0
+            if cpa < GIVE_WAY_M and t > 0.0 and 0.0 < off <= STARBOARD_DEG:
+                name = p.get('name', '?')
+                if self.giving_way != name:
+                    self.giving_way = name
+                    self._event(ctx.now, 'give_way', task=self.phase, peer=name,
+                                cpa=round(cpa, 1), in_s=round(t, 1))
+                    self.log(f'{self.phase}: {name} crossing from starboard, giving way')
+                return (min(1500, command[0]), command[1])
+        self.giving_way = None
+        return command
 
     def _step(self, ctx):
         now = ctx.now

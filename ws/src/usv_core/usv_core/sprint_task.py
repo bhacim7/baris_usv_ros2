@@ -56,6 +56,7 @@ MARINA_M = 5.0                # ... or this near where the boat docked (memory m
 FIX_M = 8.0                   # the point beside the START is fixed once this near it
 PEER_M = 5.0                  # the other boat this near the ring round the target: wait ...
 WAIT_M = 8.0                  # ... stopped, once this far out of the ring (decided 2026-12-10)
+PEER_SLOW_M = 10.0            # the other boat this near: cruise, not sprint (badge_s3: 1.4 m)
 CAMERA_M = 6.0                # a box of the START's or the target's class this near its place
 SHIFT_TAU_S = 1.0             # the shift follows the boxes this fast
 STEADY_DPS = 40.0             # turning faster, the heading lags and the boxes land aside
@@ -273,7 +274,12 @@ class SprintTask:
             self.fallback = None
             self.side.start(ctx)
             return (DONE if state == DONE else RUNNING), None
+        fast = self.side.cruise_offset
+        if fast is not None and peer_near(ctx, ctx.boat_xy, PEER_SLOW_M) is not None:
+            self.side.cruise_offset = None    # this step only
+            self.result['slowed'] = self.result.get('slowed', 0) + 1
         state, cmd = self.side.step(ctx)
+        self.side.cruise_offset = fast
         if state == SKIPPED:                  # held too often: start over, bumps forgotten
             self.result['stuck'] = self.result.get('stuck', 0) + 1
             self.side.start(ctx)

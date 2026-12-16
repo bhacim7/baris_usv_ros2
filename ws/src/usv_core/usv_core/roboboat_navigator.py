@@ -35,6 +35,9 @@ from usv_core.world_map import enu, latlon
 COURSE_PERIOD_S = 0.5
 # The readiness run's phases that pass a gate set, and the gate they report (2026 GatePass)
 GATE_PHASES = {'T1_ENTRY': 'entry', 'T1_EXIT': 'exit'}
+PEER_VEL_DT_S = 0.5           # the other boat's velocity from fixes this far apart ...
+PEER_VEL_ALPHA = 0.5          # ... smoothed this much
+PEER_VEL_GAP_S = 3.0          # a gap longer than this: no velocity until heard again
 
 
 @dataclass
@@ -194,10 +197,32 @@ class RoboBoatNavigator(NavigatorBase):
         else:
             self.mixer.mix(*command)
 
+    def hear_peer(self, entry):
+        """
+        Keep what another boat says of itself, with its velocity from its last fixes.
+
+        entry: name, number, lat, lon, task, heard, found; `vel` is east / north m/s.
+        badge_s3 (2026-12-15): the two boats crossed at 1.4 m, each planning round where the
+        other was, not where it was going.
+        """
+        last = self.peers.get(entry['number'])
+        vel, ref = (0.0, 0.0), (entry['heard'], entry['lat'], entry['lon'])
+        if last is not None:
+            vel, ref = last.get('vel', vel), last.get('ref', ref)
+            dt = entry['heard'] - ref[0]
+            if dt > PEER_VEL_GAP_S:           # not heard for a while: start again
+                vel, ref = (0.0, 0.0), (entry['heard'], entry['lat'], entry['lon'])
+            elif dt >= PEER_VEL_DT_S:         # over a while: one fix's noise is not a speed
+                de, dn = enu(entry['lat'], entry['lon'], ref[1], ref[2])
+                vel = (vel[0] + PEER_VEL_ALPHA * (de / dt - vel[0]),
+                       vel[1] + PEER_VEL_ALPHA * (dn / dt - vel[1]))
+                ref = (entry['heard'], entry['lat'], entry['lon'])
+        self.peers[entry['number']] = dict(entry, vel=vel, ref=ref)
+
     def _peers(self, now, origin):
         """Return the other boats for the run: name, number, task, place in the map, age."""
         return [{'name': p['name'], 'number': p['number'], 'age_s': now - p['heard'],
-                 'task': p.get('task', ''),
+                 'task': p.get('task', ''), 'vel': p.get('vel', (0.0, 0.0)),
                  'xy': enu(p['lat'], p['lon'], *origin) if origin is not None else None,
                  'found': {t: enu(lat, lon, *origin) for t, (lat, lon)
                            in (p.get('found') or {}).items()} if origin is not None else {}}

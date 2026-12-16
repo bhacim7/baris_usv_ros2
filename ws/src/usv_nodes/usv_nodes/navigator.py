@@ -236,10 +236,9 @@ class NavigatorNode(Node):
                                  source=msg.source, request_id=msg.request_id))
 
     def on_peer(self, msg):
-        self.nav.peers[msg.number] = {'name': msg.name, 'number': msg.number,
-                                      'lat': msg.latitude, 'lon': msg.longitude,
-                                      'task': msg.task, 'heard': self.now_s(),
-                                      'found': parse_found(msg.found)}
+        self.nav.hear_peer({'name': msg.name, 'number': msg.number,
+                            'lat': msg.latitude, 'lon': msg.longitude, 'task': msg.task,
+                            'heard': self.now_s(), 'found': parse_found(msg.found)})
         m = self.nav.run
         if not m.waiting:
             return

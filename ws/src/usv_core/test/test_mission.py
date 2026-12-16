@@ -373,3 +373,22 @@ def test_the_judges_asking_the_waiting_boat_start_it_at_once():
     assert m.shown() == 'WAIT_PEER'
     assert m.request(Request('marina', source='robocommand'), now=3.5)
     assert phases(run(m, 4, 12)) == ['marina', 'task1', HOME]
+
+
+def test_crossing_the_boat_with_the_other_on_its_starboard_gives_way():
+    """badge_s3: Azure sprinting out of Task 2 across Marine's way to the marina, 1.4 m."""
+    m = MissionManager(MissionConfig(plan=('a',)), {'a': factory(1000, [])})
+
+    def cmd(peer_xy, vel, t, speed=1.0):
+        peers = [{'name': 'azure', 'number': 1, 'xy': peer_xy, 'age_s': 0.2, 'vel': vel}]
+        return m.step(RunContext(now=t, boat_xy=(0.0, 0.0), heading=0.0, speed=speed,
+                                 peers=peers, boat_number=2), True)
+    # North at 1 m/s; Azure 7 m off, from starboard going west at 1.5 m/s: they would meet
+    assert cmd((6.0, 4.0), (-1.5, 0.0), 0.0) == (1500, 1500)
+    assert [k for _, k, _ in m.events].count('give_way') == 1
+    # The same from port: the other gives way, this one goes on
+    assert cmd((-6.0, 4.0), (1.5, 0.0), 1.0) == (1600, 1500)
+    # From starboard but passing well ahead, or going away, or far: go on
+    assert cmd((6.0, 12.0), (-1.5, 0.0), 2.0) == (1600, 1500)
+    assert cmd((6.0, 4.0), (1.5, 0.0), 3.0) == (1600, 1500)
+    assert cmd((16.0, 4.0), (-1.5, 0.0), 4.0) == (1600, 1500)

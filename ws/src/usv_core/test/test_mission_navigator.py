@@ -89,3 +89,22 @@ def test_readiness_run_is_the_frozen_one_and_takes_no_requests():
     nav = RoboBoatNavigator(log=lambda m: None)
     assert isinstance(nav.run, RoboBoatRun)
     assert not nav.request(Request('rally')) and nav.upcoming() == []
+
+
+def test_the_other_boats_velocity_from_its_fixes():
+    """badge_s3: planned round where the other boat was, not where it was going."""
+    from usv_core.world_map import latlon
+    nav = RoboBoatNavigator(log=lambda m: None, mission_started=True, manual=False)
+    lat0, lon0 = 27.37, -82.45
+    for k in range(40):                                  # 12 Hz, east at 1.2 m/s
+        t = k / 12.0
+        lat, lon = latlon(1.2 * t, 0.0, lat0, lon0)
+        nav.hear_peer({'name': 'azure', 'number': 1, 'lat': lat, 'lon': lon, 'task': 'task2',
+                       'heard': t, 'found': {}})
+    ve, vn = nav.peers[1]['vel']
+    assert abs(ve - 1.2) < 0.1 and abs(vn) < 0.05
+    assert nav.peers[1]['lat'] == lat                    # where it is: the last fix
+    lat, lon = latlon(30.0, 0.0, lat0, lon0)             # heard again after a gap
+    nav.hear_peer({'name': 'azure', 'number': 1, 'lat': lat, 'lon': lon, 'task': 'task2',
+                   'heard': 20.0, 'found': {}})
+    assert nav.peers[1]['vel'] == (0.0, 0.0)

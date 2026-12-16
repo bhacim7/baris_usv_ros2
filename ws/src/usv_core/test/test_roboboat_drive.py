@@ -330,3 +330,14 @@ def test_drive_to_starting_nearer_the_other_boat_than_its_keep_leads_off_it():
         assert state == DONE
         gaps.append(min(math.dist(p, other['xy']) for p in track))
     assert gaps[0] > gaps[1] + 0.1, gaps
+
+
+def test_the_other_boat_moving_is_kept_off_where_it_will_be():
+    from usv_core.roboboat_drive import PEER_AHEAD_S, peer_marks
+    still = RunContext(now=0.0, peers=[{'xy': (5.0, 0.0), 'age_s': 0.2, 'vel': (0.1, 0.0)}])
+    assert peer_marks(still) == [((5.0, 0.0), 'boat')]
+    moving = RunContext(now=0.0, peers=[{'xy': (5.0, 0.0), 'age_s': 0.2, 'vel': (-1.5, 0.0)}])
+    assert peer_marks(moving) == [((5.0, 0.0), 'boat')] + [
+        ((5.0 - 1.5 * t, 0.0), 'boat') for t in PEER_AHEAD_S]
+    old = RunContext(now=0.0, peers=[{'xy': (5.0, 0.0), 'age_s': 9.0, 'vel': (-1.5, 0.0)}])
+    assert peer_marks(old) == []
