@@ -1152,6 +1152,18 @@ giden Azure'a (sancağında, 1,45 m/s) 342 s'de yol verdi: kural doğru yerde.
   (`roboboat_avoid`): düğümler çizgi de dışarıda kalacak kadar dışarıda (`CHORD_EXTRA_M`; ~3 m'den
   küçük engellerde değişiklik yok). Kayıtla: planlanan yolun Marine'e ortancası 3,0 → 5,0 m.
 
+**badge_s7 (16 Aralık; Barış: bugün kod değişikliği yok, yalnız inceleme):** temas yok; başta ve
+evde yol verme yok; eve dönüşte en yakın 4,7 m (önce 1,9; büyük çember düzeltmesi çalıştı: Azure
+Marine'in batısından 5 m'yi koruyarak geçti). Rozet doğru (198,7 s'de geldi; Azure Task 2'yi bıraktı,
+Task 1'i sıfırdan 122,7 s, Task 2'ye döndü). Bulgu (sonra düzeltilecek):
+- **Azure yeniden başlayan Task 2'nin başında 16 s durdu (324–340 s).** Yol araması 6,7 s sürdü
+  (80 bin genişleme, ~200 döngü): tekne, az önce turunu attığı EXIT ışığının 1,3 m yanında
+  başlıyordu; 1,6 m'lik seviye 0 ve 1'de başlangıç engelin içinde, ikisi de tükenene kadar arandı,
+  seviye 2 (1,2 m) buldu. Ayrıca hedef (START'ın yanı) Marine'in 5 m'lik alanındaydı (Marine Task 2
+  dönüşünde START'taydı); Marine 340 s'de uzaklaşınca Azure yola çıktı. badge_s5/s6'daki uzun
+  aramalar da büyük olasılıkla aynı aileden. Öneri: başlangıç bir seviyenin engelinin içindeyse o
+  seviye beklenmeden geçilsin, ya da engelden uzaklaşan adımlara izin verilsin.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
