@@ -12,15 +12,19 @@ TaskRequest), some of them urgent (2027 Task 4 delivery, Task 5 rally):
               the navigator does so when the other boat says it has finished the task
               named ('azure:task1'); status shows WAIT_PEER. Meanwhile it keeps station
               where it was (the hold task, if there is one: on the water it would drift;
-              fleet_s1 waited 346 s). A GCS set_task still starts a task by hand; set_task
-              WAIT_START waits again
+              fleet_s1 waited 346 s). With stagger_s it is released once the other boat
+              has been on that task so long (heard()). A GCS set_task still starts a task
+              by hand; set_task WAIT_START waits again
   exclusive   (two boats, fleet_s2: both went into the marina at once and got stuck
               together) tasks one boat at a time: on starting one the boat first claims it
               (status WAIT:<task>, CLAIM_S, so the other boat hears it) and keeps station
               while another boat heard in the last PEER_STALE_S is doing that task, or
               claims it too and has the lower number. A boat not heard does not stop it (a
               boat alone starts at once); the task's timeout does not run while waiting;
-              set_task (jump) does not wait: the operator decided
+              set_task (jump) does not wait: the operator decided. stagger_s > 0
+              (decided 2026-12-17, Baris): not until the other boat has finished, only
+              until it has been on the task stagger_s; then both, kept apart by the
+              avoidance (5 m, give way, the marina's and Task 2's waits near the other)
   too close   (fleet_s3: leaving a rally both at once, Marine drove into Azure turning on
               the spot and pushed it 40 s) whatever the task: another boat heard lately
               within CLOSE_M and ahead (AHEAD_DEG either side of the bow): no thrust forward,
@@ -92,7 +96,8 @@ class MissionConfig:
     timeouts: dict = field(default_factory=dict)      # task name -> its own timeout (s)
     run_timeout_s: float = 1200.0                     # then HOME; 0 = never
     start_after: str = ''                             # 'boat:task' to wait for; '' = none
-    exclusive: tuple = ()                             # tasks one boat at a time
+    exclusive: tuple = ()                             # tasks one boat at a time ...
+    stagger_s: float = 0.0                            # ... or this long after it; 0 = after
 
 
 @dataclass
@@ -298,6 +303,20 @@ class MissionManager:
         return ([r.task for r, _ in reversed(self.stack)] + [r.task for r in self.queue]
                 + [r.task for r in self.plan])
 
+    def heard(self, name, task_now, task_s, done, now=None):
+        """
+        Release the start_after wait on what the other boat says of itself.
+
+        It has finished the task, or (stagger_s) has been on it that long (decided
+        2026-12-17, Baris: Marine 60 s after Azure, not once Azure has finished).
+        """
+        if not self.waiting:
+            return
+        boat, task = self.waiting.split(':')
+        if name == boat and (task in done or (self.cfg.stagger_s > 0.0 and task_now == task
+                                              and task_s >= self.cfg.stagger_s)):
+            self.release(now)
+
     def release(self, now=None):
         """Start at the next active step: the other boat has finished what we waited for."""
         if self.waiting:
@@ -455,14 +474,18 @@ class MissionManager:
         if fresh and now - self.gate['since'] < CLAIM_S:
             return False                  # claiming: the other boat hears it first
         mine = getattr(ctx, 'boat_number', 1)
-        by = next((p for p in fresh if p.get('task') == task or
+        stagger = self.cfg.stagger_s
+        by = next((p for p in fresh
+                   if (p.get('task') == task and
+                       (stagger <= 0.0 or p.get('task_s', 0.0) < stagger)) or
                    (p.get('task') == CLAIM + task and p.get('number', 0) < mine)), None)
         if by is not None:
             if self.gate['by'] != by.get('name'):
                 self.gate['by'] = by.get('name', '?')
                 self._event(now, 'task_waiting', task=task, behind=self.gate['by'])
                 self.log(f'{task}: {self.gate["by"]} is on it, keeping station until it '
-                         'has finished')
+                         + (f'has been on it {stagger:.0f} s' if stagger > 0.0
+                            else 'has finished'))
             return False
         if self.gate['by'] is not None:
             self._event(now, 'task_clear', task=task, waited_s=round(now - self.gate['since'], 1))

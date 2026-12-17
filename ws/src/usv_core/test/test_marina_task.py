@@ -337,3 +337,11 @@ def test_a_numbered_robobuoy_away_from_the_marina_is_kept_off():
     kept = [xy for xy, _ in task._buoys(ctx)]
     assert (0.0, -16.0) in kept
     assert all(math.dist(xy, (2.0, 0.0)) > 0.5 for xy in kept)
+
+
+def test_forget_does_the_marina_again_looking_where_it_docked_first():
+    """thorough_s1: Azure's marina for the badge ended at once on marina_docked."""
+    from usv_core.marina_task import MarinaTask
+    memory = {'marina_docked': True, 'marina_xy': (3.0, 4.0), 'marina_hint': (9.0, 9.0)}
+    MarinaTask.forget(memory)
+    assert memory == {'marina_xy': (3.0, 4.0), 'marina_hint': (3.0, 4.0)}

@@ -242,10 +242,11 @@ class NavigatorNode(Node):
         m = self.nav.run
         if not m.waiting:
             return
-        boat, task = m.waiting.split(':')
-        if msg.name == boat and task in msg.tasks_done:
-            self.get_logger().info(f'IVC: {boat} finished {task} ({msg.link}): our turn')
-            m.release(self.now_s())
+        p = self.nav.peers[msg.number]
+        m.heard(msg.name, msg.task, self.now_s() - p['task_since'], list(msg.tasks_done),
+                self.now_s())
+        if not m.waiting:
+            self.get_logger().info(f'IVC: {msg.name} on {msg.task} ({msg.link}): our turn')
 
     def on_detections(self, msg):
         self.perception.detections, self.perception.detections_time = \

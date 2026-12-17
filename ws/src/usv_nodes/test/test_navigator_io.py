@@ -148,7 +148,8 @@ def test_exclusive_tasks_from_parameters_and_yaml():
     assert mission_config_from(lambda k, d: d)[1].exclusive == ()
     params = roboboat_params()
     _, cfg = mission_config_from(lambda name, default: params.get(name, default))
-    assert cfg.exclusive == ('task1',)
+    assert cfg.exclusive == ('task1', 'marina', 'task2') and cfg.stagger_s == 60.0
+    assert mission_config_from(lambda k, d: d)[1].stagger_s == 0.0
 
 
 def test_safe_passage_settings_from_yaml_and_override():

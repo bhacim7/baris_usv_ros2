@@ -214,6 +214,11 @@ class RoboBoatNavigator(NavigatorBase):
         other was, not where it was going.
         """
         last = self.peers.get(entry['number'])
+        # Since when it has been on the task it says (stagger_s: the other boat starts the same
+        # task that long after it, 2026-12-17)
+        same = last is not None and last.get('task') == entry.get('task')
+        entry = dict(entry, task_since=last['task_since'] if same and 'task_since' in last
+                     else entry['heard'])
         if not _real_fix(entry['lat'], entry['lon']):
             # No fix yet (0, 0; badge_s5 2026-12-16: a jump from there read as millions of
             # m/s, and Azure gave way to Marine standing by it for 14 s): what was known stays
@@ -242,6 +247,7 @@ class RoboBoatNavigator(NavigatorBase):
         """Return the other boats for the run: name, number, task, place in the map, age."""
         return [{'name': p['name'], 'number': p['number'], 'age_s': now - p['heard'],
                  'task': p.get('task', ''), 'vel': p.get('vel', (0.0, 0.0)),
+                 'task_s': now - p.get('task_since', p['heard']),
                  'xy': enu(p['lat'], p['lon'], *origin)
                  if origin is not None and _real_fix(p['lat'], p['lon']) else None,
                  'found': {t: enu(lat, lon, *origin) for t, (lat, lon)

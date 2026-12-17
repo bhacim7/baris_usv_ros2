@@ -72,5 +72,9 @@ def test_a_badge_thorough_every_task_to_every_boat_and_what_is_refused():
         ('task1', 1, ''), ('task1', 2, ''), ('marina', 1, ''), ('marina', 2, '')]
     assert share_badge('assessment', boats(azure={'manual': True}), 'thorough') == [
         ('task1', 2, ''), ('marina', 2, '')]
+    # thorough_s1: each boat the task it is on first (Marine in the marina: marina, task1)
+    out = share_badge('assessment', boats(marine={'task': 'marina'}), 'thorough')
+    assert [t for t, n, _ in out if n == 2] == ['marina', 'task1']
+    assert [t for t, n, _ in out if n == 1] == ['task1', 'marina']
     assert share_badge('nope', boats())[0][1] is None
     assert share_badge('assessment', boats(), 'fast')[0][1] is None

@@ -1202,6 +1202,20 @@ rozet Task 1'i 126,9 s). Başta ve evde yanlış yol verme yok. Gözlemler (düz
 yaptığı görevi göndersin; ayrıcalıklı görev beklenirken o görevin bilinen yerlerinden (ENTRY/EXIT)
 uzakta beklensin.
 
+**Kademeli başlangıç ve thorough düzeltmeleri (17 Aralık, Barış):** "Task 1 bekleme olayı Task 1
+bitene kadar olmasın, en baştaki bekleme dahil; Azure başladıktan 1 dakika sonra Marine de
+başlasın; ayarlanabilir; tüm görevler için; ikisi de yapabiliyorsa yapsın, kaçınma zaten var."
+- `roboboat.stagger_s` (navigator.yaml 60 s; 0 = eskisi gibi bitene kadar): `exclusive` görevlerde
+  (artık task1, marina, task2) öbür tekne göreve başlayalı `stagger_s` olunca başlanır; aynı anda
+  gelinirse küçük numara önce (claim aynı). `start_after` da öyle: Marine, Azure Task 1'e başlayalı
+  60 s olunca çıkar (`MissionManager.heard`). Navigator öbür teknenin göreve ne zamandır başladığını
+  tutar (`task_since`, ctx.peers `task_s`).
+- Marina `forget`: hakem isteyince sıfırdan (`marina_docked` silinir, yanaştığı yer ilk bakılacak
+  yer).
+- `share_badge`: her tekneye önce o an yaptığı rozet görevi (`_on_it_first`), o görev bölünmez ve
+  sayılır.
+- Bekleme yeri düzeltmesi yazılmadı: bekleme artık en çok 60 s.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

@@ -451,3 +451,32 @@ def test_disruptive_a_badge_task_the_boat_is_on_goes_on_and_the_next_follows():
     trace = run(m, 3, 40)
     assert phases(trace) == ['marina', 'task1', 'task2', HOME]
     assert 'task_suspended' not in [k for _, k, _ in m.events]
+
+
+def test_staggered_the_task_starts_that_long_after_the_other_boat_began_it():
+    """Decided 2026-12-17 (Baris): 60 s after the other boat began, not once it has finished."""
+    rec = []
+    m = MissionManager(MissionConfig(plan=('a',), exclusive=('a',), stagger_s=8.0),
+                       {'a': factory(3, rec)})
+
+    def on_it(t):                                  # began a 3 s before this boat came to it
+        return [{'name': 'azure', 'number': 1, 'task': 'a', 'task_s': t + 3.0, 'age_s': 0.3}]
+    run_peers(m, 0, 30, on_it)
+    starts = [t for kind, t in rec if kind == 'start']
+    assert len(starts) == 1 and 5.0 <= starts[0] < 5.0 + 1.0   # 8 s after it began a
+
+
+def test_staggered_start_after_released_once_the_other_boat_has_been_on_it_that_long():
+    m = MissionManager(MissionConfig(plan=('a',), start_after='azure:task1', stagger_s=60.0),
+                       {'a': factory(3, [])})
+    m.heard('marine', 'task1', 90.0, [], now=1.0)        # another boat: nothing
+    m.heard('azure', 'task1', 59.0, [], now=1.0)
+    assert m.waiting
+    m.heard('azure', 'task1', 60.0, [], now=2.0)
+    assert not m.waiting
+    old = MissionManager(MissionConfig(plan=('a',), start_after='azure:task1'),
+                         {'a': factory(3, [])})
+    old.heard('azure', 'task1', 600.0, [], now=1.0)      # stagger 0: only once it is done
+    assert old.waiting
+    old.heard('azure', 'marina', 1.0, ['task1'], now=2.0)
+    assert not old.waiting

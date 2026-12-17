@@ -133,6 +133,18 @@ class MarinaTask:
             self.result['held_s'] = 0.0
             self._enter(ctx, 'done')
 
+    @staticmethod
+    def forget(memory):
+        """
+        Forget that this run docked, to do the marina all again (the judges ask for it).
+
+        Where it docked stays as where to look first. thorough_s1 (2026-12-17): Azure's
+        marina for the badge ended at once on marina_docked.
+        """
+        memory.pop('marina_docked', None)
+        if memory.get('marina_xy') is not None:
+            memory['marina_hint'] = memory['marina_xy']
+
     def step(self, ctx):
         if ctx.boat_xy is None:
             return RUNNING, None

@@ -140,7 +140,7 @@ def share_badge(badge, boats, mode='speed'):
         for task in tasks:
             able = [b.number for b in boats if not why_not(b, task)]
             out += [(task, n, '') for n in able] or [(task, None, 'no boat can')]
-        return out
+        return _on_it_first(out, boats)
     given, left = {}, []
     for task in tasks:
         now = [b for b in boats if doing(b) == task and not why_not(b, task)
@@ -155,4 +155,15 @@ def share_badge(badge, boats, mode='speed'):
         if number is not None:
             given[number] = given.get(number, 0) + 1
         out.append((task, number, reason))
-    return sorted(out, key=lambda o: tasks.index(o[0]))
+    return _on_it_first(sorted(out, key=lambda o: tasks.index(o[0])), boats)
+
+
+def _on_it_first(out, boats):
+    """
+    Order each boat's badge tasks with the one it is on first (the rest as they were).
+
+    Sent in that order, the first one (urgent) does not put aside the task it is on, which
+    then counts. thorough_s1 (2026-12-17): Task 1 sent first put Marine's marina aside.
+    """
+    on = {b.number: doing(b) for b in boats}
+    return sorted(out, key=lambda o: 0 if o[1] is not None and on.get(o[1]) == o[0] else 1)

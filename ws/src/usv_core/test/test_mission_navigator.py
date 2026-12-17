@@ -129,3 +129,19 @@ def test_no_fix_and_jumps_are_not_the_other_boats_speed():
     assert nav.peers[2]['lat'] != 0.0 and nav.peers[2]['heard'] == 2.1
     hear(2.6, 50.0)                                      # 50 m in 0.6 s: not a speed
     assert nav.peers[2]['vel'] == (0.0, 0.0)
+
+
+def test_how_long_the_other_boat_has_been_on_its_task():
+    from usv_core.world_map import latlon
+    nav = RoboBoatNavigator(log=lambda m: None, mission_started=True, manual=False)
+    lat, lon = latlon(0.0, 0.0, 27.37, -82.45)
+
+    def hear(t, task):
+        nav.hear_peer({'name': 'azure', 'number': 1, 'lat': lat, 'lon': lon, 'task': task,
+                       'heard': t, 'found': {}})
+    hear(0.0, 'WAIT:task1')
+    hear(1.5, 'task1')
+    hear(30.0, 'task1')
+    assert nav._peers(40.0, (27.37, -82.45))[0]['task_s'] == 38.5
+    hear(41.0, 'marina')
+    assert nav._peers(42.0, (27.37, -82.45))[0]['task_s'] == 1.0
