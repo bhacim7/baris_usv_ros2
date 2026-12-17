@@ -1187,6 +1187,21 @@ rozet Task 1'i 126,9 s). Başta ve evde yanlış yol verme yok. Gözlemler (düz
 - Marine başta (29,7–32 s) beklerken (WAIT_PEER, hız 0) Azure'a "yol verdi": zararsız (zaten ileri
   itiş yok), yalnız log gürültüsü.
 
+**thorough_s1 (17 Aralık, ilk thorough denemesi, Disruptive sahne):** temas yok; ama rozet eksik:
+- **Azure'un rozet marinası yapılmadı:** Task 1'den (sıfırdan, 149,7 s) sonra marina başladı ve aynı
+  adımda bitti: hafızadaki `marina_docked` ("yanaştıktan sonra kenara konan marina bir daha
+  yapılmaz", fleet_s1 kuralı). Sıfırdan yapma (`forget`) yalnız Task 1'de yazılmıştı.
+- **Marine'in marinası 4,8 s sonra bölündü:** GCS rozetin görevlerini rozetteki sırayla gönderiyor
+  (Task 1, marina); Marine'e önce Task 1 gitti ve marinayı kenara koydurdu; marina sonra gelince
+  "yapılıyor" sayılamadı. Speed'de sorun yoktu (her tekneye çoğunlukla bir görev).
+- **Marine 151 s Task 1'i bekledi (`WAIT:task1`) ve bunu EXIT'in 6 m yanında yaptı:** kenara konan
+  marinaya henüz çıkmıştı; beklerken olduğu yerde duruyor. Azure'un EXIT turu ona 3,0 m'ye kadar
+  yaklaştı (322 s); Azure'un uzun Task 1'i büyük olasılıkla bundan (kesinleştirilmedi).
+- Toplam: Marine 581 s'de evde (speed'de ~320–340 s).
+Öneriler: marinaya da `forget` (hakem isteyince sıfırdan; yeri ipucu kalır); GCS her tekneye önce o an
+yaptığı görevi göndersin; ayrıcalıklı görev beklenirken o görevin bilinen yerlerinden (ENTRY/EXIT)
+uzakta beklensin.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
