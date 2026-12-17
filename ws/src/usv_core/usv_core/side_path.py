@@ -58,6 +58,8 @@ STRAY_COST = 0.15             # share more per step away from the path followed 
 STRAY_M = 1.0
 MARGIN_M = 8.0                # searched this far outside the buoys, the start and the goal
 GOAL_M = 1.0
+GOAL_DEEP_M = 0.5             # a goal deeper than this in a keep is moved to its edge ...
+GOAL_EDGE_M = 0.05            # ... this far outside
 RING_SLACK_M = 1.0            # a ring is reached this near it
 # Hull centre to buoy centre: 0.26 m float + 0.39 m half beam is a touch. The second is for
 # gaps the first does not fit through (GPS and map errors are then in the margin)
@@ -196,6 +198,10 @@ class Search:
         self.obstacles = [(p, keep + {'wide': WIDE_EXTRA_M, 'boat': BOAT_EXTRA_M}.get(role, 0.0))
                           for p, role in buoys
                           if not (ring_m > 0.0 and math.dist(p, goal) < 0.5)]
+        self.unreachable = False
+        if ring_m == 0.0:
+            self.goal = self._reachable(goal, start)
+            self.unreachable = not self._room_at(self.goal)
         xs = [p[0] for p in self.points] + [start[0], goal[0]]
         ys = [p[1] for p in self.points] + [start[1], goal[1]]
         self.box = (min(xs) - MARGIN_M, max(xs) + MARGIN_M,
@@ -215,6 +221,39 @@ class Search:
         for way in (1, -1):
             for k in range(1, HEADINGS // 2 + 1):
                 self._push(*self._spot(start, way, k))
+
+    def _reachable(self, goal, start):
+        """
+        Return the goal, moved to the edge of a keep it lies deeper in than GOAL_DEEP_M.
+
+        No pose that keeps it is within GOAL_M of such a goal: the search ran to
+        MAX_EXPANSIONS for nothing, level after level (badge_s5..s7, 2026-12-16: a copy of the
+        target or the START on the map, the other boat beside the goal; 200-400 navigator
+        cycles, the boat stood 16 s or sprinted on along its old way into the yellow).
+        """
+        for _ in range(4):
+            deep = [(keep - math.dist(p, goal), p, keep) for p, keep in self.obstacles
+                    if math.dist(p, goal) < keep - GOAL_DEEP_M]
+            if not deep:
+                break
+            _, p, keep = max(deep)
+            d = math.dist(p, goal)
+            if d > 1e-3:
+                u = ((goal[0] - p[0]) / d, (goal[1] - p[1]) / d)
+            else:                             # on it: out on the start's side
+                e = math.dist(p, start[:2]) or 1.0
+                u = ((start[0] - p[0]) / e, (start[1] - p[1]) / e)
+            goal = (p[0] + u[0] * (keep + GOAL_EDGE_M), p[1] + u[1] * (keep + GOAL_EDGE_M))
+        return goal
+
+    def _room_at(self, goal):
+        """Whether any spot within GOAL_M of the goal keeps every keep (else: no arriving)."""
+        spots = [goal] + [(goal[0] + r * math.cos(a), goal[1] + r * math.sin(a))
+                          for r in (0.3, 0.6, 0.9)
+                          for a in (2.0 * math.pi * k / 12 for k in range(12))]
+        return any(all(math.dist(p, q) >= keep for p, keep in self.obstacles) and
+                   all(_segment_dist(q, a, b) >= keep for a, b, keep in self.walls)
+                   for q in spots)
 
     def _spot(self, start, way, sectors):
         """Return (pose, cost) after turning so many sectors on the spot at the start."""
@@ -328,6 +367,9 @@ class Search:
 
     def run(self, expansions=MAX_EXPANSIONS):
         """Expand up to so many poses; returns True when finished (self.path or failed)."""
+        if self.unreachable:              # no room at the goal: this level at once, not later
+            self.failed = True
+            return True
         for _ in range(expansions):
             while self._heap and self._heap[0][2] in self._done:
                 heapq.heappop(self._heap)

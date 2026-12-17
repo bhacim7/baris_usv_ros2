@@ -237,3 +237,25 @@ def test_the_cost_of_a_path_that_now_breaks_the_rule_is_infinite():
         while not p.run():
             pass
         assert math.isfinite(p.cost_of((0.0, 0.0, 0.0), path)) == ok
+
+
+def test_a_goal_deep_in_a_keep_is_moved_to_its_edge_and_found_at_once():
+    """badge_s7: beside the START, in the other boat's 5 m; 80 000 expansions for nothing."""
+    from usv_core.side_path import BOAT_EXTRA_M, GOAL_M, KEEPS_M, MAX_EXPANSIONS
+    other = (0.0, 20.0)
+    goal = (0.0, 16.0)                               # 4 m from the other boat: 1 m in
+    p = Planner((0.0, 0.0, 90.0), goal, [(other, 'boat')])
+    while not p.run(400):
+        pass
+    assert p.path is not None and p.level == 0 and p.expanded < MAX_EXPANSIONS / 4
+    end = p.path[-1][:2]
+    assert math.dist(end, other) >= KEEPS_M[0] + BOAT_EXTRA_M - 1e-6
+    assert math.dist(end, goal) < 1.0 + GOAL_M
+
+
+def test_a_goal_with_no_room_round_it_is_given_up_at_once():
+    """badge_s5..s7: a level that cannot arrive was searched to the end, then the next."""
+    from usv_core.side_path import Search
+    walls = [((-3.0, 10.2), (3.0, 10.2), 1.0), ((-3.0, 11.8), (3.0, 11.8), 1.0)]
+    s = Search((0.0, 0.0, 90.0), (0.0, 11.0), [], walls=walls)   # 1.6 m apart, 1 m off each
+    assert s.run(400) and s.failed and s.expanded == 0

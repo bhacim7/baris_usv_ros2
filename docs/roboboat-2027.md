@@ -1164,6 +1164,16 @@ Task 1'i sıfırdan 122,7 s, Task 2'ye döndü). Bulgu (sonra düzeltilecek):
   aramalar da büyük olasılıkla aynı aileden. Öneri: başlangıç bir seviyenin engelinin içindeyse o
   seviye beklenmeden geçilsin, ya da engelden uzaklaşan adımlara izin verilsin.
 
+**Uzun aramaların düzeltmesi (17 Aralık, Barış: "devam edelim"):** sebep başlangıç değil (engelden
+uzaklaşan adımlara zaten izin var), **hedef**: badge_s5–s7'deki altı uzun aramanın altısında hedef
+bir engelin alanına 1 m'den (`GOAL_M`, varış) derin gömülüydü, o seviyede varılamıyordu ve 40 bin
+genişlemeye kadar arandı (hedefin haritadaki ikinci kopyası, START'ın kopyaları, öbür teknenin 5 m'i).
+`side_path.Search`: hedef bir alana 0,5 m'den derinse alanın kenarına çekilir (`_reachable`,
+`GOAL_DEEP_M`); hedefin 1 m çevresinde hiç boş yer yoksa o seviye hemen bırakılır (`_room_at`,
+`unreachable`). Kayıtla: badge_s5/s6/s7'nin yeniden başlayan Task 2'lerinde 5 döngüden uzun arama
+kalmadı, sprint hiç kesilmiyor (önce 116–474 döngü). Testler: derin hedef seviye 0'da ~4 bin
+genişlemede (önce seviye 2, 57 923), yer olmayan hedef hemen bırakılıyor.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
