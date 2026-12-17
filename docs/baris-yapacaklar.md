@@ -60,8 +60,8 @@ Son güncelleme: 3 Aralık 2026.
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
 - [ ] **Sıradaki oturum:** badge_s4 incelendi; ara nokta ve rozet görevini sıfırdan yapma
-      uzun arama düzeltmesi yazıldı (17 Aralık: hedef alanın içindeyse kenara);
-      badge_s8 bekleniyor.
+      badge_s8 incelendi (temas yok, uzun arama yok). Konuşulacak: evde 3,3 m
+      (GPS payı), rozet son bacakta gelirse görev bitirilsin mi.
 - [ ] El kitabı sorusu: iki tekne rozetin farklı görevlerini yapınca rozet sayılıyor mu? Aynı
       koşuda rozet isteğinden önce yapılmış görev sayılıyor mu?
 - [ ] El kitabı açıklanınca: rozette öbür tekneye giden görev bu teknenin planından da çıksın mı?

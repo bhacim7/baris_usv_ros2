@@ -1174,6 +1174,19 @@ genişlemeye kadar arandı (hedefin haritadaki ikinci kopyası, START'ın kopyal
 kalmadı, sprint hiç kesilmiyor (önce 116–474 döngü). Testler: derin hedef seviye 0'da ~4 bin
 genişlemede (önce seviye 2, 57 923), yer olmayan hedef hemen bırakılıyor.
 
+**badge_s8 (17 Aralık):** temas yok. Uzun arama düzeltmesi çalıştı: üç Task 2'de de (Azure ilk,
+Azure yeniden, Marine) uzun arama ve sprint kesintisi yok; Azure'un yeniden başlayan Task 2'si 60,5 s
+(s7: 91,5, s5: 75). Task 1 ve marina süreleri öncekiler gibi (Azure 94,5 / 57,2; Marine 85,4 / 57,5;
+rozet Task 1'i 126,9 s). Başta ve evde yanlış yol verme yok. Gözlemler (düzeltme yok, konuşulacak):
+- **Evde 3,3 m (hull merkezleri):** Azure'un planı Marine'den 5 m'yi korudu (anten-anten, GPS
+  çerçevesinde 4,7–5,2 m); gerçek 3,3 m: iki teknenin GPS hatası (~1 m) ve antenle gövde merkezi
+  farkı. Marine evinin 2,8 m kuzeyinde, Azure'un geliş yoluna yakın durdu (tutma bandı 2 m / 4 m).
+- **Rozet Task 2'nin son bacağında geldi (235 s, `out` 219 s'de başlamıştı):** anında geçiş
+  kuralıyla Task 2 bitmesine ~15 s kala bırakıldı ve sonra baştan yapıldı (60,5 s). Seçenek: son
+  bacaktaki görev bitirilsin (el kitabının "anında" yorumuna bağlı).
+- Marine başta (29,7–32 s) beklerken (WAIT_PEER, hız 0) Azure'a "yol verdi": zararsız (zaten ileri
+  itiş yok), yalnız log gürültüsü.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
