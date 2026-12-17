@@ -1216,6 +1216,15 @@ başlasın; ayarlanabilir; tüm görevler için; ikisi de yapabiliyorsa yapsın,
   sayılır.
 - Bekleme yeri düzeltmesi yazılmadı: bekleme artık en çok 60 s.
 
+**thorough_s2 (17 Aralık):** rozet gelmedi (görev sıraları planla aynı), yani kademeli başlangıcın
+ilk koşusu. Temas yok, en yakın 5,5 m (evde). Marine 62,1 s'de çıktı (Azure Task 1'e 2,0 s'de
+başladı: 60 s kuralı); 63,6–90,5 s iki tekne birlikte Task 1'de, en yakın 18,6 m. Azure marinadan
+148,5 s'de çıktı, Marine 151,5 s'de geldi (yalnız 1,5 s claim). 212–239 s ikisi birlikte Task 2'de,
+en yakın 5,8 m (235 s, Azure dönüşte, Marine başta). Görevlerde yol verme yok; evde Marine 1 s yol
+verdi (344 s). Azure 239 s, Marine 304 s'de evde (önce Marine ~96–103 s bekliyordu). `fleet_report`'un
+"the message" satırı eski kurala göre (Marine, Azure bitirdikten sonra): artık anlamsız (-28,4 s).
+Rozetli thorough sahnesi hâlâ denenmedi.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
