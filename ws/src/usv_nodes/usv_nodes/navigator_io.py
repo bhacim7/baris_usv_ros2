@@ -127,7 +127,8 @@ def mission_config_from(lookup):
     manager, plan roboboat.plan); roboboat.mission_run_timeout_s; roboboat.start_after
     ('boat:task': wait until the other boat has finished that task; '' = start at once);
     roboboat.exclusive (tasks one boat at a time, two boats: usv_core.mission);
-    roboboat.stagger_s (> 0: the other boat starts them that long after, not once done).
+    roboboat.stagger_s (> 0: the other boat starts them that long after, not once done);
+    roboboat.start_stagger_s (start_after's; 0 = stagger_s).
     """
     name = str(lookup('roboboat.mission', 'readiness'))
     if name not in ('readiness', 'roboboat_2027'):
@@ -140,7 +141,8 @@ def mission_config_from(lookup):
         start_after=parse_start_after(lookup('roboboat.start_after', '')),
         exclusive=tuple(str(t).strip() for t in lookup('roboboat.exclusive', [''])
                         if str(t).strip()),
-        stagger_s=float(lookup('roboboat.stagger_s', 0.0)))
+        stagger_s=float(lookup('roboboat.stagger_s', 0.0)),
+        start_stagger_s=float(lookup('roboboat.start_stagger_s', 0.0)))
 
 
 def parse_start_after(text):

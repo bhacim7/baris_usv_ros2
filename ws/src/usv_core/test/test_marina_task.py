@@ -345,3 +345,32 @@ def test_forget_does_the_marina_again_looking_where_it_docked_first():
     memory = {'marina_docked': True, 'marina_xy': (3.0, 4.0), 'marina_hint': (9.0, 9.0)}
     MarinaTask.forget(memory)
     assert memory == {'marina_xy': (3.0, 4.0), 'marina_hint': (3.0, 4.0)}
+
+
+def test_a_vessel_seen_long_ago_in_a_bay_does_not_fill_it():
+    """thorough_s3: Marine's shape seen in the green bay at 134 s; at 350 s no free bay."""
+    from usv_core.marina_task import MarinaTask, VESSEL_FRESH_S
+    task = MarinaTask(CFG)
+    task.placer = type('P', (), {'shift': (0.0, 0.0), 'at': {}})()
+    task._marks = lambda ctx: []
+    lms = [{'id': 1, 'kind': 'circle', 'east': 0.0, 'north': 0.0, 'last_seen': 10.0},
+           {'id': 2, 'kind': 'buoy_red', 'east': 5.0, 'north': 0.0, 'last_seen': 10.0},
+           {'id': 3, 'kind': 'buoy_red', 'east': 9.0, 'north': 0.0,
+            'last_seen': 10.0 + VESSEL_FRESH_S + 1.0}]
+    ctx = RunContext(now=0.0, landmarks=lms)
+    assert [lm['id'] for lm in task._landmarks(ctx)] == [2, 3]
+    lms[0]['last_seen'] = 20.0                          # seen lately: counted
+    assert [lm['id'] for lm in task._landmarks(ctx)] == [1, 2, 3]
+
+
+def test_going_to_a_bay_a_vessel_seen_in_it_now_sends_it_back_to_choose():
+    from usv_core.marina_task import MarinaTask
+    task = MarinaTask(CFG)
+    task.bay, task.phase = 2, 'approach'
+    bay = type('B', (), {})
+    b1, b2 = bay(), bay()
+    b1.number, b1.occupied, b2.number, b2.occupied = 1, False, 2, True
+    task.view = type('V', (), {'bays': [b1, b2]})()
+    assert task._taken()
+    task.phase = 'dock'                                 # in it already: not
+    assert not task._taken()

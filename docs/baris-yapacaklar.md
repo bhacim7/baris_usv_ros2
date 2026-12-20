@@ -60,8 +60,8 @@ Son güncelleme: 3 Aralık 2026.
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
 - [ ] **Sıradaki oturum:** badge_s4 incelendi; ara nokta ve rozet görevini sıfırdan yapma
-      thorough_s3 incelendi (20 Aralık): bölmede eski tekne işareti (Azure marinası
-      atlandı), Task 2 dönüşünde START'ın kayması; düzeltme "devam edelim"i bekliyor. Açık: evde 3,3 m (GPS payı), rozet son bacakta.
+      thorough_s3 düzeltmeleri ve baştaki bekleme 40 s yazıldı (20 Aralık);
+      thorough_s4 bekleniyor. Açık: evde 3,3 m (GPS payı), rozet son bacakta.
 - [ ] El kitabı sorusu: iki tekne rozetin farklı görevlerini yapınca rozet sayılıyor mu? Aynı
       koşuda rozet isteğinden önce yapılmış görev sayılıyor mu?
 - [ ] El kitabı açıklanınca: rozette öbür tekneye giden görev bu teknenin planından da çıksın mı?

@@ -38,6 +38,7 @@ from dataclasses import dataclass
 import math
 
 from usv_core import marina_model
+from usv_core.classes import VESSEL_SHAPES
 from usv_core.roboboat_drive import (BACK_PWM, detections_xy, DriveTo, found_here,
                                      PathFollower, peer_found, peer_marks, peer_near,
                                      seen_objects)
@@ -71,6 +72,7 @@ FREE_CLASSES = ('just_green', 'indicator_green')   # YOLO may call it either
 RECHOOSE_M = 2.6              # a green indicator this near (a bay's pitch and more) is ours
 OFF_FOR_S = 0.6               # off the line this long (one frame can be 0.4 m off: mr_s2)
 WINDOW_PAIR_M = (0.3, 0.7)    # two window boxes this far apart are one building's
+VESSEL_FRESH_S = 15.0         # a vessel in a bay not seen this long (by the map) is not counted
 BUSY_M = 6.0                  # the other boat this near the bays' middle: it is docking there
 # ... then wait (stopped) once this near the middle (decided 2026-12-10: the boats do the
 # marina at once, 5 m apart)
@@ -157,7 +159,19 @@ class MarinaTask:
         waiting = self._wait_for_peer(ctx)
         if waiting is not None:
             return waiting
+        if self._taken():
+            self.log(f'marina: a vessel in bay {self.bay}, looking again')
+            self.result['taken'] = self.result.get('taken', 0) + 1
+            self.bay = None
+            self._enter(ctx, 'find')
+            return RUNNING, None
         return getattr(self, '_' + self.phase)(ctx)
+
+    def _taken(self):
+        """Whether the bay gone to shows a vessel in it now (before the boat is in it)."""
+        if self.phase not in ('approach', 'align') or self.bay is None or self.view is None:
+            return False
+        return any(b.number == self.bay and b.occupied for b in self.view.bays)
 
     def _wait_for_peer(self, ctx):
         """
@@ -512,8 +526,16 @@ class MarinaTask:
         """Return the map's landmarks, the marina's placed by the camera now."""
         sx, sy = self.placer.shift
         marks = self._marks(ctx)
+        # The map's now: its latest sighting (the mapper's clock, not the navigator's)
+        newest = max((lm.get('last_seen', 0.0) for lm in ctx.landmarks), default=0.0)
         out = []
         for lm in ctx.landmarks:
+            if lm['kind'] in VESSEL_SHAPES and \
+                    newest - lm.get('last_seen', newest) > VESSEL_FRESH_S:
+                # A boat in a bay seen long ago may have left (thorough_s3, 2026-12-20: Marine's
+                # shape seen in the green bay at 134 s; at 350 s Azure found no free bay and
+                # skipped the badge's marina). Still there: seen again on the way (_taken)
+                continue
             if self._own(lm['kind'], (lm['east'], lm['north']), marks):
                 if lm['id'] not in self.placer.at:
                     continue

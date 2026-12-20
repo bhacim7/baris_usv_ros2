@@ -1244,6 +1244,15 @@ Marine 491,5 s'de evde (thorough_s1: 581). Sorunlar (düzeltme "devam edelim"i b
 - Azure ve Marine Task 1'i birlikte yaparken (75 s) ikisinin Task 1'i de tek başına yaptıklarından
   uzun (134,8 / 148,7 s); ayrıca bakılmadı.
 
+**thorough_s3 düzeltmeleri (20 Aralık, Barış: "devam edelim", baştaki bekleme 40 s):**
+- Marina: haritanın son görülme zamanına göre `VESSEL_FRESH_S` (15 s) görülmemiş tekne işareti bölmeyi
+  doldurmaz (`_landmarks`); bölmeye giderken (approach/align) bölmede tekne görülürse yeniden seçilir
+  (`_taken`). Kayıtla: Azure 351 s'de bölme 3'ü seçip yanaşmaya başlıyor (önce "no free bay").
+- Task 2: dönüşün bitiş noktası START'a göre tutulur ve START'la kayar (`out_rel`; tarafı dönüş
+  başında sabit). Kayıtla: dönüş 428,5 s'de bitiyor (önce 466).
+- `roboboat.start_stagger_s` 40 s: Marine, Azure Task 1'e başlayalı 40 s olunca çıkar ve ilk görevinin
+  kapısı da 40 s'yi kullanır; görevler arası `stagger_s` 60 s kalır.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

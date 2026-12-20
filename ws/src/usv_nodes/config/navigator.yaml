@@ -25,6 +25,8 @@
       mission_run_timeout_s: 1200.0         # 2027: then home; 0 = never
       exclusive: [task1, marina, task2]   # 2027, two boats: these one after the other ...
       stagger_s: 60.0                     # ... the second boat this long after the first
+      start_stagger_s: 40.0               # start_after: Marine this long after Azure began
+                                          # Task 1 (2026-12-20, Baris: earlier is fine)
                                           # began, not once it has finished; start_after the
                                           # same (decided 2026-12-17, Baris: then both at
                                           # once, kept apart by the avoidance; 0 = wait

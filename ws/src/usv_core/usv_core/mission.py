@@ -12,8 +12,9 @@ TaskRequest), some of them urgent (2027 Task 4 delivery, Task 5 rally):
               the navigator does so when the other boat says it has finished the task
               named ('azure:task1'); status shows WAIT_PEER. Meanwhile it keeps station
               where it was (the hold task, if there is one: on the water it would drift;
-              fleet_s1 waited 346 s). With stagger_s it is released once the other boat
-              has been on that task so long (heard()). A GCS set_task still starts a task
+              fleet_s1 waited 346 s). With start_stagger_s (else stagger_s) it is released
+              once the other boat has been on that task so long (heard(); 40 s decided
+              2026-12-20, Baris: they can start earlier). A GCS set_task still starts a task
               by hand; set_task WAIT_START waits again
   exclusive   (two boats, fleet_s2: both went into the marina at once and got stuck
               together) tasks one boat at a time: on starting one the boat first claims it
@@ -98,6 +99,7 @@ class MissionConfig:
     start_after: str = ''                             # 'boat:task' to wait for; '' = none
     exclusive: tuple = ()                             # tasks one boat at a time ...
     stagger_s: float = 0.0                            # ... or this long after it; 0 = after
+    start_stagger_s: float = 0.0                      # start_after's; 0 = stagger_s
 
 
 @dataclass
@@ -313,8 +315,9 @@ class MissionManager:
         if not self.waiting:
             return
         boat, task = self.waiting.split(':')
-        if name == boat and (task in done or (self.cfg.stagger_s > 0.0 and task_now == task
-                                              and task_s >= self.cfg.stagger_s)):
+        stagger = self.cfg.start_stagger_s or self.cfg.stagger_s
+        if name == boat and (task in done or (stagger > 0.0 and task_now == task
+                                              and task_s >= stagger)):
             self.release(now)
 
     def release(self, now=None):
@@ -475,6 +478,9 @@ class MissionManager:
             return False                  # claiming: the other boat hears it first
         mine = getattr(ctx, 'boat_number', 1)
         stagger = self.cfg.stagger_s
+        if self.cfg.start_stagger_s > 0.0 and task not in self.ended and \
+                self.cfg.start_after.partition(':')[2] == task:
+            stagger = self.cfg.start_stagger_s    # the first task, released after that long
         by = next((p for p in fresh
                    if (p.get('task') == task and
                        (stagger <= 0.0 or p.get('task_s', 0.0) < stagger)) or

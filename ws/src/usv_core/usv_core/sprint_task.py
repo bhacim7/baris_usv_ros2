@@ -103,7 +103,8 @@ class SprintTask:
         self._frame = None            # the last frame measured, (time, heading) then
         self.placed = {}              # placed_objects' memory (the ring)
         self.sprint_from = None
-        self.out_xy = None            # where the way out ends (fixed when it begins)
+        self.out_xy = None            # where the way out ends (its side fixed when it begins,
+        self.out_rel = None           # ... then kept this far from the START as it moves)
         self.in_xy = None             # beside the START going in (fixed FIX_M from it)
         self.seen = []                # seen_objects' memory
         self.side = SideDrive(self.cfg, self._keep_off, self.drive_cfg, leg_m=LEG_M,
@@ -242,8 +243,12 @@ class SprintTask:
         return RUNNING, None
 
     def _out(self, ctx):
-        if self.out_xy is None:
-            self.out_xy = self._way_out(ctx)
+        if self.out_rel is None:
+            end = self._way_out(ctx)
+            self.out_rel = (end[0] - self.start_xy[0], end[1] - self.start_xy[1])
+        # With the START as the camera moves it (thorough_s3, 2026-12-20: the shift moved the
+        # START 3 m onto the end fixed when the way out began; 43 s round the START)
+        self.out_xy = (self.start_xy[0] + self.out_rel[0], self.start_xy[1] + self.out_rel[1])
         state, cmd = self._go(ctx, self.out_xy)
         if state == RUNNING:
             return RUNNING, cmd

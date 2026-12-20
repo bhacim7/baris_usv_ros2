@@ -480,3 +480,22 @@ def test_staggered_start_after_released_once_the_other_boat_has_been_on_it_that_
     assert old.waiting
     old.heard('azure', 'marina', 1.0, ['task1'], now=2.0)
     assert not old.waiting
+
+
+def test_start_stagger_releases_the_wait_and_opens_the_first_task_alike():
+    """2026-12-20 (Baris): Marine 40 s after Azure began Task 1, not held 20 s more at its gate."""
+    rec = []
+    cfg = MissionConfig(plan=('task1',), start_after='azure:task1', exclusive=('task1',),
+                        stagger_s=60.0, start_stagger_s=40.0)
+    m = MissionManager(cfg, {'task1': factory(3, rec)})
+    m.heard('azure', 'task1', 39.0, [], now=0.0)
+    assert m.waiting
+    m.heard('azure', 'task1', 40.0, [], now=1.0)
+    assert not m.waiting
+
+    def on_it(t):
+        return [{'name': 'azure', 'number': 1, 'task': 'task1', 'task_s': 40.0 + t,
+                 'age_s': 0.3}]
+    run_peers(m, 1, 10, on_it)
+    starts = [t for kind, t in rec if kind == 'start']
+    assert starts and starts[0] < 4.0                  # the claim only, not 20 s more
