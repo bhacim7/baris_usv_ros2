@@ -1,7 +1,9 @@
 # USV ROS 2 Architecture
 
-Status: **approved** (2026-10-22). Section 7 matches the implemented `usv_interfaces`.
-Progress is tracked in section 15; open requests in `open-items.md`.
+Status: **approved** (2026-10-22). Section 7 shows the first interfaces; section 7a what was
+added for RoboBoat 2027. Progress is tracked in section 15 (last update 2026-12-21: the RoboBoat
+2027 work in simulation, next phase 7 on the AGX Thor); the 2027 steps in detail, in Turkish, in
+`roboboat-2027.md` section 8; open requests in `baris-yapacaklar.md`.
 
 ## 1. Purpose and scope
 
@@ -42,12 +44,13 @@ These are not cleaned up during the port, because the gains were tuned against t
 | Package | Build type | Content |
 |---|---|---|
 | `usv_interfaces` | ament_cmake | Custom messages and services |
-| `usv_core` | ament_python | ROS-free library. Shared: `navigation`, `planner` (A*, Pure Pursuit), `costmap` (the planner's grid), `mixer`, `heading`, `detection`, `classes`, `nav_config`, `commands`, `safety`, `relay`, `nav_base`; TEKNOFEST only (prefix `teknofest_`, renamed 2026-11-01): `teknofest_navigator`, `teknofest_mission`, `teknofest_task3`, `teknofest_object_memory`, `teknofest_guidance`, `teknofest_costmap`; RoboBoat only (prefix `roboboat_`, plus `world_map`): `roboboat_run`, `roboboat_navigator`, `roboboat_course`, `roboboat_drive`, `roboboat_tasks`, `world_map`. Files are split by job, not mirrored between the profiles. Unit and golden tests |
-| `usv_nodes` | ament_python | `navigator`, `heading_source`, `mapper` (written); `fc_bridge`, `perception`, `telemetry_bridge`, `recorder` (phase 7) |
+| `usv_core` | ament_python | ROS-free library. Shared: `navigation`, `planner` (A*, Pure Pursuit), `costmap` (the planner's grid), `mixer`, `heading`, `detection`, `classes`, `nav_config`, `commands`, `safety`, `relay`, `nav_base`; TEKNOFEST only (prefix `teknofest_`, renamed 2026-11-01): `teknofest_navigator`, `teknofest_mission`, `teknofest_task3`, `teknofest_object_memory`, `teknofest_guidance`, `teknofest_costmap`; RoboBoat only (prefix `roboboat_`, plus `world_map`): `roboboat_run`, `roboboat_navigator`, `roboboat_course`, `roboboat_drive`, `roboboat_tasks`, `roboboat_avoid`, `world_map`; RoboBoat 2027 (since 2026-11-06): `mission` (mission manager), `mission_tasks` (rally, hold, home), `allocation` (which boat, badges), `boat` (profiles), `gcs_link` (two-link GCS protocol), `safe_passage`, `safe_passage_task`, `side_path` (Task 1), `marina_model`, `marina_task` (Task 3), `sprint_task` (Task 2). Files are split by job, not mirrored between the profiles. Unit and golden tests |
+| `usv_nodes` | ament_python | `navigator`, `heading_source`, `mapper`, `telemetry_bridge` (written); `fc_bridge`, `perception`, `recorder` (phase 7) |
 | `usv_sim` | ament_python | `sim_bridge`, `fake_perception`, `survey_drive`, course files (`courses/*.yaml`) and world generator, boat model, `sim.launch.py` |
 | `usv_gz_plugins` | ament_cmake | Gazebo systems (C++): `HullBuoyancy`, buoyancy from the hull mesh. Simulation only; skipped where VRX is absent |
 | `usv_bringup` | ament_python | Boat launch files and per-node YAML parameters (replaces `config.py`). Not created yet: until phase 7 the YAML files live in each package's `config/` and the launch in `usv_sim` |
 | `usv_learn` | ament_python | Tutorial package, not part of the system |
+| `gcs/` (not a ROS package) | plain Python + PySide6 | The ground station (two boat panels, Ubiquiti + RFD) and `gcs/robocommand/` (RoboCommand 2026 protocol, fake server); runs on the GCS computer |
 
 ## 4. Node graph
 
@@ -140,6 +143,9 @@ common frame for two boats.
 | `/usv/detections` | `usv_interfaces/DetectionArray` (every camera frame) | `perception` / `fake_perception` (RoboBoat courses) | mapper |
 | `/usv/map` | `usv_interfaces/LandmarkArray` (2 Hz) | `mapper` | navigator (R2-R3), telemetry_bridge, recorder |
 | `/usv/map/markers` | `visualization_msgs/MarkerArray`, frame `usv_map` | `mapper` | RViz |
+| `/usv/task_request` | `usv_interfaces/TaskRequest` (2027) | `telemetry_bridge` (a task from the GCS / RoboCommand) | navigator |
+| `/usv/task_report` | `usv_interfaces/TaskReport` (2027) | navigator | telemetry_bridge (to the GCS, on to RoboCommand) |
+| `/usv/peers` | `usv_interfaces/Peer` (2027, every packet of the other boat's telemetry) | `telemetry_bridge` | navigator |
 
 ## 6. Services
 
@@ -230,6 +236,18 @@ string color
 bool success
 string message
 ```
+
+## 7a. Interfaces added for RoboBoat 2027
+
+- `NavStatus`: `task_queue` (tasks still to come), `tasks_done` (finished or skipped), `found`
+  (`task@lat,lon` where the boat found a task); telemetry `kq`, `kd`, `kf`.
+- `TaskRequest`: request id, source (`robocommand` / `gcs`), task, urgent, lat/lon, key/value
+  parameters (e.g. `badge`). The outside protocol (RoboCommand 2027) may change; this stays.
+- `TaskReport`: report id, task, type (gate, object, docking, arrived, ...), lat/lon, key/value
+  fields; acknowledged by the GCS, resent every 1.2 s until then.
+- `Peer`: the other boat as its telemetry says: number, name, link, position, heading, task,
+  tasks done, queue, found places.
+- `DetectionArray` / `LandmarkArray` (phase 6 R1): per-frame boxes and the world map.
 
 ## 8. Navigator internals
 
@@ -415,6 +433,19 @@ adaptation comes first, in simulation; the boat phases follow and then run along
 | 6 | RoboBoat in simulation (section 16): course and 13-class perception (R1), persistent map from power-on (R1), competition profile in the navigator (R2), Tasks 1, 2, 3, 6, 5 (R3), RoboCommand reporting (R4), fix-after-parity items measured in simulation (R5) | Qualifying criteria met in simulation: core of two tasks, advanced of two, two in sequence, heartbeat |
 | 7 | Boat image (arm64, Thor), `fc_bridge`, `perception`, `heading_source`, `telemetry_bridge`, `recorder`, audio | Sensors flowing on land and at the pier; GCS connects unchanged |
 | 8 | Sea trials, then alongside the simulation | The ROS 2 version completes RoboBoat tasks on the water |
+
+Phase 6, RoboBoat 2027 (2026-11-06 to 2026-12-21): the 2027 Primer changed the tasks and
+brought two boats; the work followed `roboboat-2027.md` section 8 (steps 1-13). Done in
+simulation: namespaces and boat profiles, the 2027 course elements (RoboBuoys with light beacons,
+marina, Task 2 and Task 4 elements), the two-link GCS (Ubiquiti UDP + RFD) and the GCS itself,
+RoboCommand on the GCS (2026 protocol), the mission manager (plan, urgent requests, resume, home),
+Task 1 Safe Passage (Core, Advanced, Disruptive), the marina Core, Task 5 Core (rally), Task 2 Core,
+two boats in Gazebo hearing each other (task gates, staggered starts, shared places, avoiding
+and giving way), Mission Badges as we read Task 5 Advanced / Disruptive (speed and thorough).
+All nodes run on Gazebo's clock (`use_sim_time`). Last full two-boat run `thorough_s5`
+(2026-12-21): clean. Not done: anything on the boat (phase 7, next: the AGX Thor), the turret
+(step 7), two ZEDs on the Orin (step 8), water / ball levels, the pinger, the 2027 handbook's
+answers.
 
 Phase 6 progress (2026-11-01): R1.1-R1.6 done, R1.7 D1 + D2 done (measurement-chain target met), D4 + D5 + D6 done, R1 closed; R2.1 (navigator base split, RoboBoat run skeleton, profile switch) done; R2.2 (course model on the map: Task 1 gates and gate frame, channel and debris, Task 3, marina slips, Task 6 zones; `ws/tools/course_report.py`) done: on `survey1_d6` with the GPS true, gates and channel within 0.11-0.14 m, frame 0.8 deg, hints 0.24-0.61 m; on the boat's own map (GPS drift) gates 0.8-1.5 m, frame 4.6 deg, hints 0.9-4.0 m. The best slip is given only once the whole marina is seen. Next for R2.4: take the frame's direction from the compass while passing straight through the Task 1 gates, free of the GPS; R2.3 (`roboboat_drive`: one Pure Pursuit path follower with the TEKNOFEST tuning, moves DriveTo with A* on the map's landmarks, PassGate and Circle refined from the camera frame, Search) written; `guidance` / `costmap` split into the shared grid and `teknofest_guidance` / `teknofest_costmap`; R2.4 (`roboboat_tasks`: Task 1 entry through both gates with the frame's direction from the compass, return to the gates with A*, exit the other way; `ws/tools/roboboat_report.py`: gate crossings, contacts and steering from the ground truth) done in Gazebo: entry and exit clean, no contact (t1_run1/2), but weaving on straight legs (~10 s period, +/-30-40 deg) with the TEKNOFEST Pure Pursuit look-ahead (~1.3 m): RoboBoat gets its own `roboboat.drive.lookahead_m`: 1.3 / 2.5 / 4.0 m measured on Task 1 (run 54.6 / 46.0 / 43.5 s), 4.0 chosen, 2.0 m on A*-bent paths (4.0 cut a buoy wall's corner). **R2 done** (2026-11-01): Task 1 entry and exit clean with no contact on three seeds (runs 43.5 / 45.5 / 46.5 s). Next: R3, Task 2; D3 deferred (fix age now 0.14 m; the real GPS rate is in the unseen `.param`). 13 RoboBoat classes; one course reader for
 the world generator and `fake_perception`; `roboboat_2026` at Nathan Benderson Park (vessels,

@@ -47,10 +47,18 @@ Her seferinde:
 
 ## Simülasyonla
 
-Container'da `sim.launch.py ... link:=true` çalışırken GCS'de: Ubiquiti işaretli, "Simülasyon
-(127.0.0.1)", RFD işaretsiz (sahte telsizin portu container'ın içinde; RFD yolunu
-`ws/tools/gcs_cli.py` ile container'dan dene), BAĞLAN. `boat:=marine` ile açılan simülasyon
-sağ panelde görünür.
+Container'da `sim.launch.py ... link:=true` çalışırken GCS'de: Ubiquiti işaretli, **Simulation
+(127.0.0.1)**, RFD işaretsiz (sahte telsizin portu container'ın içinde; RFD yolunu
+`ws/tools/gcs_cli.py` ile container'dan dene), **CONNECT**. Azure sol, Marine sağ panelde
+(`boats:=azure,marine` ya da `boat:=marine`). İki tekneli koşu, rally ve rozet:
+`docs/daily-startup.md` §6.6.
+
+Hakem görevi denemeleri (2026 protokolünde hakemden görev mesajı yok; simülasyon için):
+- Haritada sağ tık **"Judges' rally here..."**: GCS seçsin / USV 1 / USV 2 / iki tekne (Task 5
+  Core). Sağ tıkta "For USV 2..." menüsü de var (ne için kullanılacağını Barış söyleyecek).
+- RoboCommand kutusunda liste (task4, rally, task1, `badge:*`), **Badge mode** (speed / thorough)
+  ve **Judges' task (test)** düğmesi: GCS tekneyi `usv_core/allocation.py` ile kendisi seçer;
+  rozet görevleri acil gider.
 
 ## Gazebo ile GCS haritası
 

@@ -4,12 +4,14 @@
 
 Bilgisayarı açtıktan sonra ortama girmek, simülasyonu açmak, ölçüm almak ve günü kapatmak için
 gereken her şey. Komutları yukarıdan aşağı sırayla çalıştır. Terminale yapıştırma kısayolu:
-`Ctrl + Shift + V`. Son güncelleme: 31 Ekim 2026 (Faz 6, R1.6 sonrası).
+`Ctrl + Shift + V`. Son güncelleme: 21 Aralık 2026 (RoboBoat 2027, iki tekne; sıradaki Faz 7).
 
 Hızlı yol:
 - Her gün: **1 → 2** (açılış, container).
 - Kod değiştiyse: **3** (derleme ve testler).
-- Sonra yapacağın işe göre: **5** Gölcük (TEKNOFEST, donmuş), **6** RoboBoat (şu anki iş), **7** kayıt ve analiz.
+- Sonra yapacağın işe göre: **6.6** iki tekneli RoboBoat 2027 koşusu (GCS ve rapor; en son
+  kullandığımız), **6.1a** tek tekne Task 1, **6.1b** readiness (video), **5** Gölcük (TEKNOFEST,
+  donmuş), **7** kayıt ve analiz.
 
 ---
 
@@ -28,18 +30,21 @@ Hızlı yol:
 | `~/usv_ros2` | ROS 2 projesi (git deposu, GitHub: `bhacim7/baris_usv_ros2`) |
 | `~/usv_ros2/ws` | Container'da `/ws`. Aynı klasör, iki adres |
 | `~/usv_ros2/ws/src` | Paketler (container'da `/ws/src`) |
-| `~/usv_ros2/ws/tools` | Rapor araçları: `run_report.py` (Gölcük koşusu), `map_report.py` (harita kalitesi) |
+| `~/usv_ros2/ws/tools` | Rapor araçları (7. bölüm): `fleet_report.py` (iki tekne), `safe_passage_report.py`, `marina_report.py`, `rally_report.py`, `roboboat_report.py`, `map_report.py`, `run_report.py`; `dev/` yeniden oynatma |
 | `~/usv_ros2/ws/bags` | Kayıtlar, rapor resimleri, harita dosyaları. Git'e girmez |
+| `~/usv_ros2/docs/roboboat-2027.md` | Güncel iş: 2027 görevleri, yol haritası, her koşunun bulguları (§8 başı: güncel durum) |
+| `~/usv_ros2/docs/baris-yapacaklar.md` | Senden beklenenler |
 | `~/usv_ros2/docs/sistem-raporu.md` | Bütün sistemin açıklaması: kod, veri akışı, PWM, haritalar, ölçümler, komutlar |
 | `~/usv_ros2/docs/ARCHITECTURE.md` | Onaylanmış mimari, kararlar, yol haritası (İngilizce) |
-| `~/usv_ros2/docs/open-items.md` | Senden beklenenler, sıradaki işler |
+| `~/usv_ros2/docs/open-items.md` | 2026 döneminin bekleyenleri (teknede ölçülecekler) |
+| `~/usv_ros2/gcs` | Yer istasyonu (GCS, ana makinede çalışır; `gcs/README.md`) |
 | `~/usv_legacy` | Eski multiprocess kod. Yalnızca başvuru için; içinde değişiklik yapma |
 
 | Paket (`ws/src/`) | Ne |
 |---|---|
 | `usv_interfaces` | Özel mesajlar ve servisler (`ThrusterPwm`, `NavStatus`, `DetectionArray`, `LandmarkArray`, `SetTask`...) |
 | `usv_core` | ROS'suz algoritma kütüphanesi: taşınan eski kod (navigator beyni, tespit, pusula filtresi) + RoboBoat parçaları (`classes`, `world_map`). Altın testler burada |
-| `usv_nodes` | Teknede de çalışacak node'lar: `navigator`, `heading_source`, `mapper` |
+| `usv_nodes` | Teknede de çalışacak node'lar: `navigator`, `heading_source`, `mapper`, `telemetry_bridge` |
 | `usv_sim` | Simülasyon: `sim_bridge` (Cube tarafı), `fake_perception` (ZED tarafı), `survey_drive`, parkurlar (`courses/*.yaml`), tekne modeli, `sim.launch.py` |
 | `usv_gz_plugins` | Gazebo eklentisi (C++): gövdeden kaldırma kuvveti (`HullBuoyancy`) |
 | `usv_learn` | Öğrenme paketi; sistemin parçası değil |
@@ -47,7 +52,8 @@ Hızlı yol:
 | Parkur (`usv_sim/courses/`) | Ne | Durum |
 |---|---|---|
 | `golcuk_2026_10_14` | 14 Ekim TEKNOFEST koşusu, videodan kurulmuş | Donmuş: yeni iş yok, yalnızca karşılaştırma |
-| `roboboat_2027` | RoboBoat parkuru, Nathan Benderson Park: 2026'nın Görev 1–2'si (Proof of Readiness videosu için); 2027 parkuru aynı haritaya eklenecek | Şu anki iş |
+| `roboboat_2027` | RoboBoat parkuru, Nathan Benderson Park: 2027 parkuru (Primer'a göre; Task 1, marina, Task 2, Task 4 tekneleri) ve 2026'nın Görev 1–2'si (Proof of Readiness videosu, `mission:=readiness`) | Şu anki iş |
+| `roboboat_2027_far` | Aynısı, 2026 enkaz yeşili uzakta (tarama denemesi) | Yalnız readiness |
 
 ---
 
@@ -112,7 +118,8 @@ kalan terminallerde `source /ws/install/setup.bash` çalıştır.
 ```bash
 cd /ws && colcon build --symlink-install && source install/setup.bash
 ```
-Beklenen: `Summary: 6 packages finished` (uyarı olabilir, `failed` olmamalı).
+Beklenen: `Summary: 6 packages finished` (uyarı olabilir, `failed` olmamalı). Yalnız iki paket
+değiştiyse daha hızlısı: `colcon build --symlink-install --packages-select usv_core usv_nodes`.
 
 Ne zaman gerekir:
 - yeni dosya eklendiğinde (node, launch, config, parkur);
@@ -126,22 +133,24 @@ Ne zaman gerekmez: yalnızca mevcut bir Python ya da YAML dosyasının içi değ
 
 Kodda bir şey değiştiyse commit'ten **önce** üçünü de çalıştır. Kırmızı `FAILED` varsa commit
 etme. Paketlerin `test/` klasöründe stil kontrolleri (flake8, pep257) de var; onlar da geçmeli.
+**Önce derle:** `usv_nodes` testleri kurulu (`install/`) `usv_core`'u kullanır; derlemeden
+çalıştırınca yeni ayarlar "yok" diye düşer.
 
 ```bash
 cd /ws/src/usv_core && python3 -m pytest test/
 ```
-Beklenen: sonda `... passed, 1 skipped`, `failed` yok. Altın testler (`test_golden_compare`:
-eski navigator ile döngü döngü eşitlik) yaklaşık 25 saniye sürer. Test eklendikçe sayı artar.
+Beklenen: sonda `... passed, 1 skipped`, `failed` yok (21 Aralık: 940'tan fazla, ~3 dakika).
+Altın testler (`test_golden_compare`: eski navigator ile döngü döngü eşitlik) bunun bir kısmı.
 
 ```bash
 cd /ws/src/usv_nodes && python3 -m pytest test/
 ```
-Beklenen: `12 passed`.
+Beklenen: `failed` yok.
 
 ```bash
 cd /ws/src/usv_sim && python3 -m pytest test/
 ```
-Beklenen: `68 passed, 1 skipped` (31 Ekim). Atlanan test telif başlığı kontrolüdür; baştan kapalı.
+Beklenen: `failed` yok (1 skipped: telif başlığı kontrolü, baştan kapalı).
 
 Yalnızca bir dosyayı denemek için: `python3 -m pytest test/test_survey.py -v`.
 
@@ -179,9 +188,9 @@ Bir node çökerse 2 saniye sonra kendiliğinden yeniden başlar (teknedeki gibi
 | `boats:=azure,marine` | boş (yalnız `boat:=`) | İki tekne birden Gazebo'da (modeller `usv_azure`, `usv_marine`; ikincisi 6 m sağda), her birinin bütün düğümleriyle |
 | `layout:=` | `primer` | `roboboat_2027` Task 1: `primer` (Primer görselindeki gibi) ya da bir sayı (rastgele alan, her sayı başka düzen) |
 | `level:=` | `core` | `roboboat_2027` Task 1, rastgele alanda: `core`, `advanced` (EXIT yer değiştirir), `disruptive` (renkler de değişir) |
-
-Marinada pencere, tekne yeşil bölmede 3 s durunca kırmızı yanar. Su isabeti (taret gelene
-kadar) elle verilir: `ros2 topic pub --once /azure/sim/event std_msgs/msg/String "{data: fire_out}"`.
+| `link:=true` | `false` | Teknelerin `telemetry_bridge`'i açılır: GCS'ye UDP (bu bilgisayar) ve sahte RFD (`fake_radio.py`); iki tekne birbirini bu yoldan duyar (6.5, 6.6) |
+| `follow:=task1` | boş | `boats:=` ile: ikinci tekne, birincinin bu göreve başlamasını bekler (`WAIT_PEER`; başladıktan `start_stagger_s` 40 s sonra çıkar). `link:=true` ister |
+| `no_hints:=marine` | boş | Listelenen teknelere parkurun ipuçları verilmez; görevleri kendisi ya da öbür teknenin paylaştığı yerden bulur |
 | `gui:=false` | `true` | Gazebo penceresi açılmaz (daha hızlı) |
 | `paused:=true` | `false` | Duraklatılmış başlar; sol alttaki ▶'e bas |
 | `map_drift:=` | yalnız 2027 görevinde açık | Haritada GPS kayması düzeltmesi (D8): `true` / `false` |
@@ -202,6 +211,9 @@ kadar) elle verilir: `ros2 topic pub --once /azure/sim/event std_msgs/msg/String
 | `detect_prob:=0.5` | YAML | YOLO bir nesneyi karelerin yarısında bulur (deney) |
 | `max_range_m:=10.0` | YAML | 10 m'den uzağı görmez (deney) |
 | `course_east:= course_north:= course_heading:=` | parkur dosyasındaki | Parkuru Gazebo dünyasında başka yere koy (üçü birlikte) |
+
+Marinada pencere, tekne yeşil bölmede 3 s durunca kırmızı yanar. Su isabeti (taret gelene
+kadar) elle verilir: `ros2 topic pub --once /azure/sim/event std_msgs/msg/String "{data: fire_out}"`.
 
 Gazebo'da tekneyi bulmak: sol üstteki **Entity Tree**'de `usv_azure`a sağ tık (Marine: `usv_marine`) → **Follow**.
 Uzaktaki bir nesneye gitmek: Entity Tree'de sağ tık → **Move to**.
@@ -301,14 +313,16 @@ Beklenen: görev zaman çizelgesi, her şamandıraya en yakın geçiş (gerçek 
 
 ## 6. RoboBoat parkuru (şu anki iş, Faz 6)
 
-Nathan Benderson Park'taki RoboBoat 2026 parkuru. Parkurun yeri parkur dosyasında sabit
-(`placement`): tekne Gazebo dünyasında (-189,17; 947,45) noktasından batıya bakarak başlar.
+Nathan Benderson Park'taki parkur (`roboboat_2027`): 2027 parkuru ve 2026'nın Görev 1–2'si aynı
+haritada. Varsayılan `start:=competition` + `mission:=roboboat_2027` (2027 görevleri, görev
+yöneticisi: plan `task1, marina, task2`, sonra eve dönüş). `mission:=readiness` (ya da
+`start:=readiness`) 2026'nın dondurulmuş koşusunu açar: tekne (-189,17; 947,45)'ten batıya bakarak
+başlar.
 
 Gölcük'ten farkları:
 - Navigator burada RoboBoat beyniyle açılır (`competition: roboboat`, parkur dosyasından).
-  Koşu (`mission:=readiness`): `WAIT_START → T1_ENTRY → task2 → RETURN → T1_EXIT → FINISHED`.
-  Görev 1 (giriş, dönüş, çıkış) yazıldı (R2.4); Görev 2, 3, 5 henüz yok (R3): "skipped" deyip
-  geçilir. Elle sürmek ya da ölçüm rotası için navigator kapalı olmalı (`navigator:=false`
+  Readiness koşusu: `WAIT_START → T1_ENTRY → task2 → RETURN → T1_EXIT → FINISHED`.
+  Elle sürmek ya da ölçüm rotası için navigator kapalı olmalı (`navigator:=false`
   ya da `survey:=true`): açıkken manuel modda sürekli 1500 yayınlar.
 - `fake_perception` burada `/azure/buoys` değil `/azure/detections` yayınlar (13 sınıf, her kutu
   ölçülmüş haliyle). `mapper` bunlardan kalıcı haritayı (`/azure/map`) kurar.
@@ -345,7 +359,7 @@ ros2 launch usv_sim sim.launch.py course:=roboboat_2027 auto:=true seed:=1 recor
 ```
 Beklenen sıra (terminalde): `task1: find` → `approach` → `entry` (saat yönünde tur) →
 `entry_circled` → `transit` → `exit` (tersine tur) → `exit_circled` → `task1: done`. Sonra
-yazılmamış görevler atlanır ve tekne eve (HOME) döner. Başka düzen: `layout:=<n>`; seviye
+marina ve Task 2, en sonda tekne eve (HOME) döner. Başka düzen: `layout:=<n>`; seviye
 (yalnız rastgele düzende): `level:=advanced`.
 
 Koşudan sonra rapor (tur, yan kuralı, temas; Gazebo'nun gerçek konumundan):
@@ -532,6 +546,54 @@ Grafik GCS (`gcs/gcs.py`) ana makinede çalışır; kurulum ve kullanım `gcs/RE
 `watch` ile `send` aynı anda çalışmaz (ikisi de 15600 portunu dinler). Yalnız `--udp` ya da
 yalnız `--rfd` vererek her hattı tek başına denersin.
 
+## 6.6 İki tekneli RoboBoat 2027 koşusu (GCS, rozet, rapor)
+
+Adım 11c'nin bütün koşuları (`rally_s*`, `badge_s*`, `thorough_s*`) böyle yapıldı. Container'da:
+
+```bash
+ros2 launch usv_sim sim.launch.py course:=roboboat_2027 boats:=azure,marine link:=true follow:=task1 auto:=true record:=<ad>
+```
+Beklenen: Gazebo'da iki tekne yan yana (Marine siyah, 6 m sağda). Azure hemen Task 1'e başlar;
+Marine `WAIT_PEER` bekler, Azure Task 1'e başlayalı 40 s olunca çıkar. Sonra ikisi de marina, Task
+2, ev; aynı göreve ikinci tekne birinciden 60 s sonra başlar.
+
+Ana makinede GCS (bir kerelik kurulum `gcs/README.md`):
+
+```bash
+~/gcs-venv/bin/python ~/usv_ros2/gcs/gcs.py
+```
+GCS'de: Ubiquiti işaretli, **Simulation (127.0.0.1)**, RFD işaretsiz, **CONNECT**. Solda Azure,
+sağda Marine paneli; haritada iki tekne.
+- **Rally (Task 5 Core):** haritada sağ tık → "Judges' rally here..." → GCS seçsin / USV 1 /
+  USV 2 / ikisi.
+- **Rozet (Task 5 Advanced/Disruptive yorumumuz):** alt çubuktaki RoboCommand kutusunda listeden
+  rozeti seç (ör. `badge:assessment`), "Badge mode"da **speed** ya da **thorough**, sonra
+  **Judges' task (test)** düğmesi. Tekneler o anki görevi bırakıp rozetin görevlerini yapar.
+
+İki tekne de evde durunca `Ctrl + C` (kayıt kapanır). Rapor:
+
+```bash
+python3 /ws/tools/fleet_report.py /ws/bags/<ad>
+```
+Beklenen: her teknenin görev sırası ve süreleri, iki tekne arası en yakın mesafe (ne zaman, hangi
+görevlerde), iki teknenin parkur nesnelerine temasları (`none` olmalı). "the message" satırı eski
+kurala göre, bakma. Rastgele Task 1 alanıyla koştuysan `--layout <n> --level <seviye>` ekle.
+
+Görev görev ayrıntı (iki tekneli kayıtta hangi tekne olduğunu `--boat azure` ya da
+`--boat marine` ile söyle):
+
+```bash
+python3 /ws/tools/safe_passage_report.py /ws/bags/<ad> --boat azure
+```
+```bash
+python3 /ws/tools/marina_report.py /ws/bags/<ad> --boat marine
+```
+```bash
+python3 /ws/tools/rally_report.py /ws/bags/<ad> --boat azure
+```
+Kayıtta navigatörün logu yok: tekne bir anda ne düşündü sorusu yeniden oynatmayla cevaplanır
+(Claude ana makinede yapar: `ws/tools/dev/task_replay.py`, `passage_replay.py`).
+
 ## 7. Kayıt ve analiz
 
 Kayıt için launch'ta `record:=<ad>` yeterli. Hangi konuların kaydedildiği `sim.launch.py`
@@ -542,6 +604,12 @@ içindeki `RECORD_TOPICS` listesinde: navigator durumu ve PWM, Gazebo'nun gerçe
 |---|---|---|
 | `run_report.py` | Gölcük koşusu: görevler, temaslar, hızlar, video karşılaştırması | 5.4 |
 | `map_report.py` | RoboBoat haritası: hatanın kaynakları, harita kalitesi | 6.2 |
+| `roboboat_report.py` | Readiness koşusu (2026 Görev 1–2) | 6.1b |
+| `course_report.py` | Parkur modeli (2026) | 6.1c |
+| `fleet_report.py` | İki tekne: görev sırası, en yakın mesafe, temaslar | 6.6 |
+| `safe_passage_report.py` | 2027 Task 1: turlar, yan kuralı, temas | 6.1a, 6.6 |
+| `marina_report.py` | Marina: hangi bölme, sapma, iskeleye mesafe | 6.6 |
+| `rally_report.py` | Rally: varış süresi, beklerken noktaya mesafe | 6.6 |
 
 Koşuyu RViz'de tekrar izlemek (teknenin haritası koşu sırasında nasıl büyüdü). Üç ayrı container
 terminalinde, bu sırayla; kayıt 1 Kasım akşamından sonra alınmış olmalı (`/azure/map/markers`
@@ -743,7 +811,8 @@ yeniden başlatır.
 | Yeni node ya da launch seçeneği bulunamıyor | Yeni dosya eklendi ama derlenmedi | `cd /ws && colcon build --symlink-install` |
 | Kayıt başlamıyor: `already exists` | Aynı `record:=` adı daha önce kullanıldı | Yeni ad ver |
 | Elle `topic pub` ile tekne kıpırdamıyor | Navigator da açık, manuel modda 1500 yayınlıyor | `navigator:=false` ile aç (`ros2 topic info /azure/thrusters/pwm` iki yayıncı gösterir) |
-| RoboBoat'ta Görev 2, 3, 5 "skipped" | Henüz yazılmadı (R3) | Beklenen |
+| Readiness'ta (`mission:=readiness`) Görev 3, 5 "skipped" | 2026 koşusu dondurulmuş; yazılmadı | Beklenen |
+| Marine hiç kalkmıyor (`WAIT_PEER`) | `follow:=task1` ama `link:=true` yok (tekneler birbirini duymuyor) | İkisini birlikte ver; acil durumda GCS'den Marine'e görev seç |
 | Harita dosyası önceki koşununki gibi değil | `map_<parkur>.json` her koşuda üzerine yazılır | Saklamak için kopyala (6.1) |
 | Parkur suda değil, karanın altında ya da hiç görünmüyor | Yer alttan bakarak seçilmiş (kara alttan görünmez) | Konumu yukarıdan bakarak seç (6.4) |
 | `test_flake8` / `test_pep257` kırmızı | Stil hatası (import sırası, docstring biçimi) | Çıktıyı Claude'a gönder |

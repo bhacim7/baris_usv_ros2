@@ -1,6 +1,11 @@
 # Sistem Raporu: Ne Yaptık, Nasıl Yaptık, Neden
 
-Son güncelleme: 1 Kasım 2026 (Faz 6, R2 bitti; sıradaki iş R3, Görev 2).
+Son güncelleme: 1 Kasım 2026 (Faz 6, R2 bitti); **§10 eklendi 21 Aralık 2026.**
+
+> **Okurken:** §1–9 sistemin 1 Kasım'daki halini (2026 görevleri, tek tekne) anlatır ve hâlâ
+> doğrudur (veri akışı, harita, karıştırıcı, yol izleyici). Ondan sonra eklenenler (RoboBoat
+> 2027: görev yöneticisi, 2027 görevleri, iki tekne, GCS, RoboCommand) **§10**'da; ayrıntılı
+> geçmiş ve ölçümler `docs/roboboat-2027.md`'de.
 
 Bu belge projenin bugünkü halini baştan sona anlatır: hangi kod ne iş yapar, veriler
 sensörden itici motorlarına nasıl akar, tekne nasıl karar verir, PWM'ler nasıl hesaplanır,
@@ -13,7 +18,9 @@ Diğer belgelerle ilişkisi:
 | `docs/sistem-raporu.md` (bu) | Bütün sistemin açıklaması, ölçüm sonuçları | Sistemi anlamak için |
 | `docs/daily-startup.md` | Komut komut günlük kullanım | Bilgisayarı açınca, bir şey çalıştırırken |
 | `docs/ARCHITECTURE.md` | Onaylanmış mimari, kararlar, yol haritası (İngilizce) | Bir tasarım kararının sebebini ararken |
-| `docs/open-items.md` | Senden beklenenler, sıradaki işler | Ne kaldı diye bakarken |
+| `docs/roboboat-2027.md` | RoboBoat 2027: görevler, yol haritası, her adımın kararları ve koşuları | Güncel iş |
+| `docs/baris-yapacaklar.md` | Senden beklenenler | Ne kaldı diye bakarken |
+| `docs/open-items.md` | 2026 döneminin bekleyenleri | Teknede ölçülecekler |
 
 ---
 
@@ -31,8 +38,8 @@ ROS 2 Jazzy'ye taşımak. Önce Docker içinde Gazebo + VRX simülasyonunda, son
 | 3 | Mimari belgesi | Bitti |
 | 4 | Mesajlar, ROS'suz çekirdek kütüphane, tekne modeli, simülasyon köprüleri (`sim_bridge`, `fake_perception`) | Bitti (30 Ekim) |
 | 5 | Navigator'ı (eski `nav_worker`) taşımak, eskisiyle döngü döngü aynı olduğunu göstermek | Bitti (1 Kasım) |
-| 6 | RoboBoat simülasyonda: R1 parkur + algılama + harita, R2 navigator'ın RoboBoat beyni, R3 görevler, R4 raporlama, R5 eski kodun düzeltmeleri | R1 ve R2 bitti, sırada R3 |
-| 7 | Tekne: Thor imajı, `fc_bridge`, gerçek `perception`, telemetri, kayıt, ses | Bekliyor |
+| 6 | RoboBoat simülasyonda: R1 parkur + algılama + harita, R2 navigator'ın RoboBoat beyni, R3 görevler, R4 raporlama, R5 eski kodun düzeltmeleri | R1, R2 bitti; R3 (2026 Görev 2) yazıldı; 6 Kasım'dan beri RoboBoat 2027 adımları (§10) |
+| 7 | Tekne: Thor imajı, `fc_bridge`, gerçek `perception`, telemetri, kayıt, ses | Sıradaki iş (21 Aralık: Thor kurulumu başlıyor) |
 | 8 | Deniz denemeleri | Bekliyor |
 
 **Temel ilkeler** (bütün kararların arkasındaki):
@@ -531,3 +538,69 @@ RViz, ölçüm pilotu, kayıt. Ctrl+C hepsini kapatır (harita JSON'u o anda yaz
 - `daily-startup.md`: `usv_nodes` test sayısı 8 → 12.
 - Geri kalanı (günlük rehberin RoboBoat bölümleri, launch seçenekleri, sorun giderme,
   open-items'taki R1–R3 satırları, ARCHITECTURE §15–16) bu adımlarda zaten güncellenmişti.
+
+---
+
+## 10. Kasım–Aralık 2026: RoboBoat 2027 katmanı
+
+6 Kasım'da RoboBoat 2027 Primer'ı çıktı; görevler ve iki tekne değişti. Bu bölüm o tarihten beri
+eklenen kodun haritası. Her adımın kararı, koşuları ve ölçümleri `docs/roboboat-2027.md` §8'de
+(başında 21 Aralık özeti).
+
+### 10.1 Yeni ve değişen dosyalar
+
+| Dosya | Ne yapar |
+|---|---|
+| `usv_core/mission.py` | Görev yöneticisi: plan (`task1, marina, task2`), acil istekle kesme ve geri dönme, HOME, görev/koşu süreleri, iki teknede görev kapısı (`WAIT:<görev>`, `exclusive`, `stagger_s`, `start_after`), rozet isteği, çok yakın kuralı, yol verme (COLREG) |
+| `usv_core/mission_tasks.py` | `rally` (noktaya git, bekle; Task 5 Core), `hold`, HOME (yerinde durma bandı 2 / 4 m) |
+| `usv_core/allocation.py` | GCS'nin hakem görevini hangi tekneye vereceği; rozetler (`BADGES`, `share_badge`: speed / thorough) |
+| `usv_core/boat.py` | Tekne profilleri (`config/boats/azure.yaml`, `marine.yaml`): numara, bilgisayar, yetenekler (`can('water')`) |
+| `usv_core/safe_passage.py`, `safe_passage_task.py`, `side_path.py` | 2027 Task 1: haritadaki ışıklı şamandıralar (ENTRY, EXIT, kırmızı, yeşil, sönük); görev (bul, ENTRY turu, geçiş, EXIT turu); RobotX yan kuralıyla A* planlayıcı ve hakem (`Referee`). `Placer`: kameranın gördüğüne göre haritanın kayması, `SideDrive`: planlı yolu sürmek |
+| `usv_core/marina_model.py`, `marina_task.py` | 2027 Task 3 (marina) Core: haritadan bölmeler, renkler (kamera karelerinden), yanaşma (son metreler kameradan), bekleme, çıkış, açılma |
+| `usv_core/sprint_task.py` | 2027 Task 2 Core: START, lacivertin etrafında tur, süratle çıkış; kamera kayması (`shift`) |
+| `usv_core/roboboat_drive.py` | Hareketler ve yol izleyici (2026'dan); eklenenler: öbür tekneyi engel sayma (`peer_marks`, `peer_points`), bulunan yerleri paylaşma (`found_here`, `peer_found`), görülen ama haritada olmayan nesneler (`seen_objects`) |
+| `usv_core/roboboat_avoid.py` | Görünürlük grafiği üzerinde A* (2026 R3.2c); büyük engel çemberlerinin düğümleri dışarıda (`CHORD_EXTRA_M`, 16 Aralık) |
+| `usv_core/roboboat_navigator.py` | RoboBoat beyni: `mission` ayarına göre dondurulmuş 2026 koşusu (`roboboat_run.py`) ya da görev yöneticisi; öbür teknenin konumu ve hızı (`hear_peer`) |
+| `usv_core/world_map.py` | Harita (2026'dan); eklenenler: beacon ve pencere renkleri zaman penceresinden, D7 kopya birleştirme, D8 GPS kayması düzeltmesi (yalnız 2027 görevinde) |
+| `usv_core/gcs_link.py` | GCS bağlantısı: 2026 JSON protokolü iki hattan (Ubiquiti UDP + RFD seri), kopya ayıklama, numaralı yeniden gönderim, öbür teknenin telemetrisi (`Peers`) |
+| `usv_nodes/telemetry_bridge.py` | Teknenin GCS ucu: komutları navigatörün servislerine çevirir, `task_request` / `task_report`, telemetri iki hattan, öbür tekne `peers` konusunda |
+| `usv_nodes/navigator_io.py` | ROS ↔ beyin; 2027 ayarlarını (`roboboat.*`) `MissionConfig`'e okur |
+| `usv_sim/lights.py`, `robobuoy.py`, `marina.py`, `task1_field.py` | 2027 unsurları: ışıklar (yanıp sönme, zamanlı değişim), RoboBuoy, marina (üç bölme, binalar, pencereler), rastgele Task 1 alanı |
+| `usv_sim/scripts/fake_radio.py` | Sahte RFD (simülasyonda iki tekne aynı kanalda) |
+| `gcs/gcs.py`, `gcs/robocommand/` | GCS (ROS'suz, PySide6; iki tekne paneli, rally ve rozet denemeleri) ve RoboCommand (2026 protokolü, sahte sunucu) |
+
+Mesajlar (`usv_interfaces`): `NavStatus`'a `task_queue`, `tasks_done`, `found`; yeni `TaskRequest`
+(hakem/GCS görevi), `TaskReport` (rapor), `Peer` (öbür tekne), `DetectionArray` / `LandmarkArray`
+(R1). Konular (her teknenin ad alanında): `task_request`, `task_report`, `peers` eklendi.
+
+### 10.2 2027'de veri akışına eklenenler
+
+```
+ RoboCommand ──Ethernet── GCS (gcs.py) ──Ubiquiti UDP + RFD──► telemetry_bridge ─► task_request
+     ▲                      ▲  allocation: hangi tekne                │
+     └── raporlar ──────────┴──────── telemetri, raporlar ◄───────────┤ ◄─ nav_status, task_report
+                                                                       └─► peers (öbür tekne)
+ navigator (RoboBoat, mission: roboboat_2027)
+   görev yöneticisi (mission.py) ← task_request, peers
+     plan: task1 (safe_passage_task) → marina (marina_task) → task2 (sprint_task) → HOME
+     acil: rally / rozet görevleri; kapı: WAIT:<görev> (öbür tekne o görevdeyse 60 s kademe)
+   hareketler (roboboat_drive, side_path, roboboat_avoid) → yol izleyici → karıştırıcı
+```
+
+Teknede değişmeyecek olan: GCS ve RoboCommand kıyıda; teknede `telemetry_bridge` RFD'yi seri
+porttan, Ubiquiti'yi ağdan dinler. Simülasyonda `link:=true` (UDP bu bilgisayarda, RFD yerine
+`fake_radio.py`). İki tekne birbirini GCS'ye giden telemetrinin kopyasından duyar.
+
+### 10.3 Ölçüm ve yeniden oynatma araçları (2027)
+
+| Araç | Ne |
+|---|---|
+| `ws/tools/fleet_report.py` | İki tekne: görev sırası ve süreleri, en yakın mesafe, şamandıra/iskele temasları |
+| `ws/tools/safe_passage_report.py` | Task 1: turlar, yan kuralı, temas (`--boat`) |
+| `ws/tools/marina_report.py` | Marina: hangi bölme, sapma, iskeleye mesafe (`--boat`) |
+| `ws/tools/rally_report.py` | Rally: varış, beklerken noktaya mesafe (`--boat`) |
+| `ws/tools/dev/passage_replay.py`, `passage_sim.py` | Task 1'i kayıttan oynatmak; kaba benzetimde yüzlerce koşu |
+| `ws/tools/dev/task_replay.py` | Marina ve Task 2'yi kayıttan oynatmak; marina renklerinin karelerden okunuşu |
+
+Kayıtlarda navigatörün logu yok; tekne bir anda ne düşündü, yeniden oynatmayla görülür.
+

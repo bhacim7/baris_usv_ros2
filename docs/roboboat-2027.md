@@ -34,7 +34,7 @@ işaretlendi; el kitabı çıkınca gözden geçirilecek.
 **En önemli tarih:** Primer'daki takvimde yarışma öncesi teslimler "Ocak" diye geçiyor
 (belgede "JAN 2026" yazıyor, büyük olasılıkla "Ocak 2027" demek istiyorlar). Proof of
 Readiness videosu da bu teslimlerin içinde olmalı. Yani **gerçek teknenin suda otonom kapı
-geçişini Ocak 2027'ye kadar videoya alması** gerekiyor. Bugünden yaklaşık 2 ay.
+geçişini Ocak 2027'ye kadar videoya alması** gerekiyor (6 Kasım'da yazıldı).
 
 ---
 
@@ -255,8 +255,8 @@ sunucusu.
 - Rozetler büyük olasılıkla iki tekneyle daha kolay toplanıyor.
 
 **Yazılım için anlamı:**
-- **Aynı yazılım iki teknede**, ROS 2'de ayrı isim alanlarında (`/usv1/...`, `/usv2/...`) ya da
-  ayrı domain'lerde. Bizim düğümler buna şimdiden uygun yazılmalı.
+- **Aynı yazılım iki teknede**, ROS 2'de ayrı isim alanlarında (seçilen: `/azure/...`,
+  `/marine/...`, Adım 1). Bizim düğümler buna şimdiden uygun yazılmalı.
 - **Tekneler arası bağlantı:** konum, harita ve görev paylaşımı; kim ne yapacak (görev dağıtımı).
 - **Birbirine çarpmamak:** her tekne diğerini hareketli bir engel olarak görmeli (paylaşılan
   konumla ya da kamerayla).
@@ -330,13 +330,71 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 
 ## 8. Yol haritası (6 Kasım, Barış'la; 14 Kasım'da görev davranışlarıyla güncellendi)
 
-**Zaman çizelgesi:** bugün 1 Aralık 2026 → teslimler (Proof of Readiness videosu) Ocak 2027 →
-yarışma 18 Şubat 2027.
+**Zaman çizelgesi:** teslimler (Proof of Readiness videosu) Ocak 2027 → yarışma 18 Şubat 2027.
 
-**Durum (1 Aralık):** Adım 1–6 bitti: altyapı tamam (iki tekne, parkur, 2027 unsurları,
+### Güncel durum (21 Aralık 2026)
+
+**Sıradaki iş: Faz 7, gerçek tekne.** Barış AGX Thor kurulumuna başlıyor. Faz 7'nin planı henüz
+yapılmadı (aşağıda "Karar (Barış, 14 Kasım)": `fc_bridge`, `perception`, `boat.launch.py`,
+iskele testleri, video). Simülasyon tarafında son durum:
+
+Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili adımda:
+- **Görev yöneticisi** (`usv_core/mission.py`, Adım 6): plan `task1, marina, task2`
+  (`roboboat.plan`), sonra HOME (başladığı yer; 2 m / 4 m yerinde durma bandı). Acil istek o anki
+  görevi kenara koyar; kenara konan görev sonra hafızayla baştan başlar (yapılanı atlar). Bölmedeyken
+  gelen acil istek tekne bölmeden çıkınca başlar. Hakemin istediği, bu koşuda zaten yapılmış görev
+  **sıfırdan** yapılır (`forget`). Görev 360 s, koşu 1200 s sınırı.
+- **Task 1 Safe Passage** (Adım 9; `safe_passage_task.py`, `side_path.py`, `safe_passage.py`):
+  ENTRY etrafında saat yönünde tur, RobotX yan kuralıyla planlanan geçiş, EXIT etrafında ters tur;
+  Core, Advanced, Disruptive. Bilinen sınır: EXIT görülmeden arama alanın ötesine taşabiliyor (el
+  kitabını bekliyor, Adım 11b "Yapılacaklar").
+- **Marina Core** (Adım 10, 11c; `marina_task.py`, `marina_model.py`): bölme renkleri üç bölmeyi
+  birlikte gösteren kamera karelerinden (harita GPS kaymasıyla rengi komşuya geçirebiliyor), son
+  metrelerde bölme kameradan ölçülür, 5 s bekleme, geri çıkış, bölme hattında 12 m açılma. Öbür
+  tekne bölmelerdeyse 10 m'de bekler.
+- **Task 2 Core** (Adım 12; `sprint_task.py`): START = yeşil numaralı RoboBuoy (`indicator_green`,
+  marinanın ve Task 1'in yakınındakiler hariç), lacivert Polyform'un etrafında saat yönünün tersine
+  1,08 tur, START'ın yanından süratle çıkış. Haritanın kayması kameradan ölçülür (`shift`); çıkışın
+  bitiş noktası START'la kayar.
+- **Task 5 Core, rally** (Adım 11, 11c; `mission_tasks.py`): GCS haritasında sağ tık "Judges'
+  rally here..."; noktada 15 s, sonra kaldığı görev. Aynı nokta iki tekneye: ikincisi 5 m ötede.
+- **Rozetler** (Task 5 Advanced/Disruptive yorumumuz; Adım 11c; `allocation.py`): GCS "Judges'
+  task (test)" listesinde üç rozet (her biri task1 + marina; seviyeler yayımlanmadı) ve "Badge
+  mode": **speed** (her görev bir tekneye) ya da **thorough** (her görev iki tekneye). GCS görevleri
+  acil gönderir (`urgent 1`, `p: {badge}`): tekne o anki görevi bırakır.
+- **İki tekne** (Adım 11b, 11c): telemetriyle birbirini duyar (`peers`, ~0,1 s), bulduğu görev
+  yerlerini paylaşır (`found`). `exclusive: [task1, marina, task2]` + `stagger_s` 60 s: ikinci tekne
+  aynı göreve öbürü başlayalı 60 s olunca başlar; en başta Marine, Azure Task 1'e başlayalı 40 s
+  olunca (`start_stagger_s`, `follow:=task1`). Yollar öbür tekneyi 5 m'lik engel sayar (hareket
+  ediyorsa 1,5 s ve 3 s sonraki yerleri de); kesişmede COLREG yol verme (öbürü ≥0,7 m/s hareketliyse);
+  4 m içinde önde ileri itiş yok; öbür tekne 10 m içindeyken sprint yok.
+- **Haberleşme** (Adım 5, 6d): GCS ↔ tekne Ubiquiti (UDP) + RFD aynı anda; raporlar tekne → GCS →
+  RoboCommand (2026 protokolü, sahte sunucu). Simülasyonda `link:=true`.
+
+**Son ölçüm, `thorough_s5` (21 Aralık):** rozet (thorough) ~229 s'de; dört marina da 2. (yeşil)
+bölmede, sapma 0,01–0,16 m; Task 2'ler düz bitti; temas yok, iki tekne en yakın 7,5 m; Azure 493 s,
+Marine 579 s'de evde. Ayrıntı Adım 11c sonunda.
+
+**Açık kalanlar (kod dışı ya da el kitabını bekleyen):**
+- 2027 el kitabı ve RoboCommand 2027 yok (§9; `baris-yapacaklar.md`): EXIT'in nasıl değiştiği,
+  rozet seviyeleri, iki teknenin rozetin farklı görevlerini yapmasının sayılıp sayılmadığı, rozet
+  bir görevin son bacağında gelirse (şimdi görev bırakılıp sonra baştan yapılıyor), Task 2'nin hedef
+  rengi / tur yönü / çıkışı, çadırda RTK.
+- GPS: simülasyonun kayması ±2,5 m, dakikada 2 m'ye kadar; gerçek alıcı ölçülmedi
+  (`open-items.md` 4f). Evde iki teknenin gövde merkezleri 3,3 m'ye kadar yaklaşabiliyor (plan 5 m).
+- Simülasyonda kameralar öbür tekneyi görmüyor (yalnız telsizle biliniyor); ZED taklidi uzak
+  kırmızıyı bazen yakın ölçüyor (hayalet kırmızı).
+- `fleet_report`'un "the message" satırı eski kurala göre (kademeli başlangıçla anlamsız).
+- Hiçbiri teknede denenmedi: Faz 7. Adım 7 (taret), Adım 8 (iki ZED) donanımı bekliyor; su/top
+  isteyen seviyeler (Task 3 Advanced/Disruptive, Task 4) Adım 7'den sonra; pinger hidrofon
+  kararından sonra.
+
+Koşu ve rapor komutları: `docs/daily-startup.md` §6.6. Kayıtları yeniden oynatma:
+`ws/tools/dev/task_replay.py` (marina, Task 2), `passage_replay.py` (Task 1).
+
+**Durum (1 Aralık, tarihçe):** Adım 1–6 bitti: altyapı tamam (iki tekne, parkur, 2027 unsurları,
 haberleşme, RoboCommand, görev yöneticisi, paylaştırma). Adım 9 (Task 1) yazıldı, üç seviyesi de
-Gazebo'da koştu. Kalan görevler (marina, Task 5, Task 2, Task 4) yazılmadı (görev yöneticisi "not
-written yet" deyip atlıyor); `rally`, `hold` ve eve dönüş var.
+Gazebo'da koştu. O gün kalan görevler (marina, Task 5, Task 2, Task 4) yazılmamıştı.
 
 **Karar (Barış, 14 Kasım):** sıradaki iş **görev davranışları, Gazebo'da** (Adım 9–12). Barış'ın
 sınav haftası: boş zamanlarda simülasyonda ilerlenir, gerçek tekne (Faz 7) biraz bekler.
@@ -883,6 +941,10 @@ noktalarla planlanıyor (187 adım) ve ilerleme hedefe kalan mesafeyle ölçül�
 bekçisi tekne giderken geri çekiyordu); 10 s yol çıkmazsa engellerden kaçarak düz gidiş; takılınca
 yeniden başlama. Test: 55 m öteden ipucuyla yanaşma. Task 1 benzetimde birebir aynı.
 
+**Task 1 + marina art arda (`full_s2`, 2 Aralık):** Task 1 161 s (iki tur, yanlış 0, en yakın 1,13 m);
+marinaya 54 m, 65 m'lik yolla durmadan; bölme 2'de 11,3 s, sapma ±0,06 m, temas yok.
+
+Adım 10'un ilk planı (2 Aralık'ta yazıldı):
 - Marinayı bul; bölme göstergelerinden boş (yeşil) bölmeyi seç.
 - Dar bölmeye yanaşma: bölmenin ekseninde yavaş giriş, içeride durma (bölme 1,5 m, tekne
   0,78 m: her yanda ~0,35 m pay), sonra geri çıkış.
@@ -890,9 +952,6 @@ yeniden başlama. Test: 55 m öteden ipucuyla yanaşma. Task 1 benzetimde birebi
 - Advanced (yangın: kırmızı pencereye su) ve Disruptive (ışık dizisi, top) Adım 7'den sonra.
 
 ### Adım 11. Task 5: Dynamic Response, Core (Gazebo)
-
-**Task 1 + marina art arda (`full_s2`, 2 Aralık):** Task 1 161 s (iki tur, yanlış 0, en yakın 1,13 m);
-marinaya 54 m, 65 m'lik yolla durmadan; bölme 2'de 11,3 s, sapma ±0,06 m, temas yok.
 
 **Kararlar (Barış, 2 Aralık):** toplandıktan sonra 15 s bekleyip kaldığı göreve dönsün
 (`roboboat.rally_hold_s`; istek bir süre verirse o); `task5` plandan çıktı (plan `task1, marina,
@@ -918,359 +977,9 @@ kitabında bakılacak (§9).
 - Sürüş tarafı yazılı (`rally`, yerinde durma; 6c). Kalan: Task 1 ya da marina sürerken gelen
   toplanma isteğinde araya girip sonra devam etmenin uçtan uca denenmesi (GCS "Judges' task
   (test)" ile), varış raporu, yerinde durmanın Gazebo'da ölçülmesi (2 m / 4 m bandı tahmin).
+  (14 Aralık yapıldı: Adım 11c, `rally_s3`; noktaya en çok 2,0 m.)
 - Advanced/Disruptive (iki tekne birlikte rozet) 2027 protokolü ve rozet seviyeleri belli olunca.
-
-**Adım 11c, Parça 1 (14 Aralık, Barış: Task 5'e devam, önce Core iki teknede GCS'den):** son
-değişikliklerden (yalnız task1 sırayla, 5 m, marina / Task 2 beklemesi, yer paylaşımı) sonra
-rally'yi iki teknede uçtan uca, GCS arayüzünden denemek. GCS'ye eklendi: haritada sağ tık
-**"Judges' rally here (the GCS picks the boat)"** (tekneyi `allocation` seçer) ve **"Judges' rally
-here, both boats"** (aynı nokta iki tekneye: yol verme kuralı); seçilen nokta haritada kırmızı
-halka. Bakılacaklar: doğru tekne seçiliyor mu, görev bırakılıp noktaya gidiliyor mu, `arrived`
-raporu, kaldığı görevden devam, öbür tekneyle mesafe. Parça 2 (rozet iskeleti, Advanced /
-Disruptive) sonra.
-
-**`rally_s2` (14 Aralık):** Azure task1 100 s, marina 96,6 s (bitmedi), Marine task1 91 s, marinada
-durduruldu; rally denenemedi. **Azure marinadan kıyıya gitti:** bölme 2'ye girerken (152 s) çizgiden
-2,04 m kaydı, geri çıktı (retry); yeniden yaklaşırken kamera bölmeyi görmedi ve yaklaşma hedefi
-tekneyle birlikte kaydı (her an teknenin ~5 m güneydoğusu), Azure onu 30 m kıyıya kadar kovaladı;
-Barış'ın rally'si gelince durdu. Sebep `marina_task`: ölçülen bölme (`self.back`) teknenin o anki
-konumuna göre fark olarak saklanıp her adım teknenin yeni konumuna ekleniyordu; kamera gördükçe
-tazelendiği için yanaşırken görünmüyordu. **Düzeltme:** haritada sabit nokta olarak saklanıyor.
-Kayıt görev koduna yeniden oynatıldı (açık döngü): hedef sabit kaldı, yaklaşma → hizalanma →
-yanaşma. Test: ölçümden sonra tekne kayınca hedef yerinde (düzeltmeden önce kalıyordu). Haritada
-ayrıca marina göstergelerinin bir kopyası (1,7 m, dört onaylı) ve iki komşunun renk değiştirmesi
-vardı (bölme haritada 2,5 m kayık; görev kameradaki yeşile göre düzeltti); ayrıca bakılacak.
-GCS: rally menüsü "Judges' rally here..." altında: GCS seçsin / USV 1 / USV 2 / ikisi; sağ tıkta
-"For USV 2..." (USV 1'inki gibi; ne için kullanılacağını Barış sonra söyleyecek), USV 2'nin hiç
-tanımlanmamış nokta etiketleri (`MISSION_TAGS_2`) eklendi.
-
-**`rally_s3` (14 Aralık), iki tekne, tam plan + 5 rally (GCS haritasından):**
-- **Rally (Task 5 Core) çalıştı.** Azure: 220 s (USV 1 seçildi; Task 2'deyken), 358 s ve 404 s
-  (iki tekneye; Azure HOME'dayken). Marine: 358 s ve 404 s (Task 2'deyken). Varış 11–15 s
-  (10–14 m'den), Azure'un ilki 24 s (27 m). Hepsi 16 s bekledi, noktaya en çok 2,0 m. Sonra kenara
-  konan göreve döndü (task2 ya da HOME). İki tekneye aynı nokta: biri noktada, öbürü 5,4–6,3 m
-  ötede bekledi (yol verme çalıştı). En yakın 4,7 m (434 s, ikisi aynı anda ayrılırken; 5 m
-  hedefin biraz altında, 4 m sınırının üstünde). `arrived` raporu bag'de yok, GCS'de görülmeli.
-- **Task 1:** Azure 99 s, yanlış 0, en yakın 0,81 m. **Marine 133 s, bir yanlış:** green_b'yi
-  sancağına alıp kuzeyinden geçti, sonra döndü ve doğru geçti. Sebep (kayıt yeniden oynatıldı):
-  Marine EXIT'i henüz görmemişti; geçiş, "bakılmamış suya bak" noktasını green_b'nin ötesine
-  (kuzeyine) koydu ve yol red_a'nın batısından dolaşıp green_b'nin yanlış tarafından gitti
-  (green_b'nin rengi 175 s'de biliniyordu; yol tek şamandıranın tarafına bakmıyor, kapı çiftine
-  bakıyor). Azure EXIT'i 74 s'de görmüştü. fleet_s12'deki Azure'un yeşilin solundan geçmesi de
-  aynı sebep olabilir (bakılacak).
-- **Marina:** ikisi de bölme 2, tek denemede; sapma ±0,07 m; Azure güverteye 0,23 m, Marine
-  0,55 m; temas yok. (rally_s2 düzeltmesinden sonra.)
-- **Task 2:** Azure ilk denemede hedefin etrafında 322° dönmüştü, rally kesti; dönünce Task 2
-  baştan (START'tan) başladı (karar: kenara konan görev baştan), 397° (1,1 tur) dönüp çıktı, HOME
-  349 s. Marine START'ın 4 m yanında Azure hedefteyken bekledi (bekleme kuralı çalıştı), sonra iki
-  rally kesti, bitmedi (koşu durduruldu). **Haritada Task 2 ~3 m kayık** (Azure: START ve mavi
-  hedef ~3 m kuzeyde; tekne konumu o anda gerçeğe 1,2 m): tur doğru çizildi ama gerçek mavi
-  şamandıraya gövde merkezinden 0,8 m kadar yaklaştı (temas yok). D8 sınırı (GPS kayarken
-  haritaya giren yer kayık kalır).
-
-**Düzeltmeler (14 Aralık, Barış: "1 ve 2'yi yapıp deneyelim"):**
-- **Task 1, EXIT uzakta görülünce:** yeniden oynatınca planlanan yollarda yanlış geçiş yoktu;
-  asıl sebep Marine'in EXIT'i 151 s'de 17,5 m'den, 175 s'de yine ~17 m'den görmesi (65 kutu),
-  ama haritanın yalnız 12 m içini alması: EXIT 189 s'ye kadar haritada yoktu ve tekne arama
-  noktasına (green_b'nin ötesi) gitti, dönerken green_b'yi yanlış yanda abeam geçti. Şimdi:
-  12 m'den (FAR_M 11) uzakta ENTRY olmayan bir mavi ışık 3 karede görülünce EXIT orada aranır
-  (yol kuralla planlanır; yaklaşınca harita alır). Yoksa öbür teknenin EXIT'i: EXIT turuna
-  başlayan tekne yerini `found['task1_exit']` ile paylaşır. Varıp EXIT yoksa o nokta bırakılır.
-  Kayıt yeniden oynatıldı: Marine 151,2 s'de EXIT'e yöneldi. Testler: uzak kameralı dünya
-  (Primer + iki rastgele alan), ENTRY / yakın kutu / varınca bırakma / öbür teknenin EXIT'i.
-- **Task 2, harita kayıkken:** kamera START'ın ve hedefin kutularını haritadaki yerlerinin
-  CAMERA_M (6 m) içinde gördükçe alanın kayması (`shift`) ölçülür; START, hedef, tur ve
-  alanın şamandıraları ona göre. Test: harita (-1, +3) m kayık; eski kod maviye çarpıyordu
-  (-0,18 m), yenisi gerçek hedefin etrafında, temas yok. Sırada `rally_s4`.
-
-**`rally_s4` (14 Aralık), iki tekne, tam plan, sonunda bir rally:** iki tekne de bütün planı
-bitirdi, temas yok.
-- **Task 1:** Marine 86 s, yanlış 0, transit 36 s (rally_s3'te 78 s); Azure'un EXIT'ini 100 s'de
-  duymuştu (`task1_exit`). Azure 118,5 s, yanlış 0, ama **yeni bir hata:** ENTRY'yi bulurken
-  uzaktan gördüğü mavi ışığı (ENTRY'nin kendisi) uzak EXIT sandı; turdan sonra hedef ENTRY'nin
-  üstü oldu, 28 s yol bulamadı, sonra DriveTo ile ENTRY'ye doğru (en yakın 1,67 m). Düzeltildi:
-  uzak ışık yalnız transit'te toplanır, ENTRY'ye ENTRY_M yakın olan hiç alınmaz. Kayıt yeniden
-  oynatıldı (hedef normal arama noktası); test (ENTRY 19 m'den görülerek başlanır; eski kod
-  `no_way`).
-- **Marina:** ikisi de bölme 2, tek denemede; sapma ±0,10 m; güverteye 0,10 / 0,11 m.
-- **Task 2:** ikisi de bitirdi: gerçek mavinin etrafında 380° / 373°; sprint 57,5 s / 60,1 s;
-  Marine START'ta Azure'u beklemedi (Azure 266 s'de çıkmıştı). Kamera kayması 1,2 / 1,7 m
-  ölçüldü (bu koşuda harita az kayıktı; 3 m'lik durum testte).
-- **Rally:** sonda iki tekneye; Azure 20 m'den 18 s'de, Marine 15 m'den 10 s'de vardı; en yakın
-  5,4 m; koşu beklerken bitti.
-
-**`rally_s5` (15 Aralık), iki tekne, tam plan, `seed:=7` (yalnız sensör gürültüsü; yerleşim
-aynı):** iki tekne de bütün planı bitirdi, temas yok, en yakın 8,6 m.
-- **Task 1:** Azure 84,5 s, Marine 86,9 s, yanlış 0, en yakın 0,83 m. ENTRY'yi EXIT sanma
-  düzeltmesi tuttu: Azure turdan sonra takılmadı (transit 34 → 65 s). Yeniden oynatma: Azure
-  EXIT'i 51,8 s'de uzaktan gördü; Marine ENTRY'yi Azure'un bildirdiği yerde aradı, transit'e
-  Azure'un EXIT'iyle başladı, 141 s'de uzaktan kendisi de gördü.
-- **Marina:** ikisi de bölme 2, tek denemede; sapma ±0,08 m; temas yok.
-- **Task 2:** Azure sprint 58,6 s, Marine 88,5 s'lik görev; Marine START'ı Azure'un bildirdiği
-  yerde aradı. **Kamera kayması:** Azure 1,2 m, Marine 2,9 m (rally_s3'teki 3 m'ye yakın).
-  Tur aşamasında gerçek mavinin etrafında 417° / 411°; Marine'in turu kayma o sırada
-  oturduğu için yumurta biçimli (gerçek maviye 1,4–4,4 m, anten). Düzeltme sahada çalıştı.
-- Rally bu koşuda atılmadı. Sırada Parça 2 (rozet iskeleti).
-
-**Adım 11c, Parça 2: rozet iskeleti (15 Aralık).** Kararlar (Barış): rozetin görevleri **önce**,
-planın geri kalanı sonra; iki mod GCS'den seçilir: **speed** (öncelikli; her görev bir tekneye,
-ikisi aynı anda) ve **thorough** (her görev iki tekneye; "iki tekne birlikte" her teknenin
-yapması demekse diye). Disruptive'in yorumu bana bırakıldı: istek tekneler başka görevlerdeyken
-gelir, aynı mekanizma.
-- `allocation.py`: `BADGES` (üç rozet; her biri task1 + marina; Task 5 isteğe cevabın kendisi,
-  paylaştırılmaz; seviyeler boş, yayımlanınca), `share_badge(badge, boats, mode)`. Speed: o
-  görevi şu an yapan tekne onu tutar, kalanlar `allocate` ile. `WAIT_PEER` boşta sayılır.
-- `mission.py`: hakemin (`robocommand`) isteği bekleyen tekneyi başlatır (Advanced: Marine Azure'un
-  Task 1'ini beklemeden marinaya); şu an yapılan görev istenirse "yapılıyor" sayılır, ikinci kez
-  yapılmaz; istenen görev plandan da çıkar (iki kez yapılmaz).
-- GCS: "Judges' task (test)" listesinde üç rozet; "Badge mode" (speed / thorough). Görevler acil
-  değil (`urgent 0`, `src robocommand`).
-- Testler: allocation (Advanced, Disruptive, thorough, reddedilenler), mission (önce rozet, plandan
-  çıkma, yapılanın sayılması, bekleyenin başlaması). Sırada Gazebo: `badge_s1` (Advanced),
-  `badge_s2` (Disruptive).
-- Açık (el kitabı): iki tekne farklı görevleri yapınca rozet sayılıyor mu; rozet için daha önce
-  aynı koşuda yapılmış görev sayılıyor mu (şimdilik yeniden yapılıyor).
-
-**`badge_s1` (15 Aralık), Advanced, speed, `badge:assessment` koşu başında:** paylaştırma doğru:
-Task 1 Azure'da kaldı, Marine beklemeyi bırakıp 21,9 s'de marinaya gitti (bölme, 77 s), sonra
-Task 1 ve Task 2. Azure Task 1'den sonra kendi planındaki marinayı da yaptı ("rozet önce, plan
-sonra": benim "Azure marinayı atlar" beklentim yanlıştı). Üç sorun, üçü de düzeltildi:
-- **Marine Task 2'nin START'ına dokundu (56 s, 1,1 s):** marina görevi `indicator` landmark'larını
-  (marina göstergesi yanlış okunursa diye) marinanın işareti sayıp yoldan çıkarıyordu; START da
-  bir `indicator_green`. Şimdi `indicator` yalnız marinanın `just` / pencerelerinin 3 m
-  yakınındaysa marinanın (`OWN_M`); başka yerde engel. Test (eski kod kalıyor).
-- **Marine Task 1'e marinadan başlayınca 29 s kıpırdamadı:** ENTRY 80 m uzakta, tek arama
-  bitmedi (`no_way`), sonra DriveTo. Task 1 de uzak hedefleri 20 m'lik ayaklarla planlıyor
-  (`LEG_M`, Task 2 ve marina gibi). Yeniden oynatma: yol 3–4 s'de bulundu.
-- **İki tekne 2,1 m (142 s):** o DriveTo, marinanın boşalmasını bekleyen Azure'un yanından geçti
-  (DriveTo öbür tekneden ~2 m duruyordu). DriveTo önce 5 m (`PEER_WIDE_M`, yolların 5 m'si),
-  yer yoksa eskisi gibi.
-Task 5 Advanced mı: mekanizma bizim yorumumuzla Advanced (koşu başında rozet isteği, iki tekne
-bölüşerek); ama istek RoboCommand'dan değil GCS test düğmesinden geldi (protokol yok), rozet
-seviyeleri ve bölüşmenin sayılıp sayılmadığı belli değil.
-
-**`badge_s2` (15 Aralık), Advanced tekrar:** üç düzeltme tuttu: Marine 6,9 s'de marinaya, START'a
-dokunmadan; Task 1'e marinadan hemen yola çıktı (ENTRY'ye 84 s); en yakın 7,6 m; temas yok.
-Azure: Task 1 (yanlış 0), marina (bölme 2), Task 2, HOME. Marine Azure'un Task 1'ini 19 s bekledi
-(Task 1 sırayla). Koşu Marine Task 2'deyken durduruldu.
-- **Task 1'de farklı yollar:** Azure güneyden başladı, EXIT'i bilmiyordu, alanın batısından
-  aradı, 69,9 s'de uzaktan gördü (yeşil_a, kırmızı_b, kırmızı_a, yeşil_b). Marine marinadan
-  (kuzeydoğudan) gelirken EXIT'i görüp haritaya almıştı (35 görüş); ENTRY turundan sonra
-  doğrudan EXIT'e en kısa kurala uygun yoldan gitti (kırmızı_c, yeşil_c). Sorun değil.
-- **Marine'in EXIT turu gerçekte tam değil:** tekne kendi hesabıyla 392° döndü, ama gerçek
-  EXIT'in etrafında 343°; turun merkezi gerçek EXIT'ten 2,2 m kayık, gerçek EXIT'e 2,8–7,4 m.
-  Rapor bu yüzden turu "NO" saydı ve tur sırasında green_b / green_c'nin abeam geçişlerini
-  yanlış saydı (transit değil, turun içinde). Haritada EXIT'in iki kopyası vardı (biri 2,8 m
-  doğuda); GPS o sırada gerçeğe 0,7–1,8 m. Barış'a soruldu: EXIT turunu biraz uzatmak (ucuz)
-  ya da turun merkezini kameraya göre tutmayı incelemek. **Karar (Barış, 15 Aralık): şimdilik
-  sorun değil, düzeltilmeyecek.**
-- **GCS ekrana sığmıyordu:** ekran 2560×1600, ölçek %200 (Xft.dpi 192): Qt'ye göre 2048 px
-  genişlik; GCS'nin en az genişliği 2101 px'ti (rozet adları açılır listeyi 310 px yaptı).
-  Liste kısa adlarla ve 16 karakterle sınırlandı (başlık ipucunda), sistem günlüğü en az 240 px:
-  1889 px.
-
-**`badge_s3` (15 Aralık), Disruptive, speed, rozet ~182–229 s arası (Azure Task 2'de, Marine
-marinada):** paylaştırma kurala uygun: marina onu yapan Marine'de kaldı, Task 1 Azure'a gitti
-(işi az olan). Azure Task 2'den sonra Task 1'i yeniden yaptı (40,5 s), sonra HOME; Marine marina →
-Task 2 → HOME. Temas yok. Bulgular (Barış: şimdilik düzeltme yok, sonra):
-- **En ciddi: 221,7 s'de iki tekne 1,4 m (gövde merkezleri).** Azure Task 2'nin çıkışında sprint
-  hızıyla doğu-güneydoğuya, Marine marinaya kuzey-kuzeydoğuya; yolları (-212,5, 859,5)'te kesişti.
-  İki tekne birbirini 12 Hz'de duyuyordu (bağlantı sorunu değil). Sebep: yollar öbür tekneyi o anki
-  yerinde duran bir engel sayıyor (5 m), hareketini öngörmüyor; kesişen yollarda kimin yol
-  vereceği kuralı yok; sprint hızında 4 m'lik son çare (`_mind_peers`) geç kalıyor. Düşünülecek:
-  öbür teknenin birkaç saniye sonraki yeri (yön + hız), kesişmede yol verme (COLREG: öbürünü
-  sancağında gören verir), öbür tekne ~10 m içindeyken sprint yok.
-- **Rozet için yeniden yapılan Task 1 eksik:** hafızada `entry_circled` olduğu için Azure ENTRY
-  turunu atlayıp doğrudan transit + EXIT yaptı (kenara konan görev kuralı). Rozet için Task 1
-  baştan (ENTRY dahil) yapılmalı mı: el kitabı.
-- `fleet_report`'un "the message" satırı Task 1 iki kez yapılınca sonuncusunu alıyor (rapor kusuru).
-
-**Kesişme düzeltmesi (16 Aralık, Barış: "devam edelim"):** üç katman:
-- **Öngörü:** navigator öbür teknenin hızını art arda konumlarından hesaplıyor (`hear_peer`:
-  0,5 s aralıklı, yumuşatılmış; 3 s duyulmazsa sıfırdan). Yollar ve DriveTo öbür tekneyi şimdiki
-  yerinde ve hareket ediyorsa (≥0,3 m/s) 1,5 s ile 3 s sonraki yerlerinde de 5 m'lik engel sayıyor
-  (`peer_points`).
-- **Yol verme (COLREG 15):** iki tekne 6 s içinde 4 m'den yakına gelecekse (15 m içinde), öbürünü
-  sancağında (pruvadan 0–112,5°) gören tekne ileri itişi keser; öbürü devam eder (`_give_way`,
-  olay `give_way`).
-- **Sprint:** öbür tekne 10 m içindeyken Task 2'de sprint yok (`PEER_SLOW_M`).
-badge_s3 kaydıyla yeniden hesaplandı: Azure (Marine sancağında) 213 s'de, aralarında 15 m varken
-yol vermeye başlayacaktı; Marine devam edecekti. Testler: yol verme (sancak / iskele / önden
-geçen / uzaklaşan / uzak), hız tahmini, ileri engeller.
-
-**badge_s4 (16 Aralık, Disruptive tekrar):** temas yok, en yakın 7,1 m (kesişme yaşanmadı).
-- Marine Task 1'den sonra marinanın başında 15 s durdu: marinaya ilk 20 m'lik ara noktası Task 2'nin
-  START'ında bekleyen Azure'un 5 m'lik alanına düştü, yol bulunamadı; Azure ayrılınca yola çıktı.
-  Düzeltme: ara noktanın ucu öbür teknenin alanının 0,5 m dışına kaydırılır (`leg_clear`). Kayıtla
-  yeniden oynatıldı: yol 183,1 s'de hemen bulunuyor.
-- Azure rozet için Task 1'i yine yalnız EXIT turuyla yaptı (hafızada ENTRY turu atıldı). Karar
-  (Barış): hakemin istediği, bu koşuda zaten yapılmış görev **sıfırdan** yapılır (`task_from_scratch`;
-  Task 1 `forget`: ENTRY'nin yeri yalnız ilk bakılacak yer olarak kalır). Kenara konup geri dönülen
-  görevde "yapılanı atla" aynen kalıyor.
-- Disruptive'de anında geçiş (Barış: "görevin isteri neyse o"; Task 5: beklenmedik isteğe
-  **anında** cevap): GCS rozet görevlerini acil gönderir (`urgent 1`, `p: {badge}`). Tekne o anki
-  görevi kenara koyar, rozetin görevlerini gönderildiği sırayla yapar, sonra kenara konanı
-  (baştan, hafızayla) ve planın kalanını. Rozetteki bir görevi zaten yapıyorsa o devam eder,
-  sayılır (`merged_badge`); rozetin sonraki görevi onun arkasına girer (`_badge_on`,
-  `_queue_urgent`). Rally (Core) eskisi gibi.
-
-**badge_s5 (16 Aralık, Disruptive, anında geçiş):** rozet istenildiği gibi çalıştı: Azure Task 2'yi
-222,4 s'de hemen bıraktı, Task 1'i ENTRY turu, geçiş ve EXIT turuyla sıfırdan yaptı (117 s), Task 2'ye
-dönüp bitirdi, eve döndü; Marine marinayı bölmeden bitirdi (sayıldı), Task 2, ev. Marine Task 1'den
-marinaya beklemeden geçti (`leg_clear` çalıştı). Sorunlar:
-- **Başlangıçta yol verme (hata):** öbür teknenin ilk konumu boş (0, 0) geldi, hızı milyonlarca m/s
-  hesaplandı ve yavaş söndü (11 s'de hâlâ 15 m/s). Azure, yanında 3,3 m'de duran Marine'e 0,7–14 s
-  "yol verdi", yerinde döndü (~12 s kayıp); ileri engel noktaları da onlarca metre öteye düştü.
-- **Evde yol verme (hata):** Azure eve gelirken evde duran Marine (hız gürültüsü 0,1–0,3 m/s, pruvanın
-  8–60° sağı) için 440–459 s'de defalarca dur-kalk; en yakın 4,2 m. Duran tekne yol verme kuralına
-  girmemeli (kesişme hareket halindeki iki tekne için).
-- **Task 2'de temas (Azure, 400,4 s, 0,9 s, sarı):** dönüşte sprint hızında; sarı Azure'un haritasında
-  gerçek yerinden 1,2 m kayık, yol haritadakinden ~1,6–1,8 m geçti, gerçeğine 0,5 m. Kayma ölçümü
-  (`shift`) kenara konup yeniden başlayan Task 2'de uygulanmış mı, bakılacak.
-
-**badge_s5 düzeltmeleri (16 Aralık, Barış: "devam edelim"):**
-- Öbür teknenin konumu: (0, 0) / NaN konum alınmıyor (son bilinen kalır; hiç yoksa `xy` None),
-  5 m/s'den hızlı sıçrama hız sayılmıyor (`_real_fix`, `PEER_MAX_MPS`).
-- Yol verme yalnız öbür tekne ≥0,7 m/s ile gidiyorsa (`GIVE_WAY_MOVING_MPS`; duranın gürültüsü
-  0,5 m/s'ye kadar). Kayıtla: badge_s5'te başta ve evde yol verme kalmadı; badge_s3'teki gerçek
-  kesişme yine 213 s'de yakalanıyor.
-- Task 2 teması: `shift` uygulanmıştı (sarı haritada 1,2 m kayık kaldı). Kamera sarıyı gerçek yerinde
-  gördü (görülen nesne işaretleri), ama yeni yolun araması bitmedi (397,2 s'de başladı; seviye 0 ve 1
-  tükendi, seviye 2'de 80 bin genişlemede, ~200 döngü). Tekne sprintte eski yolla gidip köşeyi sarıya
-  doğru 1,4 m kesti. Düzeltme: yeni yol 1 s'den uzun aranıyorsa sprint yok (`SEARCH_SLOW_S`,
-  `SideDrive.searching_s`). Kayıtla: yalnız bu dönüşte (359–364, 398–405 s) devreye giriyor; diğer
-  altı Task 2 koşusunda hiç.
-
-**badge_s6 (16 Aralık):** temas yok; başta yol verme yok (Azure 10,4 s'de ayrıldı, önce 21,7 s); rozet
-badge_s5'teki gibi doğru. Azure'un yeniden başlayan Task 2'sinde uzun arama kuralı yine aynı yerlerde
-devreye girdi (357–369, 394–400 s), bu sefer sarıya temas yok. Marine eve dönerken Task 2'ye sprintle
-giden Azure'a (sancağında, 1,45 m/s) 342 s'de yol verdi: kural doğru yerde.
-- **Evde 1,9 m (hull merkezleri):** Azure eve dönerken evinde duran Marine'in yanından geçti. Evler
-  6 m aralıklı, Azure'un evi Marine'e 5,2 m. Sebep yol planlayıcısında: her çemberin etrafına 8
-  düğüm konuyor, büyük (5 m) çemberde ardışık düğümler arası çizgi çemberin 0,4 m içinden geçiyor;
-  5 m'lik dolaşma hiç bulunamıyor, DriveTo 2,6 m'ye düşüyordu (yol ~2,7 m). Düzeltme
-  (`roboboat_avoid`): düğümler çizgi de dışarıda kalacak kadar dışarıda (`CHORD_EXTRA_M`; ~3 m'den
-  küçük engellerde değişiklik yok). Kayıtla: planlanan yolun Marine'e ortancası 3,0 → 5,0 m.
-
-**badge_s7 (16 Aralık; Barış: bugün kod değişikliği yok, yalnız inceleme):** temas yok; başta ve
-evde yol verme yok; eve dönüşte en yakın 4,7 m (önce 1,9; büyük çember düzeltmesi çalıştı: Azure
-Marine'in batısından 5 m'yi koruyarak geçti). Rozet doğru (198,7 s'de geldi; Azure Task 2'yi bıraktı,
-Task 1'i sıfırdan 122,7 s, Task 2'ye döndü). Bulgu (sonra düzeltilecek):
-- **Azure yeniden başlayan Task 2'nin başında 16 s durdu (324–340 s).** Yol araması 6,7 s sürdü
-  (80 bin genişleme, ~200 döngü): tekne, az önce turunu attığı EXIT ışığının 1,3 m yanında
-  başlıyordu; 1,6 m'lik seviye 0 ve 1'de başlangıç engelin içinde, ikisi de tükenene kadar arandı,
-  seviye 2 (1,2 m) buldu. Ayrıca hedef (START'ın yanı) Marine'in 5 m'lik alanındaydı (Marine Task 2
-  dönüşünde START'taydı); Marine 340 s'de uzaklaşınca Azure yola çıktı. badge_s5/s6'daki uzun
-  aramalar da büyük olasılıkla aynı aileden. Öneri: başlangıç bir seviyenin engelinin içindeyse o
-  seviye beklenmeden geçilsin, ya da engelden uzaklaşan adımlara izin verilsin.
-
-**Uzun aramaların düzeltmesi (17 Aralık, Barış: "devam edelim"):** sebep başlangıç değil (engelden
-uzaklaşan adımlara zaten izin var), **hedef**: badge_s5–s7'deki altı uzun aramanın altısında hedef
-bir engelin alanına 1 m'den (`GOAL_M`, varış) derin gömülüydü, o seviyede varılamıyordu ve 40 bin
-genişlemeye kadar arandı (hedefin haritadaki ikinci kopyası, START'ın kopyaları, öbür teknenin 5 m'i).
-`side_path.Search`: hedef bir alana 0,5 m'den derinse alanın kenarına çekilir (`_reachable`,
-`GOAL_DEEP_M`); hedefin 1 m çevresinde hiç boş yer yoksa o seviye hemen bırakılır (`_room_at`,
-`unreachable`). Kayıtla: badge_s5/s6/s7'nin yeniden başlayan Task 2'lerinde 5 döngüden uzun arama
-kalmadı, sprint hiç kesilmiyor (önce 116–474 döngü). Testler: derin hedef seviye 0'da ~4 bin
-genişlemede (önce seviye 2, 57 923), yer olmayan hedef hemen bırakılıyor.
-
-**badge_s8 (17 Aralık):** temas yok. Uzun arama düzeltmesi çalıştı: üç Task 2'de de (Azure ilk,
-Azure yeniden, Marine) uzun arama ve sprint kesintisi yok; Azure'un yeniden başlayan Task 2'si 60,5 s
-(s7: 91,5, s5: 75). Task 1 ve marina süreleri öncekiler gibi (Azure 94,5 / 57,2; Marine 85,4 / 57,5;
-rozet Task 1'i 126,9 s). Başta ve evde yanlış yol verme yok. Gözlemler (düzeltme yok, konuşulacak):
-- **Evde 3,3 m (hull merkezleri):** Azure'un planı Marine'den 5 m'yi korudu (anten-anten, GPS
-  çerçevesinde 4,7–5,2 m); gerçek 3,3 m: iki teknenin GPS hatası (~1 m) ve antenle gövde merkezi
-  farkı. Marine evinin 2,8 m kuzeyinde, Azure'un geliş yoluna yakın durdu (tutma bandı 2 m / 4 m).
-- **Rozet Task 2'nin son bacağında geldi (235 s, `out` 219 s'de başlamıştı):** anında geçiş
-  kuralıyla Task 2 bitmesine ~15 s kala bırakıldı ve sonra baştan yapıldı (60,5 s). Seçenek: son
-  bacaktaki görev bitirilsin (el kitabının "anında" yorumuna bağlı).
-- Marine başta (29,7–32 s) beklerken (WAIT_PEER, hız 0) Azure'a "yol verdi": zararsız (zaten ileri
-  itiş yok), yalnız log gürültüsü.
-
-**thorough_s1 (17 Aralık, ilk thorough denemesi, Disruptive sahne):** temas yok; ama rozet eksik:
-- **Azure'un rozet marinası yapılmadı:** Task 1'den (sıfırdan, 149,7 s) sonra marina başladı ve aynı
-  adımda bitti: hafızadaki `marina_docked` ("yanaştıktan sonra kenara konan marina bir daha
-  yapılmaz", fleet_s1 kuralı). Sıfırdan yapma (`forget`) yalnız Task 1'de yazılmıştı.
-- **Marine'in marinası 4,8 s sonra bölündü:** GCS rozetin görevlerini rozetteki sırayla gönderiyor
-  (Task 1, marina); Marine'e önce Task 1 gitti ve marinayı kenara koydurdu; marina sonra gelince
-  "yapılıyor" sayılamadı. Speed'de sorun yoktu (her tekneye çoğunlukla bir görev).
-- **Marine 151 s Task 1'i bekledi (`WAIT:task1`) ve bunu EXIT'in 6 m yanında yaptı:** kenara konan
-  marinaya henüz çıkmıştı; beklerken olduğu yerde duruyor. Azure'un EXIT turu ona 3,0 m'ye kadar
-  yaklaştı (322 s); Azure'un uzun Task 1'i büyük olasılıkla bundan (kesinleştirilmedi).
-- Toplam: Marine 581 s'de evde (speed'de ~320–340 s).
-Öneriler: marinaya da `forget` (hakem isteyince sıfırdan; yeri ipucu kalır); GCS her tekneye önce o an
-yaptığı görevi göndersin; ayrıcalıklı görev beklenirken o görevin bilinen yerlerinden (ENTRY/EXIT)
-uzakta beklensin.
-
-**Kademeli başlangıç ve thorough düzeltmeleri (17 Aralık, Barış):** "Task 1 bekleme olayı Task 1
-bitene kadar olmasın, en baştaki bekleme dahil; Azure başladıktan 1 dakika sonra Marine de
-başlasın; ayarlanabilir; tüm görevler için; ikisi de yapabiliyorsa yapsın, kaçınma zaten var."
-- `roboboat.stagger_s` (navigator.yaml 60 s; 0 = eskisi gibi bitene kadar): `exclusive` görevlerde
-  (artık task1, marina, task2) öbür tekne göreve başlayalı `stagger_s` olunca başlanır; aynı anda
-  gelinirse küçük numara önce (claim aynı). `start_after` da öyle: Marine, Azure Task 1'e başlayalı
-  60 s olunca çıkar (`MissionManager.heard`). Navigator öbür teknenin göreve ne zamandır başladığını
-  tutar (`task_since`, ctx.peers `task_s`).
-- Marina `forget`: hakem isteyince sıfırdan (`marina_docked` silinir, yanaştığı yer ilk bakılacak
-  yer).
-- `share_badge`: her tekneye önce o an yaptığı rozet görevi (`_on_it_first`), o görev bölünmez ve
-  sayılır.
-- Bekleme yeri düzeltmesi yazılmadı: bekleme artık en çok 60 s.
-
-**thorough_s2 (17 Aralık):** rozet gelmedi (görev sıraları planla aynı), yani kademeli başlangıcın
-ilk koşusu. Temas yok, en yakın 5,5 m (evde). Marine 62,1 s'de çıktı (Azure Task 1'e 2,0 s'de
-başladı: 60 s kuralı); 63,6–90,5 s iki tekne birlikte Task 1'de, en yakın 18,6 m. Azure marinadan
-148,5 s'de çıktı, Marine 151,5 s'de geldi (yalnız 1,5 s claim). 212–239 s ikisi birlikte Task 2'de,
-en yakın 5,8 m (235 s, Azure dönüşte, Marine başta). Görevlerde yol verme yok; evde Marine 1 s yol
-verdi (344 s). Azure 239 s, Marine 304 s'de evde (önce Marine ~96–103 s bekliyordu). `fleet_report`'un
-"the message" satırı eski kurala göre (Marine, Azure bitirdikten sonra): artık anlamsız (-28,4 s).
-Rozetli thorough sahnesi hâlâ denenmedi.
-
-**thorough_s3 (20 Aralık, rozetli thorough):** temas yok, en yakın 4,9 m (174 s, Azure Task 2'ye
-giderken Marine marinada). Rozet 213,7 s'de: Azure Task 2'nin `circle`'ında, Marine marinanın
-sonunda. Çalışanlar: sıra düzeltmesi (Marine'in marinası bölünmedi, rozete sayıldı, 214,5 s'de
-bitti); Azure Task 1'i sıfırdan (134,8 s); kademeli kural (Marine Task 1'i Azure başlayalı 60 s
-olunca, 275 s; 275–350 s ikisi birlikte Task 1'de); marina `forget` (marina `find`'dan başladı).
-Marine 491,5 s'de evde (thorough_s1: 581). Sorunlar (düzeltme "devam edelim"i bekliyor):
-- **Azure'un rozet marinası yine yapılmadı, sebep başka:** marina baştan başladı ama "no free bay":
-  Azure'un haritasında bölme 3 (tek yeşil) dolu görünüyordu. Doldurduğu şey bir `circle`
-  (VESSEL_SHAPES) işareti: Azure ilk marinasında (134 s) Marine'in şekil levhasını bölmenin önünde
-  görmüş, işaret Marine gittikten sonra da haritada kaldı. Öneri: bölmedeki tekne işareti ancak
-  yakın zamanda görüldüyse ya da bilinen öbür teknemiz oradaysa "dolu" saysın; eskiyse gidip baksın.
-- **Azure'un ikinci Task 2'si dönüşte START çevresinde 43 s dolandı (423–466 s):** dönüşün bitiş
-  noktası (`out_xy`) dönüş başlarken (405 s) START'a göre bir kez sabitleniyor; sonra kamera kayması
-  (`shift`) START'ı 3,9 m doğuya taşıdı (diğer Task 2'lerde 1,7–1,9 m) ve START sabit bitiş
-  noktasının üstüne geldi; hedef START'ın alanının içinde kaldı, tekne onun etrafında dolandı.
-  Öneri: bitiş noktası START ile birlikte kaysın (tarafı sabit kalsın); kaymaya bir sınır.
-- Azure ve Marine Task 1'i birlikte yaparken (75 s) ikisinin Task 1'i de tek başına yaptıklarından
-  uzun (134,8 / 148,7 s); ayrıca bakılmadı.
-
-**thorough_s3 düzeltmeleri (20 Aralık, Barış: "devam edelim", baştaki bekleme 40 s):**
-- Marina: haritanın son görülme zamanına göre `VESSEL_FRESH_S` (15 s) görülmemiş tekne işareti bölmeyi
-  doldurmaz (`_landmarks`); bölmeye giderken (approach/align) bölmede tekne görülürse yeniden seçilir
-  (`_taken`). Kayıtla: Azure 351 s'de bölme 3'ü seçip yanaşmaya başlıyor (önce "no free bay").
-- Task 2: dönüşün bitiş noktası START'a göre tutulur ve START'la kayar (`out_rel`; tarafı dönüş
-  başında sabit). Kayıtla: dönüş 428,5 s'de bitiyor (önce 466).
-- `roboboat.start_stagger_s` 40 s: Marine, Azure Task 1'e başlayalı 40 s olunca çıkar ve ilk görevinin
-  kapısı da 40 s'yi kullanır; görevler arası `stagger_s` 60 s kalır.
-
-**thorough_s4 (20 Aralık; rozet ~221 s, Azure Task 2 dönüşünde, Marine marinayı yeni bitirmiş):**
-- Çalışanlar: Marine 42,1 s'de çıktı, kapıda beklemedi; rozet görevleri sırayla, 60 s arayla; Azure'un
-  rozet marinası 2. (yeşil) bölmede; Task 2 dönüşü START'la kayarak düz bitti (kayma 5 m'ye kadar);
-  temas yok, en yakın 4,5 m.
-- Sorun: Marine'in rozet marinası "no free bay" (434 s): haritasında üç bölme kırmızı. Neden: Gazebo'nun
-  GPS hatası gezinir (±2,5 m, dakikada 2 m'ye kadar); Marine marinasından sonra 60 s bölmelerin 4 m
-  önünde bekledi, hatası 2,1 m (bir bölme aralığı) değişti; tespitler komşu bölmenin işaretine
-  katıldı (`merge_radius_m` 1,5) ve renk (son 15 görüş) komşuya geçti. thorough_s3'te de aynısı
-  (Azure'un haritasında 160 s'de yeşil 3. bölmede). **thorough_s3 teşhisi yanlıştı:** teknelerde şekil
-  yok, daire 3. bölmede bağlı sarı teknenin; `VESSEL_FRESH_S` o tekneyi 15 s sonra yok sayıp dolu
-  bölmeyi boş gösteriyordu (s3 tekrar oynatmasında Azure dolu 3. bölmeyi seçmişti).
-- Düzeltmeler (Barış: "düzeltmelerin hepsini yapalım"): `VESSEL_FRESH_S` geri alındı (`_taken` kaldı,
-  kırmızı görülen bölmede de yeniden seçer); bölme renkleri üç bölmeyi birlikte gösteren karelerden,
-  sıraya göre okunur (`_frame_row`, son 15 okuma; bir karede GPS hatası hepsinde aynı); renkler
-  okunmadan bölme seçilmez (en çok `SCAN_S` bakar, sonra haritanınki); yanaşmadan sonra `clear`:
-  bölme hattında 12 m dışarı, bekleyecek tekne orada bekler. Kayıtla: kareler hiç yanlış okumadı;
-  Marine 220–290 s haritası "kırmızı, kırmızı, kırmızı" iken kareler "kırmızı, yeşil, kırmızı".
-- Bakılmadı: rozetten sonraki Task 1 ikisinde de 146 s (ilk turda 117–118 s).
+  (Bizim yorumumuzla rozet iskeleti yazıldı: Adım 11c, Parça 2 ve sonrası.)
 
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
@@ -1844,12 +1553,398 @@ yanlış sınıfı ve derinlik hatasını modelleyip **aynı sınıf adlarıyla*
 kendi kodu. Bu yüzden sim sınıf listesi (`usv_core/classes.py ROBOBOAT`) veri setinin etiketleriyle
 aynı olmalı.
 
+### Adım 11c. Task 5 iki teknede: rally, rozetler, kesişme, kademeli başlangıç (Gazebo)
+
+Numara Task 5'e ait (11, 11b'nin devamı); zamanca Adım 12'den (Task 2) sonra yapıldı, 14–21
+Aralık. Parça 1 rally'yi iki teknede GCS'den, Parça 2 rozetler; sonra koşu koşu bulgular ve
+düzeltmeler.
+
+**Adım 11c, Parça 1 (14 Aralık, Barış: Task 5'e devam, önce Core iki teknede GCS'den):** son
+değişikliklerden (yalnız task1 sırayla, 5 m, marina / Task 2 beklemesi, yer paylaşımı) sonra
+rally'yi iki teknede uçtan uca, GCS arayüzünden denemek. GCS'ye eklendi: haritada sağ tık
+**"Judges' rally here (the GCS picks the boat)"** (tekneyi `allocation` seçer) ve **"Judges' rally
+here, both boats"** (aynı nokta iki tekneye: yol verme kuralı); seçilen nokta haritada kırmızı
+halka. Bakılacaklar: doğru tekne seçiliyor mu, görev bırakılıp noktaya gidiliyor mu, `arrived`
+raporu, kaldığı görevden devam, öbür tekneyle mesafe. Parça 2 (rozet iskeleti, Advanced /
+Disruptive) sonra.
+
+**`rally_s2` (14 Aralık):** Azure task1 100 s, marina 96,6 s (bitmedi), Marine task1 91 s, marinada
+durduruldu; rally denenemedi. **Azure marinadan kıyıya gitti:** bölme 2'ye girerken (152 s) çizgiden
+2,04 m kaydı, geri çıktı (retry); yeniden yaklaşırken kamera bölmeyi görmedi ve yaklaşma hedefi
+tekneyle birlikte kaydı (her an teknenin ~5 m güneydoğusu), Azure onu 30 m kıyıya kadar kovaladı;
+Barış'ın rally'si gelince durdu. Sebep `marina_task`: ölçülen bölme (`self.back`) teknenin o anki
+konumuna göre fark olarak saklanıp her adım teknenin yeni konumuna ekleniyordu; kamera gördükçe
+tazelendiği için yanaşırken görünmüyordu. **Düzeltme:** haritada sabit nokta olarak saklanıyor.
+Kayıt görev koduna yeniden oynatıldı (açık döngü): hedef sabit kaldı, yaklaşma → hizalanma →
+yanaşma. Test: ölçümden sonra tekne kayınca hedef yerinde (düzeltmeden önce kalıyordu). Haritada
+ayrıca marina göstergelerinin bir kopyası (1,7 m, dört onaylı) ve iki komşunun renk değiştirmesi
+vardı (bölme haritada 2,5 m kayık; görev kameradaki yeşile göre düzeltti); ayrıca bakılacak.
+GCS: rally menüsü "Judges' rally here..." altında: GCS seçsin / USV 1 / USV 2 / ikisi; sağ tıkta
+"For USV 2..." (USV 1'inki gibi; ne için kullanılacağını Barış sonra söyleyecek), USV 2'nin hiç
+tanımlanmamış nokta etiketleri (`MISSION_TAGS_2`) eklendi.
+
+**`rally_s3` (14 Aralık), iki tekne, tam plan + 5 rally (GCS haritasından):**
+- **Rally (Task 5 Core) çalıştı.** Azure: 220 s (USV 1 seçildi; Task 2'deyken), 358 s ve 404 s
+  (iki tekneye; Azure HOME'dayken). Marine: 358 s ve 404 s (Task 2'deyken). Varış 11–15 s
+  (10–14 m'den), Azure'un ilki 24 s (27 m). Hepsi 16 s bekledi, noktaya en çok 2,0 m. Sonra kenara
+  konan göreve döndü (task2 ya da HOME). İki tekneye aynı nokta: biri noktada, öbürü 5,4–6,3 m
+  ötede bekledi (yol verme çalıştı). En yakın 4,7 m (434 s, ikisi aynı anda ayrılırken; 5 m
+  hedefin biraz altında, 4 m sınırının üstünde). `arrived` raporu bag'de yok, GCS'de görülmeli.
+- **Task 1:** Azure 99 s, yanlış 0, en yakın 0,81 m. **Marine 133 s, bir yanlış:** green_b'yi
+  sancağına alıp kuzeyinden geçti, sonra döndü ve doğru geçti. Sebep (kayıt yeniden oynatıldı):
+  Marine EXIT'i henüz görmemişti; geçiş, "bakılmamış suya bak" noktasını green_b'nin ötesine
+  (kuzeyine) koydu ve yol red_a'nın batısından dolaşıp green_b'nin yanlış tarafından gitti
+  (green_b'nin rengi 175 s'de biliniyordu; yol tek şamandıranın tarafına bakmıyor, kapı çiftine
+  bakıyor). Azure EXIT'i 74 s'de görmüştü. fleet_s12'deki Azure'un yeşilin solundan geçmesi de
+  aynı sebep olabilir (bakılacak).
+- **Marina:** ikisi de bölme 2, tek denemede; sapma ±0,07 m; Azure güverteye 0,23 m, Marine
+  0,55 m; temas yok. (rally_s2 düzeltmesinden sonra.)
+- **Task 2:** Azure ilk denemede hedefin etrafında 322° dönmüştü, rally kesti; dönünce Task 2
+  baştan (START'tan) başladı (karar: kenara konan görev baştan), 397° (1,1 tur) dönüp çıktı, HOME
+  349 s. Marine START'ın 4 m yanında Azure hedefteyken bekledi (bekleme kuralı çalıştı), sonra iki
+  rally kesti, bitmedi (koşu durduruldu). **Haritada Task 2 ~3 m kayık** (Azure: START ve mavi
+  hedef ~3 m kuzeyde; tekne konumu o anda gerçeğe 1,2 m): tur doğru çizildi ama gerçek mavi
+  şamandıraya gövde merkezinden 0,8 m kadar yaklaştı (temas yok). D8 sınırı (GPS kayarken
+  haritaya giren yer kayık kalır).
+
+**Düzeltmeler (14 Aralık, Barış: "1 ve 2'yi yapıp deneyelim"):**
+- **Task 1, EXIT uzakta görülünce:** yeniden oynatınca planlanan yollarda yanlış geçiş yoktu;
+  asıl sebep Marine'in EXIT'i 151 s'de 17,5 m'den, 175 s'de yine ~17 m'den görmesi (65 kutu),
+  ama haritanın yalnız 12 m içini alması: EXIT 189 s'ye kadar haritada yoktu ve tekne arama
+  noktasına (green_b'nin ötesi) gitti, dönerken green_b'yi yanlış yanda abeam geçti. Şimdi:
+  12 m'den (FAR_M 11) uzakta ENTRY olmayan bir mavi ışık 3 karede görülünce EXIT orada aranır
+  (yol kuralla planlanır; yaklaşınca harita alır). Yoksa öbür teknenin EXIT'i: EXIT turuna
+  başlayan tekne yerini `found['task1_exit']` ile paylaşır. Varıp EXIT yoksa o nokta bırakılır.
+  Kayıt yeniden oynatıldı: Marine 151,2 s'de EXIT'e yöneldi. Testler: uzak kameralı dünya
+  (Primer + iki rastgele alan), ENTRY / yakın kutu / varınca bırakma / öbür teknenin EXIT'i.
+- **Task 2, harita kayıkken:** kamera START'ın ve hedefin kutularını haritadaki yerlerinin
+  CAMERA_M (6 m) içinde gördükçe alanın kayması (`shift`) ölçülür; START, hedef, tur ve
+  alanın şamandıraları ona göre. Test: harita (-1, +3) m kayık; eski kod maviye çarpıyordu
+  (-0,18 m), yenisi gerçek hedefin etrafında, temas yok. Sırada `rally_s4`.
+
+**`rally_s4` (14 Aralık), iki tekne, tam plan, sonunda bir rally:** iki tekne de bütün planı
+bitirdi, temas yok.
+- **Task 1:** Marine 86 s, yanlış 0, transit 36 s (rally_s3'te 78 s); Azure'un EXIT'ini 100 s'de
+  duymuştu (`task1_exit`). Azure 118,5 s, yanlış 0, ama **yeni bir hata:** ENTRY'yi bulurken
+  uzaktan gördüğü mavi ışığı (ENTRY'nin kendisi) uzak EXIT sandı; turdan sonra hedef ENTRY'nin
+  üstü oldu, 28 s yol bulamadı, sonra DriveTo ile ENTRY'ye doğru (en yakın 1,67 m). Düzeltildi:
+  uzak ışık yalnız transit'te toplanır, ENTRY'ye ENTRY_M yakın olan hiç alınmaz. Kayıt yeniden
+  oynatıldı (hedef normal arama noktası); test (ENTRY 19 m'den görülerek başlanır; eski kod
+  `no_way`).
+- **Marina:** ikisi de bölme 2, tek denemede; sapma ±0,10 m; güverteye 0,10 / 0,11 m.
+- **Task 2:** ikisi de bitirdi: gerçek mavinin etrafında 380° / 373°; sprint 57,5 s / 60,1 s;
+  Marine START'ta Azure'u beklemedi (Azure 266 s'de çıkmıştı). Kamera kayması 1,2 / 1,7 m
+  ölçüldü (bu koşuda harita az kayıktı; 3 m'lik durum testte).
+- **Rally:** sonda iki tekneye; Azure 20 m'den 18 s'de, Marine 15 m'den 10 s'de vardı; en yakın
+  5,4 m; koşu beklerken bitti.
+
+**`rally_s5` (15 Aralık), iki tekne, tam plan, `seed:=7` (yalnız sensör gürültüsü; yerleşim
+aynı):** iki tekne de bütün planı bitirdi, temas yok, en yakın 8,6 m.
+- **Task 1:** Azure 84,5 s, Marine 86,9 s, yanlış 0, en yakın 0,83 m. ENTRY'yi EXIT sanma
+  düzeltmesi tuttu: Azure turdan sonra takılmadı (transit 34 → 65 s). Yeniden oynatma: Azure
+  EXIT'i 51,8 s'de uzaktan gördü; Marine ENTRY'yi Azure'un bildirdiği yerde aradı, transit'e
+  Azure'un EXIT'iyle başladı, 141 s'de uzaktan kendisi de gördü.
+- **Marina:** ikisi de bölme 2, tek denemede; sapma ±0,08 m; temas yok.
+- **Task 2:** Azure sprint 58,6 s, Marine 88,5 s'lik görev; Marine START'ı Azure'un bildirdiği
+  yerde aradı. **Kamera kayması:** Azure 1,2 m, Marine 2,9 m (rally_s3'teki 3 m'ye yakın).
+  Tur aşamasında gerçek mavinin etrafında 417° / 411°; Marine'in turu kayma o sırada
+  oturduğu için yumurta biçimli (gerçek maviye 1,4–4,4 m, anten). Düzeltme sahada çalıştı.
+- Rally bu koşuda atılmadı. Sırada Parça 2 (rozet iskeleti).
+
+**Adım 11c, Parça 2: rozet iskeleti (15 Aralık).** Kararlar (Barış): rozetin görevleri **önce**,
+planın geri kalanı sonra; iki mod GCS'den seçilir: **speed** (öncelikli; her görev bir tekneye,
+ikisi aynı anda) ve **thorough** (her görev iki tekneye; "iki tekne birlikte" her teknenin
+yapması demekse diye). Disruptive'in yorumu bana bırakıldı: istek tekneler başka görevlerdeyken
+gelir, aynı mekanizma.
+- `allocation.py`: `BADGES` (üç rozet; her biri task1 + marina; Task 5 isteğe cevabın kendisi,
+  paylaştırılmaz; seviyeler boş, yayımlanınca), `share_badge(badge, boats, mode)`. Speed: o
+  görevi şu an yapan tekne onu tutar, kalanlar `allocate` ile. `WAIT_PEER` boşta sayılır.
+- `mission.py`: hakemin (`robocommand`) isteği bekleyen tekneyi başlatır (Advanced: Marine Azure'un
+  Task 1'ini beklemeden marinaya); şu an yapılan görev istenirse "yapılıyor" sayılır, ikinci kez
+  yapılmaz; istenen görev plandan da çıkar (iki kez yapılmaz).
+- GCS: "Judges' task (test)" listesinde üç rozet; "Badge mode" (speed / thorough). Görevler acil
+  değil (`urgent 0`, `src robocommand`).
+- Testler: allocation (Advanced, Disruptive, thorough, reddedilenler), mission (önce rozet, plandan
+  çıkma, yapılanın sayılması, bekleyenin başlaması). Sırada Gazebo: `badge_s1` (Advanced),
+  `badge_s2` (Disruptive).
+- Açık (el kitabı): iki tekne farklı görevleri yapınca rozet sayılıyor mu; rozet için daha önce
+  aynı koşuda yapılmış görev sayılıyor mu (şimdilik yeniden yapılıyor).
+
+**`badge_s1` (15 Aralık), Advanced, speed, `badge:assessment` koşu başında:** paylaştırma doğru:
+Task 1 Azure'da kaldı, Marine beklemeyi bırakıp 21,9 s'de marinaya gitti (bölme, 77 s), sonra
+Task 1 ve Task 2. Azure Task 1'den sonra kendi planındaki marinayı da yaptı ("rozet önce, plan
+sonra": benim "Azure marinayı atlar" beklentim yanlıştı). Üç sorun, üçü de düzeltildi:
+- **Marine Task 2'nin START'ına dokundu (56 s, 1,1 s):** marina görevi `indicator` landmark'larını
+  (marina göstergesi yanlış okunursa diye) marinanın işareti sayıp yoldan çıkarıyordu; START da
+  bir `indicator_green`. Şimdi `indicator` yalnız marinanın `just` / pencerelerinin 3 m
+  yakınındaysa marinanın (`OWN_M`); başka yerde engel. Test (eski kod kalıyor).
+- **Marine Task 1'e marinadan başlayınca 29 s kıpırdamadı:** ENTRY 80 m uzakta, tek arama
+  bitmedi (`no_way`), sonra DriveTo. Task 1 de uzak hedefleri 20 m'lik ayaklarla planlıyor
+  (`LEG_M`, Task 2 ve marina gibi). Yeniden oynatma: yol 3–4 s'de bulundu.
+- **İki tekne 2,1 m (142 s):** o DriveTo, marinanın boşalmasını bekleyen Azure'un yanından geçti
+  (DriveTo öbür tekneden ~2 m duruyordu). DriveTo önce 5 m (`PEER_WIDE_M`, yolların 5 m'si),
+  yer yoksa eskisi gibi.
+Task 5 Advanced mı: mekanizma bizim yorumumuzla Advanced (koşu başında rozet isteği, iki tekne
+bölüşerek); ama istek RoboCommand'dan değil GCS test düğmesinden geldi (protokol yok), rozet
+seviyeleri ve bölüşmenin sayılıp sayılmadığı belli değil.
+
+**`badge_s2` (15 Aralık), Advanced tekrar:** üç düzeltme tuttu: Marine 6,9 s'de marinaya, START'a
+dokunmadan; Task 1'e marinadan hemen yola çıktı (ENTRY'ye 84 s); en yakın 7,6 m; temas yok.
+Azure: Task 1 (yanlış 0), marina (bölme 2), Task 2, HOME. Marine Azure'un Task 1'ini 19 s bekledi
+(Task 1 sırayla). Koşu Marine Task 2'deyken durduruldu.
+- **Task 1'de farklı yollar:** Azure güneyden başladı, EXIT'i bilmiyordu, alanın batısından
+  aradı, 69,9 s'de uzaktan gördü (yeşil_a, kırmızı_b, kırmızı_a, yeşil_b). Marine marinadan
+  (kuzeydoğudan) gelirken EXIT'i görüp haritaya almıştı (35 görüş); ENTRY turundan sonra
+  doğrudan EXIT'e en kısa kurala uygun yoldan gitti (kırmızı_c, yeşil_c). Sorun değil.
+- **Marine'in EXIT turu gerçekte tam değil:** tekne kendi hesabıyla 392° döndü, ama gerçek
+  EXIT'in etrafında 343°; turun merkezi gerçek EXIT'ten 2,2 m kayık, gerçek EXIT'e 2,8–7,4 m.
+  Rapor bu yüzden turu "NO" saydı ve tur sırasında green_b / green_c'nin abeam geçişlerini
+  yanlış saydı (transit değil, turun içinde). Haritada EXIT'in iki kopyası vardı (biri 2,8 m
+  doğuda); GPS o sırada gerçeğe 0,7–1,8 m. Barış'a soruldu: EXIT turunu biraz uzatmak (ucuz)
+  ya da turun merkezini kameraya göre tutmayı incelemek. **Karar (Barış, 15 Aralık): şimdilik
+  sorun değil, düzeltilmeyecek.**
+- **GCS ekrana sığmıyordu:** ekran 2560×1600, ölçek %200 (Xft.dpi 192): Qt'ye göre 2048 px
+  genişlik; GCS'nin en az genişliği 2101 px'ti (rozet adları açılır listeyi 310 px yaptı).
+  Liste kısa adlarla ve 16 karakterle sınırlandı (başlık ipucunda), sistem günlüğü en az 240 px:
+  1889 px.
+
+**`badge_s3` (15 Aralık), Disruptive, speed, rozet ~182–229 s arası (Azure Task 2'de, Marine
+marinada):** paylaştırma kurala uygun: marina onu yapan Marine'de kaldı, Task 1 Azure'a gitti
+(işi az olan). Azure Task 2'den sonra Task 1'i yeniden yaptı (40,5 s), sonra HOME; Marine marina →
+Task 2 → HOME. Temas yok. Bulgular (Barış: şimdilik düzeltme yok, sonra):
+- **En ciddi: 221,7 s'de iki tekne 1,4 m (gövde merkezleri).** Azure Task 2'nin çıkışında sprint
+  hızıyla doğu-güneydoğuya, Marine marinaya kuzey-kuzeydoğuya; yolları (-212,5, 859,5)'te kesişti.
+  İki tekne birbirini 12 Hz'de duyuyordu (bağlantı sorunu değil). Sebep: yollar öbür tekneyi o anki
+  yerinde duran bir engel sayıyor (5 m), hareketini öngörmüyor; kesişen yollarda kimin yol
+  vereceği kuralı yok; sprint hızında 4 m'lik son çare (`_mind_peers`) geç kalıyor. Düşünülecek:
+  öbür teknenin birkaç saniye sonraki yeri (yön + hız), kesişmede yol verme (COLREG: öbürünü
+  sancağında gören verir), öbür tekne ~10 m içindeyken sprint yok.
+- **Rozet için yeniden yapılan Task 1 eksik:** hafızada `entry_circled` olduğu için Azure ENTRY
+  turunu atlayıp doğrudan transit + EXIT yaptı (kenara konan görev kuralı). Rozet için Task 1
+  baştan (ENTRY dahil) yapılmalı mı: el kitabı.
+- `fleet_report`'un "the message" satırı Task 1 iki kez yapılınca sonuncusunu alıyor (rapor kusuru).
+
+**Kesişme düzeltmesi (16 Aralık, Barış: "devam edelim"):** üç katman:
+- **Öngörü:** navigator öbür teknenin hızını art arda konumlarından hesaplıyor (`hear_peer`:
+  0,5 s aralıklı, yumuşatılmış; 3 s duyulmazsa sıfırdan). Yollar ve DriveTo öbür tekneyi şimdiki
+  yerinde ve hareket ediyorsa (≥0,3 m/s) 1,5 s ile 3 s sonraki yerlerinde de 5 m'lik engel sayıyor
+  (`peer_points`).
+- **Yol verme (COLREG 15):** iki tekne 6 s içinde 4 m'den yakına gelecekse (15 m içinde), öbürünü
+  sancağında (pruvadan 0–112,5°) gören tekne ileri itişi keser; öbürü devam eder (`_give_way`,
+  olay `give_way`).
+- **Sprint:** öbür tekne 10 m içindeyken Task 2'de sprint yok (`PEER_SLOW_M`).
+badge_s3 kaydıyla yeniden hesaplandı: Azure (Marine sancağında) 213 s'de, aralarında 15 m varken
+yol vermeye başlayacaktı; Marine devam edecekti. Testler: yol verme (sancak / iskele / önden
+geçen / uzaklaşan / uzak), hız tahmini, ileri engeller.
+
+**badge_s4 (16 Aralık, Disruptive tekrar):** temas yok, en yakın 7,1 m (kesişme yaşanmadı).
+- Marine Task 1'den sonra marinanın başında 15 s durdu: marinaya ilk 20 m'lik ara noktası Task 2'nin
+  START'ında bekleyen Azure'un 5 m'lik alanına düştü, yol bulunamadı; Azure ayrılınca yola çıktı.
+  Düzeltme: ara noktanın ucu öbür teknenin alanının 0,5 m dışına kaydırılır (`leg_clear`). Kayıtla
+  yeniden oynatıldı: yol 183,1 s'de hemen bulunuyor.
+- Azure rozet için Task 1'i yine yalnız EXIT turuyla yaptı (hafızada ENTRY turu atıldı). Karar
+  (Barış): hakemin istediği, bu koşuda zaten yapılmış görev **sıfırdan** yapılır (`task_from_scratch`;
+  Task 1 `forget`: ENTRY'nin yeri yalnız ilk bakılacak yer olarak kalır). Kenara konup geri dönülen
+  görevde "yapılanı atla" aynen kalıyor.
+- Disruptive'de anında geçiş (Barış: "görevin isteri neyse o"; Task 5: beklenmedik isteğe
+  **anında** cevap): GCS rozet görevlerini acil gönderir (`urgent 1`, `p: {badge}`). Tekne o anki
+  görevi kenara koyar, rozetin görevlerini gönderildiği sırayla yapar, sonra kenara konanı
+  (baştan, hafızayla) ve planın kalanını. Rozetteki bir görevi zaten yapıyorsa o devam eder,
+  sayılır (`merged_badge`); rozetin sonraki görevi onun arkasına girer (`_badge_on`,
+  `_queue_urgent`). Rally (Core) eskisi gibi.
+
+**badge_s5 (16 Aralık, Disruptive, anında geçiş):** rozet istenildiği gibi çalıştı: Azure Task 2'yi
+222,4 s'de hemen bıraktı, Task 1'i ENTRY turu, geçiş ve EXIT turuyla sıfırdan yaptı (117 s), Task 2'ye
+dönüp bitirdi, eve döndü; Marine marinayı bölmeden bitirdi (sayıldı), Task 2, ev. Marine Task 1'den
+marinaya beklemeden geçti (`leg_clear` çalıştı). Sorunlar:
+- **Başlangıçta yol verme (hata):** öbür teknenin ilk konumu boş (0, 0) geldi, hızı milyonlarca m/s
+  hesaplandı ve yavaş söndü (11 s'de hâlâ 15 m/s). Azure, yanında 3,3 m'de duran Marine'e 0,7–14 s
+  "yol verdi", yerinde döndü (~12 s kayıp); ileri engel noktaları da onlarca metre öteye düştü.
+- **Evde yol verme (hata):** Azure eve gelirken evde duran Marine (hız gürültüsü 0,1–0,3 m/s, pruvanın
+  8–60° sağı) için 440–459 s'de defalarca dur-kalk; en yakın 4,2 m. Duran tekne yol verme kuralına
+  girmemeli (kesişme hareket halindeki iki tekne için).
+- **Task 2'de temas (Azure, 400,4 s, 0,9 s, sarı):** dönüşte sprint hızında; sarı Azure'un haritasında
+  gerçek yerinden 1,2 m kayık, yol haritadakinden ~1,6–1,8 m geçti, gerçeğine 0,5 m. Kayma ölçümü
+  (`shift`) kenara konup yeniden başlayan Task 2'de uygulanmış mı, bakılacak.
+
+**badge_s5 düzeltmeleri (16 Aralık, Barış: "devam edelim"):**
+- Öbür teknenin konumu: (0, 0) / NaN konum alınmıyor (son bilinen kalır; hiç yoksa `xy` None),
+  5 m/s'den hızlı sıçrama hız sayılmıyor (`_real_fix`, `PEER_MAX_MPS`).
+- Yol verme yalnız öbür tekne ≥0,7 m/s ile gidiyorsa (`GIVE_WAY_MOVING_MPS`; duranın gürültüsü
+  0,5 m/s'ye kadar). Kayıtla: badge_s5'te başta ve evde yol verme kalmadı; badge_s3'teki gerçek
+  kesişme yine 213 s'de yakalanıyor.
+- Task 2 teması: `shift` uygulanmıştı (sarı haritada 1,2 m kayık kaldı). Kamera sarıyı gerçek yerinde
+  gördü (görülen nesne işaretleri), ama yeni yolun araması bitmedi (397,2 s'de başladı; seviye 0 ve 1
+  tükendi, seviye 2'de 80 bin genişlemede, ~200 döngü). Tekne sprintte eski yolla gidip köşeyi sarıya
+  doğru 1,4 m kesti. Düzeltme: yeni yol 1 s'den uzun aranıyorsa sprint yok (`SEARCH_SLOW_S`,
+  `SideDrive.searching_s`). Kayıtla: yalnız bu dönüşte (359–364, 398–405 s) devreye giriyor; diğer
+  altı Task 2 koşusunda hiç.
+
+**badge_s6 (16 Aralık):** temas yok; başta yol verme yok (Azure 10,4 s'de ayrıldı, önce 21,7 s); rozet
+badge_s5'teki gibi doğru. Azure'un yeniden başlayan Task 2'sinde uzun arama kuralı yine aynı yerlerde
+devreye girdi (357–369, 394–400 s), bu sefer sarıya temas yok. Marine eve dönerken Task 2'ye sprintle
+giden Azure'a (sancağında, 1,45 m/s) 342 s'de yol verdi: kural doğru yerde.
+- **Evde 1,9 m (hull merkezleri):** Azure eve dönerken evinde duran Marine'in yanından geçti. Evler
+  6 m aralıklı, Azure'un evi Marine'e 5,2 m. Sebep yol planlayıcısında: her çemberin etrafına 8
+  düğüm konuyor, büyük (5 m) çemberde ardışık düğümler arası çizgi çemberin 0,4 m içinden geçiyor;
+  5 m'lik dolaşma hiç bulunamıyor, DriveTo 2,6 m'ye düşüyordu (yol ~2,7 m). Düzeltme
+  (`roboboat_avoid`): düğümler çizgi de dışarıda kalacak kadar dışarıda (`CHORD_EXTRA_M`; ~3 m'den
+  küçük engellerde değişiklik yok). Kayıtla: planlanan yolun Marine'e ortancası 3,0 → 5,0 m.
+
+**badge_s7 (16 Aralık; Barış: bugün kod değişikliği yok, yalnız inceleme):** temas yok; başta ve
+evde yol verme yok; eve dönüşte en yakın 4,7 m (önce 1,9; büyük çember düzeltmesi çalıştı: Azure
+Marine'in batısından 5 m'yi koruyarak geçti). Rozet doğru (198,7 s'de geldi; Azure Task 2'yi bıraktı,
+Task 1'i sıfırdan 122,7 s, Task 2'ye döndü). Bulgu (sonra düzeltilecek):
+- **Azure yeniden başlayan Task 2'nin başında 16 s durdu (324–340 s).** Yol araması 6,7 s sürdü
+  (80 bin genişleme, ~200 döngü): tekne, az önce turunu attığı EXIT ışığının 1,3 m yanında
+  başlıyordu; 1,6 m'lik seviye 0 ve 1'de başlangıç engelin içinde, ikisi de tükenene kadar arandı,
+  seviye 2 (1,2 m) buldu. Ayrıca hedef (START'ın yanı) Marine'in 5 m'lik alanındaydı (Marine Task 2
+  dönüşünde START'taydı); Marine 340 s'de uzaklaşınca Azure yola çıktı. badge_s5/s6'daki uzun
+  aramalar da büyük olasılıkla aynı aileden. Öneri: başlangıç bir seviyenin engelinin içindeyse o
+  seviye beklenmeden geçilsin, ya da engelden uzaklaşan adımlara izin verilsin.
+
+**Uzun aramaların düzeltmesi (17 Aralık, Barış: "devam edelim"):** sebep başlangıç değil (engelden
+uzaklaşan adımlara zaten izin var), **hedef**: badge_s5–s7'deki altı uzun aramanın altısında hedef
+bir engelin alanına 1 m'den (`GOAL_M`, varış) derin gömülüydü, o seviyede varılamıyordu ve 40 bin
+genişlemeye kadar arandı (hedefin haritadaki ikinci kopyası, START'ın kopyaları, öbür teknenin 5 m'i).
+`side_path.Search`: hedef bir alana 0,5 m'den derinse alanın kenarına çekilir (`_reachable`,
+`GOAL_DEEP_M`); hedefin 1 m çevresinde hiç boş yer yoksa o seviye hemen bırakılır (`_room_at`,
+`unreachable`). Kayıtla: badge_s5/s6/s7'nin yeniden başlayan Task 2'lerinde 5 döngüden uzun arama
+kalmadı, sprint hiç kesilmiyor (önce 116–474 döngü). Testler: derin hedef seviye 0'da ~4 bin
+genişlemede (önce seviye 2, 57 923), yer olmayan hedef hemen bırakılıyor.
+
+**badge_s8 (17 Aralık):** temas yok. Uzun arama düzeltmesi çalıştı: üç Task 2'de de (Azure ilk,
+Azure yeniden, Marine) uzun arama ve sprint kesintisi yok; Azure'un yeniden başlayan Task 2'si 60,5 s
+(s7: 91,5, s5: 75). Task 1 ve marina süreleri öncekiler gibi (Azure 94,5 / 57,2; Marine 85,4 / 57,5;
+rozet Task 1'i 126,9 s). Başta ve evde yanlış yol verme yok. Gözlemler (düzeltme yok, konuşulacak):
+- **Evde 3,3 m (hull merkezleri):** Azure'un planı Marine'den 5 m'yi korudu (anten-anten, GPS
+  çerçevesinde 4,7–5,2 m); gerçek 3,3 m: iki teknenin GPS hatası (~1 m) ve antenle gövde merkezi
+  farkı. Marine evinin 2,8 m kuzeyinde, Azure'un geliş yoluna yakın durdu (tutma bandı 2 m / 4 m).
+- **Rozet Task 2'nin son bacağında geldi (235 s, `out` 219 s'de başlamıştı):** anında geçiş
+  kuralıyla Task 2 bitmesine ~15 s kala bırakıldı ve sonra baştan yapıldı (60,5 s). Seçenek: son
+  bacaktaki görev bitirilsin (el kitabının "anında" yorumuna bağlı).
+- Marine başta (29,7–32 s) beklerken (WAIT_PEER, hız 0) Azure'a "yol verdi": zararsız (zaten ileri
+  itiş yok), yalnız log gürültüsü.
+
+**thorough_s1 (17 Aralık, ilk thorough denemesi, Disruptive sahne):** temas yok; ama rozet eksik:
+- **Azure'un rozet marinası yapılmadı:** Task 1'den (sıfırdan, 149,7 s) sonra marina başladı ve aynı
+  adımda bitti: hafızadaki `marina_docked` ("yanaştıktan sonra kenara konan marina bir daha
+  yapılmaz", fleet_s1 kuralı). Sıfırdan yapma (`forget`) yalnız Task 1'de yazılmıştı.
+- **Marine'in marinası 4,8 s sonra bölündü:** GCS rozetin görevlerini rozetteki sırayla gönderiyor
+  (Task 1, marina); Marine'e önce Task 1 gitti ve marinayı kenara koydurdu; marina sonra gelince
+  "yapılıyor" sayılamadı. Speed'de sorun yoktu (her tekneye çoğunlukla bir görev).
+- **Marine 151 s Task 1'i bekledi (`WAIT:task1`) ve bunu EXIT'in 6 m yanında yaptı:** kenara konan
+  marinaya henüz çıkmıştı; beklerken olduğu yerde duruyor. Azure'un EXIT turu ona 3,0 m'ye kadar
+  yaklaştı (322 s); Azure'un uzun Task 1'i büyük olasılıkla bundan (kesinleştirilmedi).
+- Toplam: Marine 581 s'de evde (speed'de ~320–340 s).
+Öneriler: marinaya da `forget` (hakem isteyince sıfırdan; yeri ipucu kalır); GCS her tekneye önce o an
+yaptığı görevi göndersin; ayrıcalıklı görev beklenirken o görevin bilinen yerlerinden (ENTRY/EXIT)
+uzakta beklensin.
+
+**Kademeli başlangıç ve thorough düzeltmeleri (17 Aralık, Barış):** "Task 1 bekleme olayı Task 1
+bitene kadar olmasın, en baştaki bekleme dahil; Azure başladıktan 1 dakika sonra Marine de
+başlasın; ayarlanabilir; tüm görevler için; ikisi de yapabiliyorsa yapsın, kaçınma zaten var."
+- `roboboat.stagger_s` (navigator.yaml 60 s; 0 = eskisi gibi bitene kadar): `exclusive` görevlerde
+  (artık task1, marina, task2) öbür tekne göreve başlayalı `stagger_s` olunca başlanır; aynı anda
+  gelinirse küçük numara önce (claim aynı). `start_after` da öyle: Marine, Azure Task 1'e başlayalı
+  60 s olunca çıkar (`MissionManager.heard`). Navigator öbür teknenin göreve ne zamandır başladığını
+  tutar (`task_since`, ctx.peers `task_s`).
+- Marina `forget`: hakem isteyince sıfırdan (`marina_docked` silinir, yanaştığı yer ilk bakılacak
+  yer).
+- `share_badge`: her tekneye önce o an yaptığı rozet görevi (`_on_it_first`), o görev bölünmez ve
+  sayılır.
+- Bekleme yeri düzeltmesi yazılmadı: bekleme artık en çok 60 s.
+
+**thorough_s2 (17 Aralık):** rozet gelmedi (görev sıraları planla aynı), yani kademeli başlangıcın
+ilk koşusu. Temas yok, en yakın 5,5 m (evde). Marine 62,1 s'de çıktı (Azure Task 1'e 2,0 s'de
+başladı: 60 s kuralı); 63,6–90,5 s iki tekne birlikte Task 1'de, en yakın 18,6 m. Azure marinadan
+148,5 s'de çıktı, Marine 151,5 s'de geldi (yalnız 1,5 s claim). 212–239 s ikisi birlikte Task 2'de,
+en yakın 5,8 m (235 s, Azure dönüşte, Marine başta). Görevlerde yol verme yok; evde Marine 1 s yol
+verdi (344 s). Azure 239 s, Marine 304 s'de evde (önce Marine ~96–103 s bekliyordu). `fleet_report`'un
+"the message" satırı eski kurala göre (Marine, Azure bitirdikten sonra): artık anlamsız (-28,4 s).
+Rozetli thorough sahnesi hâlâ denenmedi.
+
+**thorough_s3 (20 Aralık, rozetli thorough):** temas yok, en yakın 4,9 m (174 s, Azure Task 2'ye
+giderken Marine marinada). Rozet 213,7 s'de: Azure Task 2'nin `circle`'ında, Marine marinanın
+sonunda. Çalışanlar: sıra düzeltmesi (Marine'in marinası bölünmedi, rozete sayıldı, 214,5 s'de
+bitti); Azure Task 1'i sıfırdan (134,8 s); kademeli kural (Marine Task 1'i Azure başlayalı 60 s
+olunca, 275 s; 275–350 s ikisi birlikte Task 1'de); marina `forget` (marina `find`'dan başladı).
+Marine 491,5 s'de evde (thorough_s1: 581). Sorunlar (düzeltme "devam edelim"i bekliyor):
+- **Azure'un rozet marinası yine yapılmadı, sebep başka:** marina baştan başladı ama "no free bay":
+  Azure'un haritasında bölme 3 (tek yeşil) dolu görünüyordu. Doldurduğu şey bir `circle`
+  (VESSEL_SHAPES) işareti: Azure ilk marinasında (134 s) Marine'in şekil levhasını bölmenin önünde
+  görmüş, işaret Marine gittikten sonra da haritada kaldı. Öneri: bölmedeki tekne işareti ancak
+  yakın zamanda görüldüyse ya da bilinen öbür teknemiz oradaysa "dolu" saysın; eskiyse gidip baksın.
+- **Azure'un ikinci Task 2'si dönüşte START çevresinde 43 s dolandı (423–466 s):** dönüşün bitiş
+  noktası (`out_xy`) dönüş başlarken (405 s) START'a göre bir kez sabitleniyor; sonra kamera kayması
+  (`shift`) START'ı 3,9 m doğuya taşıdı (diğer Task 2'lerde 1,7–1,9 m) ve START sabit bitiş
+  noktasının üstüne geldi; hedef START'ın alanının içinde kaldı, tekne onun etrafında dolandı.
+  Öneri: bitiş noktası START ile birlikte kaysın (tarafı sabit kalsın); kaymaya bir sınır.
+- Azure ve Marine Task 1'i birlikte yaparken (75 s) ikisinin Task 1'i de tek başına yaptıklarından
+  uzun (134,8 / 148,7 s); ayrıca bakılmadı.
+
+**thorough_s3 düzeltmeleri (20 Aralık, Barış: "devam edelim", baştaki bekleme 40 s):**
+- Marina: haritanın son görülme zamanına göre `VESSEL_FRESH_S` (15 s) görülmemiş tekne işareti bölmeyi
+  doldurmaz (`_landmarks`); bölmeye giderken (approach/align) bölmede tekne görülürse yeniden seçilir
+  (`_taken`). Kayıtla: Azure 351 s'de bölme 3'ü seçip yanaşmaya başlıyor (önce "no free bay").
+  **Yanlıştı, thorough_s4'te geri alındı:** bölme 3'teki daire orada bağlı duran teknenin; asıl
+  sebep renklerin GPS kaymasıyla komşu bölmeye geçmesi (aşağıda).
+- Task 2: dönüşün bitiş noktası START'a göre tutulur ve START'la kayar (`out_rel`; tarafı dönüş
+  başında sabit). Kayıtla: dönüş 428,5 s'de bitiyor (önce 466).
+- `roboboat.start_stagger_s` 40 s: Marine, Azure Task 1'e başlayalı 40 s olunca çıkar ve ilk görevinin
+  kapısı da 40 s'yi kullanır; görevler arası `stagger_s` 60 s kalır.
+
+**thorough_s4 (20 Aralık; rozet ~221 s, Azure Task 2 dönüşünde, Marine marinayı yeni bitirmiş):**
+- Çalışanlar: Marine 42,1 s'de çıktı, kapıda beklemedi; rozet görevleri sırayla, 60 s arayla; Azure'un
+  rozet marinası 2. (yeşil) bölmede; Task 2 dönüşü START'la kayarak düz bitti (kayma 5 m'ye kadar);
+  temas yok, en yakın 4,5 m.
+- Sorun: Marine'in rozet marinası "no free bay" (434 s): haritasında üç bölme kırmızı. Neden: Gazebo'nun
+  GPS hatası gezinir (±2,5 m, dakikada 2 m'ye kadar); Marine marinasından sonra 60 s bölmelerin 4 m
+  önünde bekledi, hatası 2,1 m (bir bölme aralığı) değişti; tespitler komşu bölmenin işaretine
+  katıldı (`merge_radius_m` 1,5) ve renk (son 15 görüş) komşuya geçti. thorough_s3'te de aynısı
+  (Azure'un haritasında 160 s'de yeşil 3. bölmede). **thorough_s3 teşhisi yanlıştı:** teknelerde şekil
+  yok, daire 3. bölmede bağlı sarı teknenin; `VESSEL_FRESH_S` o tekneyi 15 s sonra yok sayıp dolu
+  bölmeyi boş gösteriyordu (s3 tekrar oynatmasında Azure dolu 3. bölmeyi seçmişti). Parkurda bölmeler:
+  1 kırmızı, 2 yeşil, 3 kırmızı ve içinde bağlı sarı tekne (daire).
+- Düzeltmeler (Barış: "düzeltmelerin hepsini yapalım"): `VESSEL_FRESH_S` geri alındı (`_taken` kaldı,
+  kırmızı görülen bölmede de yeniden seçer); bölme renkleri üç bölmeyi birlikte gösteren karelerden,
+  sıraya göre okunur (`_frame_row`, son 15 okuma; bir karede GPS hatası hepsinde aynı); renkler
+  okunmadan bölme seçilmez (en çok `SCAN_S` bakar, sonra haritanınki); yanaşmadan sonra `clear`:
+  bölme hattında 12 m dışarı, bekleyecek tekne orada bekler. Kayıtla: kareler hiç yanlış okumadı;
+  Marine 220–290 s haritası "kırmızı, kırmızı, kırmızı" iken kareler "kırmızı, yeşil, kırmızı".
+- Rozetten sonraki Task 1 ikisinde de 146 s (ilk turda 117–118 s): thorough_s5'te bakıldı, yavaşlama
+  değil (aşağıda).
+
+**thorough_s5 (21 Aralık; rozet ~229 s, Azure Task 2'nin `circle`'ında, Marine marinayı 3 s önce
+bitirmiş):** temas yok, iki tekne en yakın 7,5 m (443 s); Azure 493 s, Marine 579 s'de evde. Kayıtta
+log olmadığı için görevler yeniden oynatıldı (`ws/tools/dev/task_replay.py`; kod koşudakiyle aynı,
+dört marinanın bitişi saniyesi saniyesine aynı).
+- **Marina (dördü):** renkler karelerden okundu (Azure 144,4 / 388,6 s, Marine 197,5 / 476,5 s), hepsi
+  bölme 2, 5 s bekleme, sapma −0,12 / +0,16 / −0,01 / −0,02 m. Üçünde harita bölmeyi 2,1–2,5 m kayık
+  gösteriyordu, tekne kameradaki yeşile göre girdi. `clear` çalıştı: Marine marinasından sonra
+  bölmede durduğu yerin 7,6–8,5 m dışında 62 s bekledi (thorough_s4: 4 m önünde); hedef 12 m, 2 m
+  kala bitiyor.
+- **Başlangıç:** Marine 42,1 s'de çıktı (40 s + mesaj), kapıda beklemedi. Rozetten sonra sıra task1 →
+  marina → task2, Marine Azure'un 60 s arkasından (Task 1'de 60,1 s). Marine'in ilk marinadaki 28,6 s
+  beklemesi kademe kuralı (Azure 100,5 s'de başladı).
+- **Task 2:** Azure'un ikincisi (marinadan START'a 19,4 s) ve Marine'inki düz bitti, sprint 53,0 /
+  52,0 s. Azure'un ilki rozetle kesildi, sonra baştan.
+- **Rozetten sonraki Task 1'in uzunluğu** (120,5 / 137,9 s; ilk turda 97 / 88 s): içinde Task 2'den
+  ya da marinadan Task 1'in başına gidiş var; Azure başa 52,7 s'de vardı (asıl Task 1 ~68 s).
+  thorough_s4'te de aynı (56 s yol).
+- **Eve dönüş:** Azure başladığı yere 2,8 m; Marine kayıt bitince (615 s) 0,6 m'de hâlâ geliyordu.
+- Düzeltme gerekmedi. Barış: AGX Thor kurulumuna geçiliyor (Faz 7).
+
 ### Adım 13. Tam koşu
-- Plan `task1 → marina → task5 → task2`, sonra eve dönüş; tek tekne, sonra iki tekne (planı GCS
-  paylaştırır). Koşu raporu: görev başına süre, temas, raporlar.
+- Plan `task1 → marina → task2` (Task 5 hakemin istediği an gelir, plan adımı değil; 2 Aralık
+  kararı), sonra eve dönüş; tek tekne, sonra iki tekne. Koşu raporu: görev başına süre, temas,
+  raporlar.
+- Fiilen Adım 11c'nin iki tekneli tam koşularıyla yapıldı (`rally_s3`–`s5`, `badge_s*`,
+  `thorough_s*`; raporlar `fleet_report` + görev raporları). Gerçek teknede (Faz 7) yeniden.
 
 ### Sıra (Barış'la, 11 ve 14 Kasım)
-(1 Aralık: Adım 9 Core ölçüldü, Advanced/Disruptive yazıldı ve ölçüldü; açıkları yukarıda.)
+(21 Aralık: Adım 9, 10, 11, 11b, 11c, 12 simülasyonda bitti; sıradaki Faz 7, AGX Thor kurulumu.
+1 Aralık: Adım 9 Core ölçüldü, Advanced/Disruptive yazıldı ve ölçüldü; açıkları yukarıda.)
 Adım 9 (Task 1) → Adım 10 (marina Core) → Adım 11 (Task 5 Core) → Adım 12 (Task 2 Core) →
 Adım 13 (tam koşu). Üç rozet de Task 1, 3 ve 5'i istiyor; bu sırada hiçbiri su ya da top
 gerektirmiyor. Faz 7 (gerçek tekne) Barış'ın sınavlarından sonra, video tarihine göre araya
@@ -1858,7 +1953,8 @@ seviyeler onlardan sonra; Task 2'nin pinger seviyeleri hidrofon kararından sonr
 çıkınca bu plan §9'daki sorularla yeniden gözden geçirilir.
 
 ### Bekleyenler
-- Gerçek tekne (Faz 7; Proof of Readiness videosu Ocak'ta; yedek eski kod).
+- Gerçek tekne (Faz 7; Proof of Readiness videosu Ocak'ta; yedek eski kod). 21 Aralık: Barış
+  AGX Thor kurulumuna başlıyor; plan o oturumda.
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).
 - Teknenin kamerasının öbür tekneyi görmesi (iki tekne birbirini engel olarak görmeli).
 - 3D LiDAR (Azure), hidrofon.

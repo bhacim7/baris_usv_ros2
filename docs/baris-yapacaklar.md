@@ -4,7 +4,7 @@ Kodda ya da simülasyonda varsaydığımız, ama gerçeğini Barış'ın vermesi
 gereken her şey burada. Barış "benden beklenen ne var?" diye sorunca Claude bu listeyi özetler.
 Bir madde bitince işaretlenir ya da silinir; Claude her adımda yeni maddeleri ekler.
 
-Son güncelleme: 3 Aralık 2026.
+Son güncelleme: 21 Aralık 2026.
 
 ## Veri seti ve etiketleme
 - [ ] **Sınıf adları simülasyondakiyle aynı olmalı** (`ws/src/usv_core/usv_core/classes.py`,
@@ -28,8 +28,9 @@ Son güncelleme: 3 Aralık 2026.
       0,24 m varsayıldı, `OBJECT_RADIUS_M`)? Gerçek bir şamandırayla ölçülecek.
 
 - [ ] **GPS kayması (önemli; open-items 4f):** tekne iskelede dururken 10 dakikalık konum kaydı.
-      Task 1'deki ölçümlerin hepsi varsayılan kaymaya (1 m, 60 s) dayanıyor; pay, tur yarıçapı ve
-      RoboCommand'a giden konumlar buna bağlı.
+      Simülasyonun varsayımı (σ 1 m, ~60 s) Gazebo kayıtlarında ±2,5 m'ye, dakikada 2 m'ye kadar
+      gezinme demek (thorough_s4/s5); pay, tur yarıçapı, iki teknenin evde 5 m'si, marina
+      renklerinin haritada kayması ve RoboCommand'a giden konumlar buna bağlı.
 - [ ] Karar: haritadaki GPS kayması düzeltmesi (D8) readiness'ta da açılsın mı? (Şimdilik yalnız
       2027 görevinde; kayıtlarda readiness haritasını da iyileştirdi.)
 
@@ -59,11 +60,15 @@ Son güncelleme: 3 Aralık 2026.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum:** badge_s4 incelendi; ara nokta ve rozet görevini sıfırdan yapma
-      thorough_s4 incelendi, marina renk düzeltmeleri yazıldı (20 Aralık);
-      thorough_s5 bekleniyor. Açık: evde 3,3 m (GPS payı), rozet son bacakta.
+- [ ] **Sıradaki oturum: Faz 7, AGX Thor kurulumu** (Barış, 21 Aralık). Simülasyon tarafı
+      `thorough_s5` ile temiz bitti. İlk oturumda plan yapılacak: Thor'da neyin kurulu olduğunu
+      (JetPack / L4T sürümü, ZED SDK, Docker) ve teknenin donanım durumunu söyle; kurulum
+      komutlarını yine sen çalıştıracaksın.
 - [ ] El kitabı sorusu: iki tekne rozetin farklı görevlerini yapınca rozet sayılıyor mu? Aynı
-      koşuda rozet isteğinden önce yapılmış görev sayılıyor mu?
+      koşuda rozet isteğinden önce yapılmış görev sayılıyor mu? (Şimdi: hakemin istediği görev,
+      yapılmış olsa da sıfırdan yapılıyor.)
+- [ ] El kitabı sorusu: Task 5 isteği ("anında cevap") bir görevin son bacağında gelirse görev
+      bitirilebilir mi? (badge_s8: Task 2 bitmesine ~15 s kala bırakıldı, sonra baştan yapıldı.)
 - [ ] El kitabı açıklanınca: rozette öbür tekneye giden görev bu teknenin planından da çıksın mı?
       (badge_s1/s2: Azure Task 1'den sonra kendi planındaki marinayı da yaptı; çıkarsa rozet ve
       koşu daha hızlı biter. Kodda küçük bir değişiklik: Barış, 15 Aralık.)

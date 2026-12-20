@@ -25,13 +25,13 @@
       mission_run_timeout_s: 1200.0         # 2027: then home; 0 = never
       exclusive: [task1, marina, task2]   # 2027, two boats: these one after the other ...
       stagger_s: 60.0                     # ... the second boat this long after the first
-      start_stagger_s: 40.0               # start_after: Marine this long after Azure began
-                                          # Task 1 (2026-12-20, Baris: earlier is fine)
                                           # began, not once it has finished; start_after the
                                           # same (decided 2026-12-17, Baris: then both at
                                           # once, kept apart by the avoidance; 0 = wait
                                           # until done, as before: thorough_s1 Marine waited
                                           # 151 s for Task 1); a boat alone is not held up
+      start_stagger_s: 40.0               # start_after: Marine this long after Azure began
+                                          # Task 1 (2026-12-20, Baris: earlier is fine)
       task_order: [task2, task3, task5]   # after the entry gates; Task 6 interrupts (R3)
       task_timeout_s: 360.0               # a task taking longer is skipped (Task 2 with
                                           # its debris field takes up to ~300 s)

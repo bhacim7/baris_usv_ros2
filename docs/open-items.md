@@ -2,6 +2,12 @@
 
 Bir şey tamamlandıkça buradan sil ya da üstünü çiz. Son güncelleme: 31 Ekim 2026 (Faz 6, R1.6 sonrası).
 
+> **21 Aralık 2026 notu:** bu belge 2026 dönemine (TEKNOFEST taşıması, RoboBoat 2026 görevleri)
+> ait ve o tarihten beri güncellenmedi. Güncel bekleyenler: `docs/baris-yapacaklar.md` (Barış'tan
+> beklenenler) ve `docs/roboboat-2027.md` §8 "Güncel durum". Buradaki §1'in teknede ölçülecekleri
+> (telemetri CSV'si, dümen açısı, `.param`, ZED pusulası, GPS kayması 4f, `.svo`, YOLO `.pt`)
+> Faz 7 için hâlâ geçerli. §3'teki R2–R3 tablosu 2026 görevlerinin kaydıdır.
+
 ---
 
 ## 1. Senden beklenen dosya ve bilgiler
@@ -20,8 +26,8 @@ Bir şey tamamlandıkça buradan sil ya da üstünü çiz. Son güncelleme: 31 E
 | 4f | **GPS'in durduğu yerde kayması**: tekne iskelede dururken 10 dakika `/usv/fix` kaydı (ya da Mission Planner'dan konum logu) | Haritanın mutlak hatasını GPS alıcısı belirliyor. Simülasyon 1 m / 60 s kayma VARSAYIYOR; gerçek değer harita hedefini doğrudan etkiler | Kayıt dosyası | Faz 7, iskele |
 | 5 | Elinizde varsa ZED'in ham kayıtları (**`.svo`**) | `perception` node'unu tekneye çıkmadan, gerçek görüntü ve derinlikle geliştirmek için | Bana sor | Faz 7'den önce, isteğe bağlı |
 | 6 | YOLO modelinin **`.pt`** dosyası, RoboBoat sınıflarıyla | Thor'da `.engine`'e dönüştürülecek (eski `.engine` yeni donanımda çalışmaz). Depoya konmayacak | `~/usv_models/` (depo dışında) | Faz 7 |
-| 6b | **Veri setindeki sınıf adlarını İngilizceye çevirmek**: `buoy_black`, `buoy_green`, `buoy_red`, `buoy_yellow`, `digit_1`, `digit_2`, `digit_3`, `indicator_green`, `indicator_red`, `plus`, `pole_green`, `pole_red`, `triangle` (alfabetik; kod bu sırayı bekliyor, `usv_core/classes.py`) | Kod ile modelin sınıf numaraları aynı olmalı | Veri setinde | Model yeniden eğitilmeden önce |
-| 7 | ~~RoboBoat kural belgesi~~ **Tamam:** 2026 Team Handbook alındı. **2027 handbook** çıkınca (Kasım 2026 civarı) gönder; farklar uyarlanacak | | | |
+| 6b | (2027 için güncel liste `docs/baris-yapacaklar.md` "Veri seti ve etiketleme"; aşağıdaki 2026 listesidir.) **Veri setindeki sınıf adlarını İngilizceye çevirmek**: `buoy_black`, `buoy_green`, `buoy_red`, `buoy_yellow`, `digit_1`, `digit_2`, `digit_3`, `indicator_green`, `indicator_red`, `plus`, `pole_green`, `pole_red`, `triangle` (alfabetik; kod bu sırayı bekliyor, `usv_core/classes.py`) | Kod ile modelin sınıf numaraları aynı olmalı | Veri setinde | Model yeniden eğitilmeden önce |
+| 7 | ~~RoboBoat kural belgesi~~ **Tamam:** 2026 Team Handbook alındı. **2027 handbook** çıkınca gönder; farklar uyarlanacak (21 Aralık'ta hâlâ yok; sorular `roboboat-2027.md` §9) | | | |
 
 ---
 
