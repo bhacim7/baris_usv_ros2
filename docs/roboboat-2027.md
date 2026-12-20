@@ -1225,6 +1225,25 @@ verdi (344 s). Azure 239 s, Marine 304 s'de evde (önce Marine ~96–103 s bekli
 "the message" satırı eski kurala göre (Marine, Azure bitirdikten sonra): artık anlamsız (-28,4 s).
 Rozetli thorough sahnesi hâlâ denenmedi.
 
+**thorough_s3 (20 Aralık, rozetli thorough):** temas yok, en yakın 4,9 m (174 s, Azure Task 2'ye
+giderken Marine marinada). Rozet 213,7 s'de: Azure Task 2'nin `circle`'ında, Marine marinanın
+sonunda. Çalışanlar: sıra düzeltmesi (Marine'in marinası bölünmedi, rozete sayıldı, 214,5 s'de
+bitti); Azure Task 1'i sıfırdan (134,8 s); kademeli kural (Marine Task 1'i Azure başlayalı 60 s
+olunca, 275 s; 275–350 s ikisi birlikte Task 1'de); marina `forget` (marina `find`'dan başladı).
+Marine 491,5 s'de evde (thorough_s1: 581). Sorunlar (düzeltme "devam edelim"i bekliyor):
+- **Azure'un rozet marinası yine yapılmadı, sebep başka:** marina baştan başladı ama "no free bay":
+  Azure'un haritasında bölme 3 (tek yeşil) dolu görünüyordu. Doldurduğu şey bir `circle`
+  (VESSEL_SHAPES) işareti: Azure ilk marinasında (134 s) Marine'in şekil levhasını bölmenin önünde
+  görmüş, işaret Marine gittikten sonra da haritada kaldı. Öneri: bölmedeki tekne işareti ancak
+  yakın zamanda görüldüyse ya da bilinen öbür teknemiz oradaysa "dolu" saysın; eskiyse gidip baksın.
+- **Azure'un ikinci Task 2'si dönüşte START çevresinde 43 s dolandı (423–466 s):** dönüşün bitiş
+  noktası (`out_xy`) dönüş başlarken (405 s) START'a göre bir kez sabitleniyor; sonra kamera kayması
+  (`shift`) START'ı 3,9 m doğuya taşıdı (diğer Task 2'lerde 1,7–1,9 m) ve START sabit bitiş
+  noktasının üstüne geldi; hedef START'ın alanının içinde kaldı, tekne onun etrafında dolandı.
+  Öneri: bitiş noktası START ile birlikte kaysın (tarafı sabit kalsın); kaymaya bir sınır.
+- Azure ve Marine Task 1'i birlikte yaparken (75 s) ikisinin Task 1'i de tek başına yaptıklarından
+  uzun (134,8 / 148,7 s); ayrıca bakılmadı.
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı
