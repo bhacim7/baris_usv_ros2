@@ -1253,6 +1253,25 @@ Marine 491,5 s'de evde (thorough_s1: 581). Sorunlar (düzeltme "devam edelim"i b
 - `roboboat.start_stagger_s` 40 s: Marine, Azure Task 1'e başlayalı 40 s olunca çıkar ve ilk görevinin
   kapısı da 40 s'yi kullanır; görevler arası `stagger_s` 60 s kalır.
 
+**thorough_s4 (20 Aralık; rozet ~221 s, Azure Task 2 dönüşünde, Marine marinayı yeni bitirmiş):**
+- Çalışanlar: Marine 42,1 s'de çıktı, kapıda beklemedi; rozet görevleri sırayla, 60 s arayla; Azure'un
+  rozet marinası 2. (yeşil) bölmede; Task 2 dönüşü START'la kayarak düz bitti (kayma 5 m'ye kadar);
+  temas yok, en yakın 4,5 m.
+- Sorun: Marine'in rozet marinası "no free bay" (434 s): haritasında üç bölme kırmızı. Neden: Gazebo'nun
+  GPS hatası gezinir (±2,5 m, dakikada 2 m'ye kadar); Marine marinasından sonra 60 s bölmelerin 4 m
+  önünde bekledi, hatası 2,1 m (bir bölme aralığı) değişti; tespitler komşu bölmenin işaretine
+  katıldı (`merge_radius_m` 1,5) ve renk (son 15 görüş) komşuya geçti. thorough_s3'te de aynısı
+  (Azure'un haritasında 160 s'de yeşil 3. bölmede). **thorough_s3 teşhisi yanlıştı:** teknelerde şekil
+  yok, daire 3. bölmede bağlı sarı teknenin; `VESSEL_FRESH_S` o tekneyi 15 s sonra yok sayıp dolu
+  bölmeyi boş gösteriyordu (s3 tekrar oynatmasında Azure dolu 3. bölmeyi seçmişti).
+- Düzeltmeler (Barış: "düzeltmelerin hepsini yapalım"): `VESSEL_FRESH_S` geri alındı (`_taken` kaldı,
+  kırmızı görülen bölmede de yeniden seçer); bölme renkleri üç bölmeyi birlikte gösteren karelerden,
+  sıraya göre okunur (`_frame_row`, son 15 okuma; bir karede GPS hatası hepsinde aynı); renkler
+  okunmadan bölme seçilmez (en çok `SCAN_S` bakar, sonra haritanınki); yanaşmadan sonra `clear`:
+  bölme hattında 12 m dışarı, bekleyecek tekne orada bekler. Kayıtla: kareler hiç yanlış okumadı;
+  Marine 220–290 s haritası "kırmızı, kırmızı, kırmızı" iken kareler "kırmızı, yeşil, kırmızı".
+- Bakılmadı: rozetten sonraki Task 1 ikisinde de 146 s (ilk turda 117–118 s).
+
 ### Adım 11b. İki tekne, tekneler arası haberleşme (Gazebo)
 
 **Neden 11b:** Adım 11 (Task 5 Core, tek tekne) bitti. Task 5'in Advanced/Disruptive tarafı

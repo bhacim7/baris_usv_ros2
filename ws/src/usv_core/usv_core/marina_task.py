@@ -21,7 +21,19 @@ Task 3, Navigate the Marina, Core (RoboBoat 2027, step 10): dock in the free bay
             the map. A hull more than off_line_m off the line going in backs out and tries
             again (at most tries times)
   hold      hold_s still in the bay (decided 2026-12-02: 5 s), the docking reported
-  out       astern, straight out, until clear of the fingers; done
+  out       astern, straight out, until clear of the fingers
+  clear     on along the bay's line to CLEAR_M off the dock; done. A boat that waits next
+            (for the other boat's task) waits there, not at the bays' mouth: thorough_s4
+            (2026-12-20) Marine waited 60 s 4 m before the bays while its GPS moved 2 m
+
+The bays' colours: from frames that show the three bays together (their indicators, or a
+building's two windows for one whose indicator is hidden), ordered along the row. Within one
+frame the boxes share the GPS's error, so the order holds; the map's colours do not: a boat
+near the bays while its GPS moves a bay's pitch (2 m in a minute in Gazebo) adds a bay's
+sightings to its neighbour's landmark (merge_radius_m 1.5) and the colour (its last 15
+sightings) moves to the neighbour (thorough_s3/s4, 2026-12-20: the green moved to the next
+bay; 'no free bay', the badge's marina skipped). A bay is chosen once the frames have read
+the colours, looking round for at most SCAN_S, else by the map's.
 
 An urgent request (a rally) while in the bay waits: the mission manager calls leave(), the
 boat backs out, then the request takes over. Once the boat has docked (the docking reported,
@@ -34,11 +46,11 @@ The hull's real length is used here (1.18 m, decided 2026-12-02); the 1.7 m kept
 buoys elsewhere would not fit the 2 m bay. ROS-free, unit tested (test/test_marina_task.py).
 """
 
+from collections import Counter, deque
 from dataclasses import dataclass
 import math
 
 from usv_core import marina_model
-from usv_core.classes import VESSEL_SHAPES
 from usv_core.roboboat_drive import (BACK_PWM, detections_xy, DriveTo, found_here,
                                      PathFollower, peer_found, peer_marks, peer_near,
                                      seen_objects)
@@ -72,7 +84,12 @@ FREE_CLASSES = ('just_green', 'indicator_green')   # YOLO may call it either
 RECHOOSE_M = 2.6              # a green indicator this near (a bay's pitch and more) is ours
 OFF_FOR_S = 0.6               # off the line this long (one frame can be 0.4 m off: mr_s2)
 WINDOW_PAIR_M = (0.3, 0.7)    # two window boxes this far apart are one building's
-VESSEL_FRESH_S = 15.0         # a vessel in a bay not seen this long (by the map) is not counted
+FRAME_NEAR_M = 8.0            # a frame's box this near the map's middle bay may be the marina's
+FRAME_OUT_M = 0.8             # a frame's three bays this near one line (across it)
+FRAME_VOTES = 15              # a bay's colour: the most of its last this many frame readings
+FRAME_MIN = 3                 # ... once it has this many
+CLEAR_M = 12.0                # after docking, out to this far before the bays' line
+CLEAR_MAX_S = 25.0
 BUSY_M = 6.0                  # the other boat this near the bays' middle: it is docking there
 # ... then wait (stopped) once this near the middle (decided 2026-12-10: the boats do the
 # marina at once, 5 m apart)
@@ -129,6 +146,8 @@ class MarinaTask:
         self.follower = PathFollower(self.cfg, DOCK_LOOKAHEAD_M)
         self.leaving = self._leave_now = False
         self.held_from = None
+        self.votes = {n: deque(maxlen=FRAME_VOTES) for n in (1, 2, 3)}
+        self._colour_at = None
         self._enter(ctx, 'find')
         if self.memory.get('marina_docked'):
             self.log('marina: docked already (put aside after docking): done')
@@ -152,6 +171,7 @@ class MarinaTask:
             return RUNNING, None
         self.placer.update(ctx)
         self.view = marina_model.view(self._landmarks(ctx), ctx.boat_xy) or self.view
+        self._read_colours(ctx)
         self.cover.look(ctx.now, ctx.boat_xy, ctx.heading)
         if self._leave_now:
             self._leave_now = False
@@ -160,7 +180,7 @@ class MarinaTask:
         if waiting is not None:
             return waiting
         if self._taken():
-            self.log(f'marina: a vessel in bay {self.bay}, looking again')
+            self.log(f'marina: bay {self.bay} is not free now, looking again')
             self.result['taken'] = self.result.get('taken', 0) + 1
             self.bay = None
             self._enter(ctx, 'find')
@@ -168,10 +188,80 @@ class MarinaTask:
         return getattr(self, '_' + self.phase)(ctx)
 
     def _taken(self):
-        """Whether the bay gone to shows a vessel in it now (before the boat is in it)."""
+        """Whether the bay gone to is not free now (before the boat is in it)."""
         if self.phase not in ('approach', 'align') or self.bay is None or self.view is None:
             return False
-        return any(b.number == self.bay and b.occupied for b in self.view.bays)
+        return any(b.number == self.bay and (b.occupied or b.indicator == 'red')
+                   for b in self.view.bays)
+
+    def _read_colours(self, ctx):
+        """Read the bays' colours from this frame (see the module's text) into the view."""
+        v = self.view
+        if v is None:
+            return
+        if ctx.now - ctx.detections_time <= 0.5 and ctx.detections_time != self._colour_at:
+            self._colour_at = ctx.detections_time
+            row = self._frame_row(ctx, v)
+            if row is not None:
+                for number, colour in zip((1, 2, 3), row):
+                    if colour:
+                        self.votes[number].append(colour)
+        read = {n: Counter(c).most_common(1)[0][0] for n, c in self.votes.items()
+                if len(c) >= FRAME_MIN}
+        if not read:
+            return
+        if 'read' not in self.result:
+            self.result['read'] = True
+            self.log("marina: the bays' colours read in frames: " +
+                     ', '.join(f'{n} {c}' for n, c in sorted(read.items())))
+        for b in v.bays:
+            b.indicator = read.get(b.number, '')      # not read: not free
+
+    def _colours_read(self):
+        """Whether the frames have read every bay's colour, or a green one."""
+        read = [Counter(c).most_common(1)[0][0] for c in self.votes.values()
+                if len(c) >= FRAME_MIN]
+        return len(read) == 3 or 'green' in read
+
+    def _frame_row(self, ctx, v):
+        """
+        Return the three bays' colours in this frame, bay 1 first ('' unseen), or None.
+
+        Its indicator boxes and its buildings' window pairs (a bay whose indicator is
+        hidden) near the map's middle, merged within MERGE_M: three, a pitch apart, along
+        one line.
+        """
+        found = [(n, xy) for n, xy in detections_xy(ctx)
+                 if kind_of(n) in MARINA_KINDS and math.dist(xy, v.middle) <= FRAME_NEAR_M]
+        points = []
+        for n, xy in found:
+            if kind_of(n) in ('indicator', 'just') and n.endswith(('_red', '_green')):
+                points.append([xy, n.rsplit('_', 1)[1]])
+        wins = [xy for n, xy in found if kind_of(n) == 'window']
+        for i, a in enumerate(wins):
+            for b in wins[i + 1:]:
+                if WINDOW_PAIR_M[0] <= math.dist(a, b) <= WINDOW_PAIR_M[1]:
+                    points.append([((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0), ''])
+        merged = []
+        for xy, colour in points:
+            near = next((m for m in merged if math.dist(m[0], xy) <= marina_model.MERGE_M),
+                        None)
+            if near is None:
+                merged.append([xy, colour])
+            elif colour and not near[1]:
+                near[1] = colour
+            elif colour and near[1] != colour:
+                return None                           # two colours at one bay: not this frame
+        if len(merged) != 3:
+            return None
+        local = sorted(((v.local(xy), colour) for xy, colour in merged),
+                       key=lambda p: -p[0][0])       # bay 1 first: the furthest along
+        gaps = [local[k][0][0] - local[k + 1][0][0] for k in (0, 1)]
+        outs = [p[0][1] for p in local]
+        if any(abs(g - marina_model.PITCH_M) > marina_model.PITCH_TOL_M for g in gaps) or \
+                max(outs) - min(outs) > FRAME_OUT_M:
+            return None
+        return [colour for _, colour in local]
 
     def _wait_for_peer(self, ctx):
         """
@@ -240,9 +330,12 @@ class MarinaTask:
         if v is not None and v.complete:
             best = v.best
             unknown = [b for b in v.bays if not b.indicator and not b.occupied]
-            if best is None and unknown and (self.scan is None or
-                                             ctx.now - self.scan[0] < SCAN_S):
-                return self._scan(ctx, v.middle)      # a colour not seen yet: look on
+            looking = self.scan is None or ctx.now - self.scan[0] < SCAN_S
+            if looking and (not self._colours_read() or (best is None and unknown)):
+                return self._scan(ctx, v.middle)      # a colour not read yet: look on
+            if not self._colours_read() and 'map_colours' not in self.result:
+                self.result['map_colours'] = True
+                self.log("marina: the colours not read in frames, going by the map's")
             if best is None:
                 self.result['no_free_bay'] = True
                 self.log('marina: no free bay')
@@ -389,8 +482,21 @@ class MarinaTask:
             if docked and 'held_s' not in self.result:
                 # the hold cut short by an urgent task: how long it lasted
                 self.result['held_s'] = round(ctx.now - (self.held_from or ctx.now), 1)
-            return (DONE if docked else SKIPPED), None
+            if not docked:
+                return SKIPPED, None
+            self._enter(ctx, 'clear')
+            return RUNNING, None
         return RUNNING, (BACK_PWM, 0)
+
+    def _clear(self, ctx):
+        """On along the bay's line to CLEAR_M off the dock: away from the bays' mouth."""
+        goal = self._on_line(ctx, CLEAR_M)
+        if ctx.now - self.entered > CLEAR_MAX_S:
+            return DONE, None
+        state, cmd = self._go(ctx, goal)
+        if state == DONE or math.dist(self._centre(ctx), goal) <= 2.0:
+            return DONE, None
+        return RUNNING, cmd
 
     def _done(self, ctx):
         return DONE, None
@@ -526,16 +632,8 @@ class MarinaTask:
         """Return the map's landmarks, the marina's placed by the camera now."""
         sx, sy = self.placer.shift
         marks = self._marks(ctx)
-        # The map's now: its latest sighting (the mapper's clock, not the navigator's)
-        newest = max((lm.get('last_seen', 0.0) for lm in ctx.landmarks), default=0.0)
         out = []
         for lm in ctx.landmarks:
-            if lm['kind'] in VESSEL_SHAPES and \
-                    newest - lm.get('last_seen', newest) > VESSEL_FRESH_S:
-                # A boat in a bay seen long ago may have left (thorough_s3, 2026-12-20: Marine's
-                # shape seen in the green bay at 134 s; at 350 s Azure found no free bay and
-                # skipped the badge's marina). Still there: seen again on the way (_taken)
-                continue
             if self._own(lm['kind'], (lm['east'], lm['north']), marks):
                 if lm['id'] not in self.placer.at:
                     continue

@@ -347,22 +347,6 @@ def test_forget_does_the_marina_again_looking_where_it_docked_first():
     assert memory == {'marina_xy': (3.0, 4.0), 'marina_hint': (3.0, 4.0)}
 
 
-def test_a_vessel_seen_long_ago_in_a_bay_does_not_fill_it():
-    """thorough_s3: Marine's shape seen in the green bay at 134 s; at 350 s no free bay."""
-    from usv_core.marina_task import MarinaTask, VESSEL_FRESH_S
-    task = MarinaTask(CFG)
-    task.placer = type('P', (), {'shift': (0.0, 0.0), 'at': {}})()
-    task._marks = lambda ctx: []
-    lms = [{'id': 1, 'kind': 'circle', 'east': 0.0, 'north': 0.0, 'last_seen': 10.0},
-           {'id': 2, 'kind': 'buoy_red', 'east': 5.0, 'north': 0.0, 'last_seen': 10.0},
-           {'id': 3, 'kind': 'buoy_red', 'east': 9.0, 'north': 0.0,
-            'last_seen': 10.0 + VESSEL_FRESH_S + 1.0}]
-    ctx = RunContext(now=0.0, landmarks=lms)
-    assert [lm['id'] for lm in task._landmarks(ctx)] == [2, 3]
-    lms[0]['last_seen'] = 20.0                          # seen lately: counted
-    assert [lm['id'] for lm in task._landmarks(ctx)] == [1, 2, 3]
-
-
 def test_going_to_a_bay_a_vessel_seen_in_it_now_sends_it_back_to_choose():
     from usv_core.marina_task import MarinaTask
     task = MarinaTask(CFG)
@@ -374,3 +358,50 @@ def test_going_to_a_bay_a_vessel_seen_in_it_now_sends_it_back_to_choose():
     assert task._taken()
     task.phase = 'dock'                                 # in it already: not
     assert not task._taken()
+
+
+class MapMoved(World):
+    """The map's green moved to the next bay (thorough_s3/s4: bay 3, with its vessel)."""
+
+    def look(self):
+        super().look()
+        for lm in self.ctx.landmarks:
+            if lm['kind'] in ('just', 'indicator'):
+                lm['color'] = 'green' if lm['east'] > PITCH_M / 2.0 else 'red'
+
+
+def test_the_colours_come_from_frames_not_the_maps_moved_green():
+    """thorough_s4 (2026-12-20): the map had no free bay; the frames show bay 2 green."""
+    w = MapMoved(((0.0, -10.0), 0.0), MarinaTask(CFG, MarinaConfig()))
+    state = w.run()
+    check(state, w)
+    assert w.task.result['read'] and 'map_colours' not in w.task.result
+
+
+def test_docked_it_goes_out_along_the_line_before_done():
+    """thorough_s4: a boat waiting after the marina waited 4 m before the bays."""
+    state, w = run(((0.0, -10.0), 0.0))
+    check(state, w)
+    _, out = w.task._bay_local(w.ctx, w.task._centre(w.ctx))
+    assert out > 9.0
+
+
+def test_a_frame_row_reads_bay_1_first_and_a_window_pair_stands_for_a_hidden_indicator():
+    from usv_core.marina_model import MarinaView
+    task = MarinaTask(CFG, MarinaConfig())
+    v = MarinaView(middle=(0.0, 0.08), out=(0.0, -1.0), along=(-1.0, 0.0), complete=True)
+
+    def frame(boxes):
+        ctx = RunContext(now=1.0, map_origin=ORIGIN, detections_time=1.0)
+        ctx.detections = [{'class_name': n, 'position_ok': True,
+                           'lat': latlon(x, y, *ORIGIN)[0], 'lon': latlon(x, y, *ORIGIN)[1]}
+                          for n, (x, y) in boxes]
+        return task._frame_row(ctx, v)
+    three = [('just_red', (-PITCH_M, 0.1)), ('just_green', (0.0, 0.1)),
+             ('just_red', (PITCH_M, 0.1))]
+    assert frame(three) == ['red', 'green', 'red']           # bay 1 west
+    shifted = [(n, (x + 1.9, y)) for n, (x, y) in three]     # the GPS a pitch off: the same
+    assert frame(shifted) == ['red', 'green', 'red']
+    hidden = three[:2] + [('window', (PITCH_M - 0.25, 0.0)), ('window', (PITCH_M + 0.22, 0.0))]
+    assert frame(hidden) == ['red', 'green', '']
+    assert frame(three[:2]) is None                          # two: which bays, not told
