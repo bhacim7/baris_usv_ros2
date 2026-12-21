@@ -8,14 +8,17 @@ in docs, RobotX Resources PDF):
   * building: PVC frame 1.0 m wide (front), 0.75 m deep, 1.0 m tall, white panels; it
     stands on the deck at the back of its bay, its front panel facing into the bay
   * front panel, seen from the bay (mm from its left and bottom edges):
-      window 1  210 x 290, left edge 175, bottom 605
-      window 2  280 x 360, left edge 615, bottom 355
-      both with a 25 mm black frame and a 16x16 RGB LED panel behind (the water target,
-      210 x 280 mm); a 160 x 160 opening at the bottom middle for the Color Indicator
+      window 1  210 x 280, left edge 200, bottom 595
+      window 2  210 x 280, left edge 645, bottom 330
+      both with a 25 mm black frame and a 16x16 RGB LED panel behind; the Color Indicator
+      on a low black base at the bottom middle, in front of the panel. The windows are from
+      a photo of the RobotX 2026 dock (Baris, 2026-12-21; +-2 cm): there both have the same
+      size. The guide's drawing had 210 x 290 and 280 x 360
   * Color Indicator (the 2026 one) at the base, facing into the bay: GREEN = free bay,
     RED = not safe
-Bays are numbered 1-3 from the left as seen from the water, facing the bays. ASSUMED: the
-deck's height above the water, the panels' thickness, the top panel flat (it slopes ~10
+Bays are numbered 1-3 from the left as seen from the water, facing the bays. The
+deck stands 0.35 m above the water (same photo; 0.15 ASSUMED before). ASSUMED: the panels'
+thickness, the top panel flat (it slopes ~10
 deg).
 
 The window lights (usv_sim.lights), as in RobotX 2026 Task 3: once the boat has stayed in
@@ -36,13 +39,14 @@ from usv_sim.camera import Buoy, Panel
 CUBE = 6.596 / 13.0               # cube pitch (m)
 DECK = (13, 2)                    # cubes along, across
 FINGER = 4                        # cubes out from the deck
-FREEBOARD = 0.15                  # ASSUMED: cube top above the water
+FREEBOARD = 0.35                  # cube top above the water, from the photo
 BUILDING = (1.0, 0.75, 1.0)       # width (front), depth, height
-WINDOWS = ((0.175, 0.605, 0.210, 0.290), (0.615, 0.355, 0.280, 0.360))   # left, bottom, w, h
+WINDOWS = ((0.200, 0.595, 0.210, 0.280), (0.645, 0.330, 0.210, 0.280))   # left, bottom, w, h
 FRAME = 0.025
 CUTOUT = (0.420, 0.160, 0.160)    # left, width, height
 INDICATOR_RADIUS = 0.0635         # the 2026 Color Indicator (5 in wide, 5.2 in tall)
 INDICATOR_HEIGHT = 0.132
+INDICATOR_BASE = 0.05             # black foot under it, from the photo
 GREEN_S, OFF_S, SEQUENCE_S = 5.0, 1.0, 60.0
 LEVELS = ('core', 'disruptive')
 
@@ -115,7 +119,7 @@ def build(spec, x0, y0, heading_deg, names, part, model_cls):
             dock.parts.append(part('box', (0.01, ww + 2 * FRAME, wh + 2 * FRAME),
                                    (0.005, -cu, cz, 0.0), black, False))
             dock.parts.append(part('box', (0.01, ww, wh), (0.011, -cu, cz, 0.0),
-                                   (0.12, 0.12, 0.12), False))
+                                   (0.50, 0.52, 0.53), False))     # unlit: a grey room
             fire = bay['indicator'] == 'green' and bay.get('window', 1) == w + 1
             light = lights.Light('off')
             if fire:
@@ -131,13 +135,16 @@ def build(spec, x0, y0, heading_deg, names, part, model_cls):
         # Color Indicator in the opening at the bottom middle
         color = bay['indicator']
         cu = du + bw / 2.0 - CUTOUT[0] - CUTOUT[1] / 2.0
+        foot = base + INDICATOR_BASE
+        dock.parts.append(part('box', (0.15, 0.15, INDICATOR_BASE),
+                               (0.08, -cu, base + INDICATOR_BASE / 2.0, 0.0), black, False))
         dock.parts.append(part('cylinder', (INDICATOR_RADIUS, INDICATOR_HEIGHT),
-                               (0.08, -cu, base + INDICATOR_HEIGHT / 2.0, 0.0),
+                               (0.08, -cu, foot + INDICATOR_HEIGHT / 2.0, 0.0),
                                {'red': (0.75, 0.02, 0.02), 'green': (0.0, 0.55, 0.12)}[color],
                                False))
         ix, iy = world(cu, 0.08)
-        targets.append(Buoy(ix, iy, INDICATOR_RADIUS, base + INDICATOR_HEIGHT,
-                            names.index(f'just_{color}'), z0=base))   # no RoboBuoy under it
+        targets.append(Buoy(ix, iy, INDICATOR_RADIUS, foot + INDICATOR_HEIGHT,
+                            names.index(f'just_{color}'), z0=foot))   # no RoboBuoy under it
         if bay.get('vessel'):
             # Moored in the bay, bow to the building (course.vessel builds it)
             mx, my = world(du, 0.95)

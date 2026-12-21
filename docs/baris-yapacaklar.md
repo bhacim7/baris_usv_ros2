@@ -20,13 +20,24 @@ Son güncelleme: 21 Aralık 2026.
 - [ ] Yanıp sönen ışıklar: kırmızı/yeşil 1 s yanık 1 s sönük; sönük karelerdeki RoboBuoy'lar
       `beacon_off` diye etiketlenirse model gerçeği öğrenir.
 
+- [ ] **RoboBuoy kutusu beyaz panelin bittiği yerde biter** (karar 21 Aralık): şapkadan beyaz
+      panelin altına kadar; alttaki renkli taban kutuya girmez (2027'de rengi ve şekli belli
+      değil). Bütün karelerde aynı kural; eski etiketler tabanı katıyorsa düzelt.
+- [ ] **Task 1 RoboBuoy'larının üstündeki numaralar:** RobotX 2026 şartnamesinde panel düz siyah
+      elmas; yarışmada elmasların içinde beyaz numara vardı (0–9, dört yüzde aynı). RoboBoat 2027'de
+      hangisi olacağı belli değil: veri setinde ikisi de olsun, gövde + ışık yine `beacon_*`. 2026'nın
+      `digit_1..3` sınıfı bu numaralara takılıyor mu, modelde bak.
+
 ## Algılama kararları ve ölçümler
 - [ ] Marina penceresi ve bölme göstergesi için yöntem: YOLO tek başına mı, YOLO (bina) +
       OpenCV renk okuması mı (`~/Downloads/drone_color.py` deneyimi)? Önerim ikincisi.
 - [ ] LED panelin kamerada nasıl göründüğünü dene (patlayıp beyaz görünüyor mu, pozlama).
 - [ ] RoboBuoy'a ZED derinliği: kutunun ortası şamandıranın neresine denk geliyor (şu an
       0,24 m varsayıldı, `OBJECT_RADIUS_M`)? Gerçek bir şamandırayla ölçülecek.
-
+- [ ] **ZED'in sudan yüksekliği (şerit metre, iki teknede de):** tekne sudayken su yüzeyinden sol
+      merceğin ortasına. 0,18 m yazılıydı, yarışma gölünün fotoğrafları 0,19–0,28 m gösteriyor;
+      simülasyonda 0,25 m varsayıldı (`fake_perception.yaml`, `camera_mount_m`). GPS anteninin yüksekliğini de
+      aynı anda ölç (ZED'in 0,50 m üstü demiştin, modelde sudan 0,68 m).
 - [ ] **GPS kayması (önemli; open-items 4f):** tekne iskelede dururken 10 dakikalık konum kaydı.
       Simülasyonun varsayımı (σ 1 m, ~60 s) Gazebo kayıtlarında ±2,5 m'ye, dakikada 2 m'ye kadar
       gezinme demek (thorough_s4/s5); pay, tur yarıçapı, iki teknenin evde 5 m'si, marina

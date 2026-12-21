@@ -46,8 +46,9 @@ def test_windows_face_into_the_bays_at_the_drawn_heights():
     assert len(windows) == 6
     assert all(w.normal_deg % 360.0 == pytest.approx(180.0) for w in windows)   # west
     w1, w2 = windows[0], windows[1]
-    assert (w1.z0, w1.z1) == (pytest.approx(0.15 + 0.605), pytest.approx(0.15 + 0.895))
-    assert (w1.width, w2.width) == (pytest.approx(0.21), pytest.approx(0.28))
+    assert (w1.z0, w1.z1) == (pytest.approx(0.35 + 0.595), pytest.approx(0.35 + 0.875))
+    assert (w1.width, w2.width) == (pytest.approx(0.21), pytest.approx(0.21))
+    assert w2.z1 < w1.z1                       # and window 2 lower
     assert w1.y > w2.y                         # window 1 on the left seen from the bay
 
 

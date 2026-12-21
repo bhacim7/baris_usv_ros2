@@ -487,6 +487,11 @@ LiDAR, su ya da top isteyen seviyeler (Task 3 Advanced/Disruptive, Task 4; Adım
     (`usv_sim/robobuoy.py`, `scripts/make_robobuoy_mesh.py`): 17×12 inç paneller, 8 inç
     elmas, 3,5 inç ışık borusu, 10 inç şapka, havuz köpüğü çerçeve. Panellerin tepe genişliği,
     elmasın eni ve köpüğün rengi tahmin.
+  - **21 Aralık, görünüş düzeltmesi** (Barış'ın RobotX 2026 fotoğrafları + yapım kılavuzunun panel
+    çizimi): panelin üstü 7,25 inç (4 varsayılmıştı; şapkanın tepesi 0,46 m), elmas kare, turkuaz
+    köpük taban, beyaz boruda beş sıra LED, Task 1'de elmasın içinde numara (şartnamede yok, yarışmada
+    eklenmiş), Task 2 ve köşe şamandıralarında gerçek rakam / harf. Marina: iki pencere aynı boy
+    (210x280 mm), iskele sudan 0,35 m, göstergenin siyah altlığı; iskele rengi bej kaldı.
   - Işık kuralı (RobotX 2026 Task 1): kırmızı, yeşil ve ENTRY mavisi 1 s yanık, 1 s sönük;
     EXIT mavisi sabit; sönük = engel. Çizimlerdeki "iki mavi farklı" sorusunun cevabı bu.
     `fake_perception` her karede ışığın o anki halinden sınıf üretir (yanıp sönen ışık sönük

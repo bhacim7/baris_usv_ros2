@@ -186,7 +186,8 @@ gelecek. Aradaki her şey (`heading_source`, `mapper`, `navigator`) olduğu gibi
   Kaldırma kuvveti `HullBuoyancy` eklentisinden. Dört itici: arka ikisi sabit, ön ikisi dümen
   servosuyla ±45° döner. Direnç katsayıları 14 Ekim videosundan ayarlandı (1680 PWM'de
   ~1,3 m/s).
-- **Ölçülmüş yerler:** ZED gövde merkezinin 0,29 m önünde, 0,18 m yukarıda. GPS anteni ZED'in
+- **Ölçülmüş yerler:** ZED gövde merkezinin 0,29 m önünde. Sudan yüksekliği 21 Aralık'a kadar 0,18 m
+  yazılıydı; yarışma gölünün fotoğrafları 0,19–0,28 m gösteriyor, simülasyonda 0,25 m (ölçülecek). GPS anteni ZED'in
   0,75 m gerisinde, 0,50 m yukarısında (1 Kasım'da şeritle ölçtün).
 
 ### 4.2 `sim_bridge`: Orange Cube'un yerine
@@ -566,6 +567,7 @@ eklenen kodun haritası. Her adımın kararı, koşuları ve ölçümleri `docs/
 | `usv_nodes/telemetry_bridge.py` | Teknenin GCS ucu: komutları navigatörün servislerine çevirir, `task_request` / `task_report`, telemetri iki hattan, öbür tekne `peers` konusunda |
 | `usv_nodes/navigator_io.py` | ROS ↔ beyin; 2027 ayarlarını (`roboboat.*`) `MissionConfig`'e okur |
 | `usv_sim/lights.py`, `robobuoy.py`, `marina.py`, `task1_field.py` | 2027 unsurları: ışıklar (yanıp sönme, zamanlı değişim), RoboBuoy, marina (üç bölme, binalar, pencereler), rastgele Task 1 alanı |
+| `usv_sim/video_recorder.py`, `video.py`, `sun.py`, `sky.py` | `video:=true`: ZED'in gördüğünün mp4'ü; `sun:=`, `sky:=`: güneş, hava ve su (yalnız görüntü) |
 | `usv_sim/scripts/fake_radio.py` | Sahte RFD (simülasyonda iki tekne aynı kanalda) |
 | `gcs/gcs.py`, `gcs/robocommand/` | GCS (ROS'suz, PySide6; iki tekne paneli, rally ve rozet denemeleri) ve RoboCommand (2026 protokolü, sahte sunucu) |
 

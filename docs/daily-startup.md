@@ -191,6 +191,10 @@ Bir node çökerse 2 saniye sonra kendiliğinden yeniden başlar (teknedeki gibi
 | `link:=true` | `false` | Teknelerin `telemetry_bridge`'i açılır: GCS'ye UDP (bu bilgisayar) ve sahte RFD (`fake_radio.py`); iki tekne birbirini bu yoldan duyar (6.5, 6.6) |
 | `follow:=task1` | boş | `boats:=` ile: ikinci tekne, birincinin bu göreve başlamasını bekler (`WAIT_PEER`; başladıktan `start_stagger_s` 40 s sonra çıkar). `link:=true` ister |
 | `no_hints:=marine` | boş | Listelenen teknelere parkurun ipuçları verilmez; görevleri kendisi ya da öbür teknenin paylaştığı yerden bulur |
+| `video:=true` | `false` | Her teknenin ZED'inin gördüğü, etiketsiz mp4 (6.7); `video_fps:=15` daha az kare |
+| `sun:=morning` | boş | Güneş: `morning`, `noon`, `evening` (6.7) |
+| `sky:=cloudy` | boş | Hava: `clear`, `cloudy`, `overcast`, `storm`; `sun:=` ve `sky:=` ikisi de boşsa VRX'in kendi ışığı (6.7) |
+| `buoy_base:=mixed` | `turquoise` | RoboBuoy tabanının rengi: `turquoise`, `purple`, `blue`, `pink`, `yellow`, `mixed` (yalnız görüntü) |
 | `gui:=false` | `true` | Gazebo penceresi açılmaz (daha hızlı) |
 | `paused:=true` | `false` | Duraklatılmış başlar; sol alttaki ▶'e bas |
 | `map_drift:=` | yalnız 2027 görevinde açık | Haritada GPS kayması düzeltmesi (D8): `true` / `false` |
@@ -594,6 +598,27 @@ python3 /ws/tools/rally_report.py /ws/bags/<ad> --boat azure
 Kayıtta navigatörün logu yok: tekne bir anda ne düşündü sorusu yeniden oynatmayla cevaplanır
 (Claude ana makinede yapar: `ws/tools/dev/task_replay.py`, `passage_replay.py`).
 
+## 6.7 ZED'in gözünden video ve ışık (`video:=true`, `sun:=`)
+
+Herhangi bir koşu komutunun sonuna eklenir, ör. `video:=true sun:=morning`. `Ctrl + C`'den sonra
+video ana makinede `~/usv_ros2/ws/videos/<kayıt adı>_<tekne>.mp4` olur (`record:=` yoksa parkurun
+adı; aynı ad varsa `_2`, `_3`). 1280x720, sol mercek, kutusuz; Gazebo yavaş çalışsa da video
+teknenin gerçek hızında oynar. Git'e girmez.
+
+- Videoyu açmak (bu bilgisayarda oynatıcı kurulu değil): `firefox <dosya>`.
+- Kamera sudan 0,25 m yukarıda (`fake_perception.yaml`, `camera_mount_m`); teknede ölçülünce
+  düzeltilecek. Tekne kendi kamerasından gizlidir (gerçek görüntülerde de görünmüyor); öbür
+  tekne görünür.
+- `sun:=` verilince su, yarışma gölünün fotoğraflarına göre çizilir (uzakta koyu mavi gri, yakında
+  siyaha yakın, çırpıntılı); verilmezse VRX'in mavisi.
+- Yalnız görüntü: tekne bu görüntüyü kullanmaz, YOLO'yu eğitmek ya da ölçmek için değildir.
+- Güneş, parkurun enleminde 20 Şubat'taki yerindedir; suyun görünüşünü (2026'nın dört ZED karesine göre) VRX'in su
+  gölgelendiricisinin bir kopyasına biz ekliyoruz (`usv_sim/sun.py`).
+- Gökyüzünü de biz çiziyoruz (`usv_sim/sky.py`), su aynı gökyüzünü yansıtır. Hava yalnız
+  görüntüdür: rüzgâr, dalga ve tekne aynı kalır.
+- Olmayanlar: yağmur ve sis, şamandıranın sudaki yansıması, ışıkların yanıp sönmesi (başladığı
+  renkte durur), gerçek kameranın pozlaması.
+
 ## 7. Kayıt ve analiz
 
 Kayıt için launch'ta `record:=<ad>` yeterli. Hangi konuların kaydedildiği `sim.launch.py`
@@ -821,6 +846,12 @@ yeniden başlatır.
 | Gazebo `usv_boat` modelini bulamıyor (9. bölüm) | Model klasörü tanıtılmamış | `export GZ_SIM_RESOURCE_PATH=...` satırı |
 | Suyun üstünde yeşil tel çerçeveli bir kare | Güneşin (ışık kaynağının) işareti | Zararsız |
 | Uzun blok yapıştırınca ekran karışık görünüyor | Terminalin çizim hatası | Dosyayı `cat` ile doğrula |
+
+### `Exception sending a multicast message: Network is unreachable`
+Koşu sırasında Wi-Fi koptu ya da ağ değişti: Gazebo'nun parçaları birbirini ağ üzerinden
+arıyordu. 21 Aralık'tan beri `sim.launch.py` `GZ_IP=127.0.0.1` verir, Wi-Fi'a bağlı değildir. Bu
+yüzden başka terminalden `gz topic` / `gz service` kullanırken başına aynısını yaz:
+`GZ_IP=127.0.0.1 gz topic -l`.
 
 ### Ekran donarsa
 

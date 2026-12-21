@@ -69,7 +69,8 @@
   waterline matches the real one); everything else primitive shapes, placed from the
   photos. Collisions are simple boxes around each hull. The same mesh carries the buoyancy.
 
-  ZED camera (for the future sensor): x = +0.29, y = 0, z = +0.18, facing forward.
+  ZED camera (for the future sensor): x = +0.29, y = 0, z = +0.25, facing forward
+  (0.18 until 2026-12-21; from photos, to be measured: fake_perception.yaml).
   GNSS antenna: x = -0.46, y = 0, z = +0.68: 0.75 m behind and 0.50 m above the ZED, measured
   on the boat (Baris, 2026-11-01; until then -0.60 / +0.75 from the photos).
 
@@ -167,7 +168,7 @@
 
       <!-- ZED 2i on the front profile, facing forward -->
       <visual name="zed">
-        <pose>0.29 0 0.18 0 0 0</pose>
+        <pose>0.29 0 0.25 0 0 0</pose>
         <geometry><box><size>0.03 0.175 0.033</size></box></geometry>
         <material><ambient>0.05 0.05 0.05 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
       </visual>

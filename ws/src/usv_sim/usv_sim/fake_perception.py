@@ -97,7 +97,7 @@ class FakePerception(Node):
             width=p('image_width', 1280).value,
             height=p('image_height', 720).value,
             hfov_deg=p('camera_hfov_deg', 110.0).value,
-            mount=tuple(p('camera_mount_m', [0.29, 0.06, 0.18]).value))
+            mount=tuple(p('camera_mount_m', [0.29, 0.06, 0.25]).value))
         self.settings = Settings(
             max_range_m=p('max_range_m', 20.0).value,
             min_box_px=p('min_box_px', 4.0).value,

@@ -61,6 +61,18 @@ Map measurements (phase 6 R1.6):
             record:=map_base
         then: python3 /ws/tools/map_report.py /ws/bags/map_base --course roboboat_2027
 
+What the ZED would film, as an mp4 (looks only: the boats do not use the image)
+    video:=true                a camera at the ZED's left lens on every boat; on Ctrl+C
+                               /ws/videos/<record name, else course>_<boat>.mp4, nothing
+                               drawn on it, playing at the boat's own speed
+    video_fps:=15              fewer frames, if Gazebo gets too slow
+    sun:=morning               the light: morning, noon, evening (low sun ahead of the 2027
+                               course)
+    sky:=cloudy                the weather: clear, cloudy, overcast, storm. One of the two
+                               alone goes with noon / clear; neither = VRX's own light
+    buoy_base:=mixed           colour under the RoboBuoys: turquoise (RobotX 2026), purple,
+                               blue, pink, yellow, or mixed
+
 What starts, in this order:
   1. make_course_world.py builds the world from the course file into /tmp, so the world
      can never be older than the course (no more "remember to regenerate").
@@ -98,13 +110,15 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (AppendEnvironmentVariable, DeclareLaunchArgument, ExecuteProcess,
                             IncludeLaunchDescription, LogInfo, OpaqueFunction,
-                            RegisterEventHandler)
+                            RegisterEventHandler, SetEnvironmentVariable)
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from usv_core import boat as usv_boat
 from usv_sim import course as course_mod
+from usv_sim import sky as sky_mod
+from usv_sim import sun as sun_mod
 import yaml
 
 PERCEPTION_KNOBS = ('compass_offset_deg', 'detect_prob', 'max_range_m')
@@ -119,6 +133,7 @@ RECORD_TOPICS = ('nav_status', 'thrusters/pwm', 'sim/navsat', 'sim/imu', 'fix', 
 
 # Gazebo's clock for the boat-side nodes (see "Clock" above)
 SIM_TIME = {'use_sim_time': True}
+WATER_DIR = '/tmp/usv_sim_models'       # scripts/make_course_world.py, with sun:=
 
 
 def setup(context):
@@ -264,9 +279,24 @@ def setup(context):
         perception_overrides['random_seed'] = int(seed)
         bridge_overrides['random_seed'] = int(seed) + 1000 if int(seed) else 0
 
+    video = LaunchConfiguration('video').perform(context).lower() == 'true'
+    video_fps = float(LaunchConfiguration('video_fps').perform(context))
+    if video and video_fps <= 0:
+        raise RuntimeError(f'video_fps:={video_fps:g}: must be above 0')
+    sun = LaunchConfiguration('sun').perform(context).strip()
+    if sun and sun not in sun_mod.LOOKS:
+        raise RuntimeError(f'sun:={sun}: one of {", ".join(sun_mod.LOOKS)}')
+    sky = LaunchConfiguration('sky').perform(context).strip()
+    if sky and sky not in sky_mod.SKIES:
+        raise RuntimeError(f'sky:={sky}: one of {", ".join(sky_mod.SKIES)}')
+
     make_world = ExecuteProcess(
         cmd=['python3', os.path.join(share, 'scripts', 'make_course_world.py'),
-             course_file, world_file, ','.join(names)],
+             course_file, world_file, ','.join(names)]
+        + (['--video-fps', f'{video_fps:g}'] if video else [])
+        + (['--sun', sun] if sun else [])
+        + (['--sky', sky] if sky else [])
+        + ['--buoy-base', LaunchConfiguration('buoy_base').perform(context)],
         output='screen')
 
     # -r: run at once; -s: server only (no window); -v 3: show gzmsg lines (HullBuoyancy)
@@ -337,6 +367,18 @@ def setup(context):
                                          unhinted if name in no_hints else {},
                                          SIM_TIME],
                              respawn=True, respawn_delay=2.0))
+        if video:
+            # A bridge of its own: the images must not hold up the thrust and the sensors
+            image = f'/usv_{name}/zed/image'
+            ours += [
+                Node(package='ros_gz_bridge', executable='parameter_bridge',
+                     name='video_bridge', namespace=name, output='screen',
+                     arguments=[f'{image}@sensor_msgs/msg/Image[gz.msgs.Image'],
+                     remappings=[(image, f'/{name}/sim/zed/image')]),
+                Node(package='usv_sim', executable='video_recorder', namespace=name,
+                     output='screen',
+                     parameters=[{'name': f'{record or course}_{name}', 'fps': video_fps},
+                                 SIM_TIME])]
         if link:
             fleet = ','.join(f'{p.name}={p.number}@127.0.0.1:{p.udp_port}'
                              for p in profiles.values())
@@ -394,9 +436,14 @@ def setup(context):
         LogInfo(msg=f'Boat {p.name} (number {p.number}, {p.computer}); can: '
                 + (', '.join(p.capabilities()) or 'nothing extra'))
         for p in profiles.values()] + [
+        # Gazebo's parts find each other inside this computer only. Over the Wi-Fi (its own
+        # choice) they print "Network is unreachable" and may lose each other when it drops
+        # (2026-12-21). From another terminal: GZ_IP=127.0.0.1 gz topic -l
+        SetEnvironmentVariable('GZ_IP', '127.0.0.1'),
         # Our boat model (usv_boat) for Gazebo; VRX and HullBuoyancy paths come from the
         # sourced setup files
         AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', os.path.join(share, 'models')),
+        AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', WATER_DIR),
         make_world,
         start_rest,
     ]
@@ -447,6 +494,21 @@ def generate_launch_description():
                               description='true = navigator starts in AUTO'),
         DeclareLaunchArgument('record', default_value='',
                               description='bag name under /ws/bags; empty = no recording'),
+        DeclareLaunchArgument('video', default_value='false',
+                              description='true = film what each ZED sees to '
+                              '/ws/videos/<name>_<boat>.mp4'),
+        DeclareLaunchArgument('video_fps', default_value='30',
+                              description='frames per second of video:=true'),
+        DeclareLaunchArgument('buoy_base', default_value='turquoise',
+                              choices=['turquoise', 'purple', 'blue', 'pink', 'yellow',
+                                       'mixed'],
+                              description='colour of the foam under the RoboBuoys'),
+        DeclareLaunchArgument('sun', default_value='',
+                              description='the light: ' + ', '.join(sun_mod.LOOKS)
+                              + "; empty = VRX's own"),
+        DeclareLaunchArgument('sky', default_value='',
+                              description='the weather: ' + ', '.join(sky_mod.SKIES)
+                              + "; empty = VRX's own"),
         DeclareLaunchArgument('follow', default_value='',
                               description='a task, e.g. task1: with boats:=azure,marine '
                               'link:=true the later boats start once the first has finished '
@@ -464,7 +526,7 @@ def generate_launch_description():
                               description='RoboBoat: Pure Pursuit look-ahead through the '
                               'Task 2 channel (m); empty = navigator.yaml'),
         DeclareLaunchArgument('no_hints', default_value='',
-                              description="RoboBoat: boats (comma list) without the course "
+                              description='RoboBoat: boats (comma list) without the course '
                               "file's hints, e.g. marine"),
         DeclareLaunchArgument('hint_error_m', default_value='',
                               description="RoboBoat: move each of the course file's hints "

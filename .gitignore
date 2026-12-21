@@ -2,6 +2,7 @@ ws/build/
 ws/install/
 ws/log/
 ws/bags/
+ws/videos/
 __pycache__/
 *.pyc
 .vscode/

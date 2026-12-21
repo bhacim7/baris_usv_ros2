@@ -114,13 +114,14 @@ buoy_types:
   robobuoy:        {shape: robobuoy, symbol: diamond}
   robobuoy_number: {shape: robobuoy, symbol: digit, top: indicator}   # Task 2, numbered
   robobuoy_marker: {shape: robobuoy, symbol: letter, top: none}       # course corners
-  # 2027 Task 2: Polyform A-2 (ASSUMED size) in six colours
-  a2_red:          {class: buoy_red,        shape: sphere,    diameter: 0.368, height: 0.305, color: red}
-  a2_green:        {class: buoy_green,      shape: sphere,    diameter: 0.368, height: 0.305, color: green}
-  a2_black:        {class: buoy_black,      shape: sphere,    diameter: 0.368, height: 0.305, color: black}
-  a2_yellow:       {class: buoy_yellow,     shape: sphere,    diameter: 0.368, height: 0.305, color: yellow}
-  a2_blue:         {class: buoy_blue,       shape: sphere,    diameter: 0.368, height: 0.305, color: blue}
-  a2_white:        {class: buoy_white,      shape: sphere,    diameter: 0.368, height: 0.305, color: white}
+  # 2027 Task 2: Polyform A-2 (ASSUMED size) in six colours; 0.265 m of its 0.368 above the
+  # water (0.305 until 2026-12-21; Baris: they sit deeper)
+  a2_red:          {class: buoy_red,        shape: sphere,    diameter: 0.368, height: 0.265, color: red}
+  a2_green:        {class: buoy_green,      shape: sphere,    diameter: 0.368, height: 0.265, color: green}
+  a2_black:        {class: buoy_black,      shape: sphere,    diameter: 0.368, height: 0.265, color: black}
+  a2_yellow:       {class: buoy_yellow,     shape: sphere,    diameter: 0.368, height: 0.265, color: yellow}
+  a2_blue:         {class: buoy_blue,       shape: sphere,    diameter: 0.368, height: 0.265, color: blue}
+  a2_white:        {class: buoy_white,      shape: sphere,    diameter: 0.368, height: 0.265, color: white}
 
 buoys:
   # --- Task 1: entry/exit gates, 8.7 m wide and 8.0 m apart as placed in Gazebo ---

@@ -300,7 +300,8 @@ def robobuoy_targets(b, spec, x, y, names, origin, anchor):
         light = lights.parse_light(b.get('light', 'off'), lambda p: position(p, origin, anchor))
         # The world generator draws the light as it starts
         return [Buoy(x, y, robobuoy.CAMERA_RADIUS, robobuoy.TOP,
-                     names.index(f'beacon_{light.color}'), light=light)], \
+                     names.index(f'beacon_{light.color}'), z0=robobuoy.PANEL_BOTTOM,
+                     light=light)], \
             dict(spec, light=light.color)
     if top == 'indicator':
         color, number = b['indicator'], int(b['number'])

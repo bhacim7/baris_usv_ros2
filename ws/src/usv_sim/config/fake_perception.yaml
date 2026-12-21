@@ -36,8 +36,10 @@
     image_height: 720
     camera_hfov_deg: 110.0               # config.py CAM_HFOV (the boat uses factory fx)
     # Left lens (the ZED reports the left image), body frame x fwd / y left / z up.
-    # 0.29 m ahead of the hull centre, 0.18 m above water, level (team, 2026-10-30).
-    camera_mount_m: [0.29, 0.06, 0.18]
+    # 0.29 m ahead of the hull centre (team, 2026-10-30), level. Height above the water: the
+    # team said 0.18; in the photos from the park's lake the 0.99 m pole buoys stand against
+    # the far shore as seen from 0.19-0.28 m (2026-12-21). TO BE MEASURED on the boat.
+    camera_mount_m: [0.29, 0.06, 0.25]
     # Must match the navsat sensor in models/usv_boat/model.sdf (true boat pose from it).
     # Measured on the boat 2026-11-01: 0.75 m behind and 0.50 m above the ZED (centre line
     # ASSUMED for both). survey_drive gets it from here too (sim.launch.py).

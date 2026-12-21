@@ -37,6 +37,7 @@ setup(
             'sim_bridge = usv_sim.sim_bridge:main',
             'fake_perception = usv_sim.fake_perception:main',
             'survey_drive = usv_sim.survey_drive:main',
+            'video_recorder = usv_sim.video_recorder:main',
         ],
     },
 )

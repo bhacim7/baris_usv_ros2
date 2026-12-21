@@ -3,7 +3,9 @@
 Write the RoboBuoy's panel meshes into models/robobuoy/meshes.
 
 panels.obj: the four white side panels and the flat top; diamonds.obj: a black diamond on
-each face, 2 mm proud.
+each face; number_<0-9>.obj: a number in the diamonds (Task 1); mark_<0-9, A-D>.obj: a large
+number or letter on the bare faces (Task 2, course markers). Each lies a little proud of the
+one under it.
 
 Sizes from usv_sim/robobuoy.py, so the model, the camera and this mesh agree. The model's
 other parts (float frame, beacon, hat) are SDF primitives (make_course_world.py). Plain
@@ -20,7 +22,67 @@ from usv_sim import robobuoy as rb  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models', 'robobuoy',
                    'meshes')
-PROUD = 0.002
+PROUD = 0.003
+STROKE = 0.17                     # of a mark's height
+
+
+def arc(cx, cy, rx, ry, a0, a1, n=14):
+    """Return points on an ellipse from angle a0 to a1 (deg, counter-clockwise from +x)."""
+    return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * k / n)),
+             cy + ry * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+
+
+# Strokes of the marks, x -0.3..0.3 (right), y -0.5..0.5 (up), close to Arial's shapes
+R = 0.5 - STROKE / 2
+MARKS = {
+    '0': [arc(0, 0, 0.23, R, 0, 360, 24)],
+    '1': [[(-0.18, 0.22), (0.06, R), (0.06, -R)]],
+    '2': [arc(0, 0.19, 0.22, 0.225, 170, -35) + [(-0.24, -R), (0.25, -R)]],
+    '3': [arc(-0.02, 0.21, 0.20, 0.205, 150, -90), arc(-0.02, -0.205, 0.23, 0.21, 90, -150)],
+    '4': [[(0.10, -R), (0.10, R), (-0.26, -0.17), (0.28, -0.17)]],
+    '5': [[(0.21, R), (-0.15, R), (-0.20, 0.03)] + arc(-0.01, -0.14, 0.24, 0.275, 125, -150)],
+    '6': [arc(0, -0.16, 0.22, 0.255, 0, 360, 24),
+          arc(0.03, 0.0, 0.25, R, 60, 200)],
+    '7': [[(-0.24, R), (0.23, R), (-0.06, -R)]],
+    '8': [arc(0, 0.215, 0.19, 0.20, 0, 360, 24), arc(0, -0.195, 0.23, 0.22, 0, 360, 24)],
+    '9': [arc(0, 0.16, 0.22, 0.255, 0, 360, 24),
+          arc(-0.03, 0.0, 0.25, R, -120, 20)],
+    'A': [[(-0.32, -0.5), (0, R), (0.32, -0.5)], [(-0.2, -0.16), (0.2, -0.16)]],
+    'B': [[(0.0, 0.03), (-0.23, 0.03), (-0.23, R), (0.0, R)]
+          + arc(0.0, 0.222, 0.2, 0.192, 90, -90),
+          [(-0.23, 0.03), (-0.23, -R), (0.02, -R)]
+          + arc(0.02, -0.193, 0.23, 0.222, -90, 90)],
+    'C': [arc(0.03, 0, 0.29, R, 48, 312, 20)],
+    'D': [[(-0.02, R), (-0.24, R), (-0.24, -R), (-0.02, -R)] + arc(-0.02, 0, 0.29, R, -90, 90)],
+}
+
+
+def stroke_quads(points):
+    """Return the stroke through points as flat quads, counter-clockwise, corners filled."""
+    quads, half = [], STROKE / 2
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        length = math.hypot(x1 - x0, y1 - y0)
+        nx, ny = -(y1 - y0) / length * half, (x1 - x0) / length * half
+        quads.append([(x0 - nx, y0 - ny), (x1 - nx, y1 - ny), (x1 + nx, y1 + ny),
+                      (x0 + nx, y0 + ny)])
+    for x, y in points[1:-1]:             # a small octagon on every corner
+        ring = [(x + half * math.cos(a * math.pi / 4), y + half * math.sin(a * math.pi / 4))
+                for a in range(8)]
+        quads += [[ring[0], ring[1], ring[2], ring[3]], [ring[0], ring[3], ring[4], ring[7]],
+                  [ring[4], ring[5], ring[6], ring[7]]]
+    return quads
+
+
+def mark(name, height, proud):
+    """Return a mark on all four faces, centred where the diamond is."""
+    origin, up, along, normal = face_frame()
+    middle = rb.DIAMOND_START + rb.DIAMOND_LENGTH / 2
+    out = []
+    for quad in [q for points in MARKS[name] for q in stroke_quads(points)]:
+        d = [tuple(origin[i] + (middle + y * height) * up[i] + x * height * along[i]
+                   + proud * normal[i] for i in range(3)) for x, y in quad]
+        out += [([rot(p, k) for p in d], rot(normal, k)) for k in range(4)]
+    return out
 
 
 def rot(p, k):
@@ -83,6 +145,12 @@ def main():
               'RoboBuoy side panels (17 x 12 in coroplast) and top, metres, z up')
     write_obj(os.path.join(OUT, 'diamonds.obj'), diamonds,
               'RoboBuoy Task 1 diamonds, one per face')
+    for name in MARKS:
+        write_obj(os.path.join(OUT, f'mark_{name}.obj'),
+                  mark(name, rb.DIAMOND_LENGTH, PROUD), f'"{name}" on the bare faces')
+        if name.isdigit():
+            write_obj(os.path.join(OUT, f'number_{name}.obj'),
+                      mark(name, rb.NUMBER_HEIGHT, 2 * PROUD), f'"{name}" in the diamonds')
     print(f'{OUT}: panels {rb.PANEL_HEIGHT:.3f} m tall from z {z0:.3f}; top of the hat at '
           f'{rb.TOP:.3f} m')
 
