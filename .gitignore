@@ -3,6 +3,7 @@ ws/install/
 ws/log/
 ws/bags/
 ws/videos/
+ws/datasets/
 __pycache__/
 *.pyc
 .vscode/

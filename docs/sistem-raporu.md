@@ -567,6 +567,7 @@ eklenen kodun haritası. Her adımın kararı, koşuları ve ölçümleri `docs/
 | `usv_nodes/telemetry_bridge.py` | Teknenin GCS ucu: komutları navigatörün servislerine çevirir, `task_request` / `task_report`, telemetri iki hattan, öbür tekne `peers` konusunda |
 | `usv_nodes/navigator_io.py` | ROS ↔ beyin; 2027 ayarlarını (`roboboat.*`) `MissionConfig`'e okur |
 | `usv_sim/lights.py`, `robobuoy.py`, `marina.py`, `task1_field.py` | 2027 unsurları: ışıklar (yanıp sönme, zamanlı değişim), RoboBuoy, marina (üç bölme, binalar, pencereler), rastgele Task 1 alanı |
+| `usv_sim/labels.py`, `tools/label_video.py` | Kayıtlı videodan otomatik etiketli YOLO veri seti |
 | `usv_sim/video_recorder.py`, `video.py`, `sun.py`, `sky.py` | `video:=true`: ZED'in gördüğünün mp4'ü; `sun:=`, `sky:=`: güneş, hava ve su (yalnız görüntü) |
 | `usv_sim/scripts/fake_radio.py` | Sahte RFD (simülasyonda iki tekne aynı kanalda) |
 | `gcs/gcs.py`, `gcs/robocommand/` | GCS (ROS'suz, PySide6; iki tekne paneli, rally ve rozet denemeleri) ve RoboCommand (2026 protokolü, sahte sunucu) |

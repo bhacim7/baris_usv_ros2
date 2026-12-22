@@ -847,6 +847,19 @@ yeniden başlatır.
 | Suyun üstünde yeşil tel çerçeveli bir kare | Güneşin (ışık kaynağının) işareti | Zararsız |
 | Uzun blok yapıştırınca ekran karışık görünüyor | Terminalin çizim hatası | Dosyayı `cat` ile doğrula |
 
+### Simülasyon videosundan etiketli veri seti
+Elle etiketlemek yok: `tools/label_video.py` kutuları parkurdan ve teknenin kayıttaki gerçek
+konumundan hesaplar (kurallar: `baris-yapacaklar.md`). Container'da:
+`cd /ws && python3 tools/label_video.py marine_clear_l3 azure_cloudy_l2`
+- Ad, koşudaki `record:=` adıdır; koşu `video:=true` ile, **tek tekneyle** yapılmış olmalı.
+  Sondaki `_l3` düzeni söyler; ad öyle değilse `--layout 3`.
+- Çıktı `ws/datasets/sim/` (YOLO biçimi): `images/train`, `labels/train`, `data.yaml`.
+  Klasör olduğu gibi Roboflow'a yüklenir. `ws/datasets/sim_preview/`: bakmak için, her 10. karenin
+  kutuları çizilmiş hali. Kendi sınıf sıran için `--names data.yaml`.
+- Seçilemeyecek kadar küçük ya da örtülü nesne etiketlenmez, resimden silinir. Işıklar resimde
+  nasılsa öyle etiketlenir (hep yanık; pencereler hep `window_off`).
+- Yalnız eğitim için: doğrulama ve test gerçek karelerle yapılır.
+
 ### `Exception sending a multicast message: Network is unreachable`
 Koşu sırasında Wi-Fi koptu ya da ağ değişti: Gazebo'nun parçaları birbirini ağ üzerinden
 arıyordu. 21 Aralık'tan beri `sim.launch.py` `GZ_IP=127.0.0.1` verir, Wi-Fi'a bağlı değildir. Bu
