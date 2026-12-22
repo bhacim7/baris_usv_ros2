@@ -9,7 +9,7 @@ import math
 import pytest
 from usv_core.classes import ROBOBOAT
 from usv_core.detection import intrinsics_from_hfov, measure_boxes
-from usv_core.world_map import enu, latlon, MapConfig, WorldMap
+from usv_core.world_map import enu, latlon, MapConfig, MapFrame, WorldMap
 
 O_LAT, O_LON = 27.3757, -82.4530          # somewhere in Nathan Benderson Park
 
@@ -474,3 +474,34 @@ def test_marina_indicators_2m_apart_are_not_folded_together():
         else:
             m.add_frame([sighting('indicator_green', 0.9, 0.0)], k / 30.0)
     assert sorted(lm['color'] for lm in m.snapshot()) == ['green', 'red']
+
+
+def test_a_broken_first_fix_is_no_origin():
+    m = WorldMap(MapConfig())
+    m.set_origin(float('nan'), float('nan'))
+    assert m.origin is None
+    m.set_origin(O_LAT, O_LON)
+    assert m.origin == (O_LAT, O_LON)
+
+
+def test_map_frame_survives_a_mapper_restart():
+    frame = MapFrame()
+    first = fresh_map()
+    for k in range(5):
+        first.add(sighting('buoy_red', 10.0, 3.0), now=k)
+    seen = first.snapshot()
+    assert frame.take(first.origin, seen) == seen and frame.restarts == 0
+    # The mapper starts again 60 m north: a new origin, ids from 1, the same buoy
+    second = WorldMap(MapConfig())
+    second.set_origin(*latlon(0.0, 60.0, O_LAT, O_LON))
+    for k in range(5):
+        second.add(sighting('buoy_red', 10.0, 3.0), now=k)
+    (raw,) = second.snapshot()
+    assert raw['north'] == pytest.approx(-57.0, abs=0.01)
+    (lm,) = frame.take(second.origin, second.snapshot())
+    assert frame.restarts == 1 and frame.origin == first.origin
+    assert (lm['east'], lm['north']) == (pytest.approx(10.0, abs=0.01),
+                                         pytest.approx(3.0, abs=0.01))
+    assert lm['id'] > seen[0]['id']
+    (again,) = frame.take(second.origin, second.snapshot())
+    assert again['id'] == lm['id'] and frame.restarts == 1

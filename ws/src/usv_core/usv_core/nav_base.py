@@ -7,7 +7,10 @@ cycle from legacy) and the RoboBoat navigator
 Everything that is not a rule of the competition lives here, once:
 
   GCS commands     queued by the node, drained at the start of a cycle (CommandFilter)
-  manual / auto    set_manual; mission_active = pre-flight passed and not manual
+  manual / auto    set_manual; mission_active = pre-flight passed, not manual, sensors_ok
+  sensors_ok       the node says whether the GPS and the heading are heard
+                   (usv_core.safety.SensorWatch); False pauses the mission like MANUAL:
+                   neutral, the task kept, on again when they are back
   emergency stop   latches (ARCHITECTURE.md section 9); released by set_task while the
                    relay reports on
   relay request    set_relay is only recorded; whoever owns the flight controller link acts
@@ -32,9 +35,10 @@ class NavigatorBase:
         self.mixer = Mixer(MixerConfig(base_pwm=cfg.base_pwm, steer_max_pwm=cfg.steer_max_pwm,
                                        steer_min_pwm=cfg.steer_min_pwm,
                                        max_pwm_change=cfg.max_pwm_change))
-        self.commands = CommandFilter(cfg.vehicle_id)
+        self.commands = CommandFilter(cfg.vehicle_id, self.log)
         self.manual = manual
         self.mission_started = mission_started
+        self.sensors_ok = True
         self.drone_target_color = None
         self.emergency = EmergencyLatch()
         self.relay_on = None                # 1/0 read back from RELAY_STATUS, None = unknown
@@ -47,7 +51,7 @@ class NavigatorBase:
     # ------------------------------------------------------------------ API
     @property
     def mission_active(self):
-        return self.mission_started and not self.manual
+        return self.mission_started and not self.manual and self.sensors_ok
 
     def submit(self, cmd):
         """Queue a GCS command (dict, legacy format); it is handled at the next step()."""

@@ -143,7 +143,7 @@ class TeknofestNavigator(NavigatorBase):
             self.status.update(published)
 
         # G. control
-        if self.manual or not self.mission_started:
+        if not mission_active:
             self.mixer.mix(1500, 0)
         elif not skip_default_nav and target is not None:
             self.guidance.drive(target, task, frame.x, frame.y, heading, self.speed_mps,

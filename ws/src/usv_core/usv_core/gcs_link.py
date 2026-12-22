@@ -12,7 +12,9 @@ Protocol (unchanged from 2026, usv_legacy utils/telem.py and core/nav_process.py
                error, k task, la lo position, xa xo target, ds distance, m manual, f FPS,
                r relay (-1 unknown), tc ts Task 3 colour and its source, aq the last
                command done, kq (2027) the tasks still to come, '>'-joined, kd (2027)
-               the tasks finished with, '>'-joined; waypoint mini packets {i, q, w, wa, wo}
+               the tasks finished with, '>'-joined, sf (2027) the sensors the boat has
+               stopped for (gps, heading), only while it has; waypoint mini packets
+               {i, q, w, wa, wo}
   GCS -> boat  {target_id, cmd, ..., cq}: set_manual, set_task, set_gps, set_target_color,
                set_relay, emergency_stop, (2027) task (see task_request); cq = the
                command's number, the boat answers with aq in its telemetry; the GCS
@@ -23,7 +25,8 @@ Two links change two things:
     (CommandFilter: anything at or below the last one done is a copy) and acks on both
   * telemetry arrives twice: the GCS keeps the newest per boat (NewestFilter on q)
 The GCS numbers each boat's commands on their own (ReliableSender per boat), since the
-radio is shared and each boat acks only its own.
+radio is shared and each boat acks only its own. An emergency stop does not queue: it goes
+at once and takes the commands still waiting off the queue.
 
 Boat to boat (2027 step 12): the RFD is one channel, so each boat already hears the other's
 telemetry; on the Ubiquiti network the bridge also sends it to the other boat (peers). The
@@ -48,6 +51,8 @@ SEQ_MOD = 100000                  # q wraps here (2026)
 COPY_WINDOW = 1000                # a cq this far below the last one is a new GCS, not a copy
 RESEND_S = 0.6                    # the 2026 GCS's resend period and tries
 MAX_TRIES = 8
+AT_ONCE = ('emergency_stop',)     # goes past the queue ...
+AT_ONCE_TRIES = 100               # ... and is resent for a minute, not 5 s
 MAX_LINE = 8192                   # a line longer than this lost its newline: resync
 MARKERS = ('{"i"', '{"target_id"', '{"cmd"', '{"id"')
 
@@ -141,8 +146,12 @@ class CommandFilter:
         return self.last - cq > COPY_WINDOW
 
     def done(self, cq):
-        if cq is not None:
-            self.last = int(cq)
+        if cq is None:
+            return
+        cq = int(cq)
+        # Never back by a little: a command overtaken by an emergency stop may answer late
+        if cq > self.last or self.last - cq > COPY_WINDOW:
+            self.last = cq
 
 
 class NewestFilter:
@@ -172,22 +181,33 @@ class ReliableSender:
 
     Acks are cumulative (the boat does commands in order): aq >= cq means that command and
     all before it landed. A boat that remembers a larger number (it outlived a GCS restart)
-    moves our numbering past it, so new commands are not taken for copies.
+    moves our numbering past it, so new commands are not taken for copies; those waiting get
+    new numbers too (the boat took theirs for copies: its ack is not for them). start: the
+    first number less one; the GCS gives the time, as in 2026, so that a restarted one is
+    past its earlier numbers from the start.
+
+    An emergency stop (AT_ONCE) waits for nothing: it is sent at once and what still waited is
+    taken off (`dropped`): a set_manual or a relay ON from before must not follow a stop.
+    (2026-12-22: it was sent up to 5 s later, behind a command the boat did not answer.)
     """
 
-    def __init__(self, boat, send):
+    def __init__(self, boat, send, start=0):
         self.boat = boat
         self.send = send              # send(dict): out on every link
-        self.seq = 0
+        self.seq = int(start)
         self.last_aq = -1
         self.pending = []
         self.tries = 0
         self.last_tx = 0.0
         self.failed = []              # commands given up on (shown to the operator)
+        self.dropped = []             # taken off the queue by an emergency stop (shown too)
 
     def command(self, cmd, now, **fields):
         self.seq += 1
         payload = {'target_id': self.boat, 'cmd': cmd, **fields, 'cq': self.seq}
+        if cmd in AT_ONCE:
+            self.dropped += [p for p in self.pending if p['cmd'] not in AT_ONCE]
+            self.pending, self.tries = [], 0
         self.pending.append(payload)
         if len(self.pending) == 1:
             self.service(now, force=True)
@@ -195,10 +215,15 @@ class ReliableSender:
 
     def on_ack(self, aq, now):
         aq = int(aq)
-        if aq > self.seq:
+        renumber = aq > self.seq      # not an ack of ours: we never sent that many
+        if renumber:
             self.seq = aq
+            for k, payload in enumerate(self.pending):
+                self.seq += 1
+                self.pending[k] = dict(payload, cq=self.seq)
+            self.tries = 0
         self.last_aq = aq
-        self.service(now)
+        self.service(now, force=renumber)
 
     def service(self, now, force=False):
         """Drop what is acked; (re)send the head every RESEND_S; give up after MAX_TRIES."""
@@ -209,7 +234,8 @@ class ReliableSender:
         if not self.pending:
             return
         if force or now - self.last_tx >= RESEND_S:
-            if self.tries >= MAX_TRIES:
+            if self.tries >= (AT_ONCE_TRIES if self.pending[0]['cmd'] in AT_ONCE
+                              else MAX_TRIES):
                 self.failed.append(self.pending.pop(0))
                 self.tries = 0
                 if not self.pending:
@@ -314,8 +340,9 @@ def telemetry(state, boat, q, aq):
     state: dict with pwm (rear_left, rear_right, front_left, front_right, steer), speed,
     heading, lat, lon, task, manual, advised_course, angle_error, control_error,
     target_lat, target_lon, target_dist, fps, relay, target_color, target_color_source;
-    missing values are sent as 0 (relay as -1, unknown).
+    missing values are sent as 0 (relay as -1, unknown). sensor_fault goes only when set.
     """
+    fault = str(state.get('sensor_fault') or '')
     pwm = state.get('pwm', {})
     task = state.get('task', '')
     return {
@@ -344,6 +371,7 @@ def telemetry(state, boat, q, aq):
         # 2027 (decided 2026-12-14): where it found a task and began it, 'task@lat,lon'
         # each: the other boat looks there first (found_text / parse_found)
         'kf': '>'.join(str(t) for t in state.get('found', ())),
+        **({'sf': fault} if fault else {}),
     }
 
 

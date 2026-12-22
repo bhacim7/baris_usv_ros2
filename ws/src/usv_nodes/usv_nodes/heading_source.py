@@ -8,10 +8,10 @@ Replaces the heading selection at the top of the legacy nav loop (nav_process li
   /usv/heading/fc   std_msgs/Float32  Orange Cube EKF heading (fc_bridge / sim_bridge)
   /usv/heading      std_msgs/Float32  the selected heading, at the legacy loop rate
 
-Legacy behaviour kept on purpose:
-  * before the first ZED sample the ZED heading counts as 0.0 (shared_state default),
-    which is published as a real heading. A warning says so every 5 s.
-  * the newest value of each source is used however old it is (no staleness check).
+Changed from legacy (2026-12-22): a source not heard for max_age_s counts as gone, and
+without a heading to steer by nothing is published (a warning says so every 5 s); the
+navigator then stops the boat. Legacy published 0.0 (north) before the first ZED sample and the
+last value for ever after the ZED had died.
 
 Topic and service names are relative to the boat's namespace (sim.launch.py
 boat:=azure|marine): the /usv/... names above are /azure/... on Azure, /marine/... on Marine.
@@ -22,7 +22,8 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import Float32
 
-from usv_core.heading import select_heading, SOURCES
+from usv_core.heading import current_heading, SOURCES
+from usv_core.safety import HEADING_MAX_AGE_S
 
 
 class HeadingSource(Node):
@@ -31,11 +32,12 @@ class HeadingSource(Node):
         super().__init__('heading_source')
         self.source = self.declare_parameter('source', 'ZED').value
         rate_hz = self.declare_parameter('rate_hz', 50.0).value
+        self.max_age_s = self.declare_parameter('max_age_s', HEADING_MAX_AGE_S).value
         if self.source not in SOURCES:
             self.get_logger().warn(
                 f'unknown source {self.source!r}: legacy falls back to the ZED heading')
 
-        self.zed = None
+        self.zed = None               # (value, when heard)
         self.fc = None
         self.create_subscription(Float32, 'heading/zed', self.on_zed, 10)
         self.create_subscription(Float32, 'heading/fc', self.on_fc, 10)
@@ -44,20 +46,28 @@ class HeadingSource(Node):
         self.get_logger().info(f'heading_source: {self.source} at {rate_hz:.0f} Hz')
 
     def on_zed(self, msg):
-        self.zed = msg.data
+        self.zed = (msg.data, self.now_s())
 
     def on_fc(self, msg):
-        self.fc = msg.data
+        self.fc = (msg.data, self.now_s())
+
+    def now_s(self):
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def current(self, sample):
+        """Return a source's value, or None if it was not heard within max_age_s."""
+        if sample is None or self.now_s() - sample[1] > self.max_age_s:
+            return None
+        return sample[0]
 
     def publish(self):
-        zed = self.zed
-        if zed is None:
-            zed = 0.0
-            if self.source != 'FC' or self.fc is None:
-                self.get_logger().warn(
-                    'no ZED heading yet: using 0.0 as the legacy code does',
-                    throttle_duration_sec=5.0)
-        heading = select_heading(self.source, zed, self.fc)
+        heading = current_heading(self.source, self.current(self.zed), self.current(self.fc))
+        if heading is None:
+            self.get_logger().warn(
+                f'no {"heading" if self.source == "FC" else "ZED heading"} for '
+                f'{self.max_age_s:.1f} s: publishing none, the boat stops',
+                throttle_duration_sec=5.0)
+            return
         self.pub.publish(Float32(data=float(heading)))
 
 

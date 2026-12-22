@@ -147,7 +147,10 @@ def main():
     while time.monotonic() - t0 < 10.0:
         now = time.monotonic()
         for link, pkt in links.read(now):
-            if pkt.get('i') == number and 'aq' in pkt and int(pkt['aq']) >= cq:
+            if pkt.get('i') != number or 'aq' not in pkt:
+                continue
+            sender.on_ack(pkt['aq'], now)     # a boat past our number: sent again, renumbered
+            if not sender.pending:
                 print(f'acked by boat {number} via {link} after {now - t0:.2f} s '
                       f"(aq {pkt['aq']}, manual {pkt.get('m')})")
                 return 0

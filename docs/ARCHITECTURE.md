@@ -75,7 +75,7 @@ These are not cleaned up during the port, because the gains were tuned against t
 |---|---|---|
 | `fc_bridge` | `USVController` | Wraps the existing pymavlink class. Publishes position, speed, FC heading and relay state. Applies `ThrusterPwm` with the legacy write thinning. Neutralises thrusters if no command arrives for 0.5 s. Handles relay and emergency stop |
 | `perception` | `camera_process` | ZED (pyzed) + YOLO + object memory in one process. Publishes buoys, ZED heading, attitude and FPS. Writes the HUD video (frames never leave the process) |
-| `heading_source` | heading selection in `nav_process` | Selects ZED, FC or fused heading (`HEADING_SOURCE`) and publishes `/usv/heading` |
+| `heading_source` | heading selection in `nav_process` | Selects ZED, FC or fused heading (`HEADING_SOURCE`) and publishes `/usv/heading`; nothing when the source is silent (section 9) |
 | `navigator` | `nav_process` | 25 Hz timer: mission state machine, local costmap, A*, Task 2 corridor, LOS/PID and Pure Pursuit, mixer. Publishes `ThrusterPwm` and `NavStatus`. Parameter `competition` picks the rule book: `teknofest` (legacy, GPS points, `/usv/buoys`) or `roboboat` (the run from `/usv/map` and `/usv/detections`); GCS services, modes and the emergency latch are shared (`usv_core.nav_base`) |
 | `telemetry_bridge` | `telem_process`, `utils/telem.py` | 2026 JSON protocol unchanged, over two links at once (2027: Ubiquiti UDP + RFD900x, `usv_core/gcs_link.py`); a command is done once whichever link brings it, `aq` echoed after its service answered. Written 2026-11-10 (step 5a) |
 | `recorder` | CSV + `CostmapRecorder` | Competition deliverables: vehicle CSV (2 Hz, legacy header) and costmap record |
@@ -136,6 +136,7 @@ common frame for two boats.
 | `/usv/relay_state` | `std_msgs/Int8` (-1 unknown, 0 off, 1 on) | `fc_bridge` / `sim_bridge` | telemetry_bridge |
 | `/usv/buoys` | `usv_interfaces/BuoyArray` | `perception` / `fake_perception` | navigator, recorder |
 | `/usv/perception/fps` | `std_msgs/Float32` | `perception` | telemetry_bridge |
+| `/usv/sensor_fault` | `std_msgs/String` (`gps`, `heading`, `gps+heading`, empty = all well) | `navigator` | telemetry_bridge (wire key `sf`), recorder |
 | `/usv/thrusters/pwm` | `usv_interfaces/ThrusterPwm` | `navigator` | fc_bridge / sim_bridge, telemetry_bridge, perception (HUD) |
 | `/usv/nav_status` | `usv_interfaces/NavStatus` (10 Hz) | `navigator` | telemetry_bridge, recorder, perception (HUD) |
 | `/usv/mission/waypoints` | `usv_interfaces/WaypointArray` *latched* | `navigator` | telemetry_bridge |
@@ -281,6 +282,9 @@ services and the 25 Hz timer.
 | `navigator` stalls or dies | `fc_bridge` neutralises after 0.5 s without `ThrusterPwm`; launch `respawn` restarts a dead node |
 | Node receives SIGTERM | Catches `ExternalShutdownException`; `navigator` publishes neutral before exiting |
 | Manual mode / mission not started | Mission state does not advance; motors neutral (legacy behaviour) |
+| GPS or heading silent (2026-12-22) | No usable fix for `fix_max_age_s` (2 s) or no heading for `heading_max_age_s` (1 s): the navigator pauses the mission as MANUAL does (neutral, task kept) and goes on by itself when it is back. `/usv/sensor_fault` names the sensor; the GCS shows it under SENSORS. `heading_source` publishes nothing when its source is silent for 1 s; the mapper takes nothing in meanwhile. Holds for every rule book, readiness included. `fc_bridge` (phase 7) must publish `/usv/fix` only for a **new** `GPS_RAW_INT` with its fix type in `status`, never repeat the last one, or this check is blind |
+| `mapper` dies and is restarted | It maps from a new origin; the navigator puts that map into the frame of its first origin (`usv_core.world_map.MapFrame`), so home and the places found stay. Landmarks seen before are gone until seen again |
+| Command lost, cut or unanswered | An unreadable packet is left out, not acked. The GCS sends an emergency stop at once, past waiting commands (those are dropped and logged), and resends it for a minute |
 
 Open: detecting a node that is alive but stuck (legacy heartbeat watchdog). Not covered by
 `respawn`; to be designed.
@@ -385,7 +389,7 @@ so every node sees the same values (the legacy `spawn` copy problem disappears).
 | Stuck-node detection | Before sea trials |
 | ZED SDK and YOLO/TensorRT on Jetson AGX Thor | Phase 6 |
 | Legacy issues to fix after parity, each measured in simulation first: ZED depth (distance along the optical axis) used as the range to a buoy, up to ~30 % short at 45 deg; small far boxes: the 5 x 5 depth window spills below the box onto the water, so a buoy ~20 m away is measured at 11-14 m and can even pass the 12 m trust gate; buoys placed from the GNSS antenna instead of the camera (0.9 m); HUD speed (VFR_HUD) reads ~half the GPS speed and feeds the Pure Pursuit lookahead; no guard against a GPS freeze + jump (1.9 s, 8 m in the 2026-10-14 video); late buoy avoidance (three contacts in that run); ZED magnetometer not calibrated on the boat (heading error ~4-8 deg, heading dependent); attitude from the ZED pose probably in the camera's IMAGE frame (CSV roll/pitch may be pitch/yaw) | After parity |
-| Legacy navigator quirks kept for parity (phase 5): pre-flight passes on GPS latitude != 0 and heading != 0 only (no fix quality, data age, waypoints or perception check; a silent heading source publishes 0.0); Task 3 servo assumes the image centre at 640 px; in some Task 3 transition cycles no thruster command is issued (the last one holds for a cycle); the Task 3 anchor accepts unconfirmed far positions | After parity |
+| Legacy navigator quirks kept for parity (phase 5): pre-flight does not check waypoints or perception (fix status and data age are checked since 2026-12-22, section 9); Task 3 servo assumes the image centre at 640 px; in some Task 3 transition cycles no thruster command is issued (the last one holds for a cycle); the Task 3 anchor accepts unconfirmed far positions | After parity |
 
 ## 15. Roadmap
 

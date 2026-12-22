@@ -6,3 +6,5 @@
     source: ZED
     # The legacy nav loop recomputed the heading every cycle (50 Hz)
     rate_hz: 50.0
+    # A source not heard for this long is gone: no heading is published, the navigator stops
+    max_age_s: 1.0

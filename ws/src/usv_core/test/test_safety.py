@@ -5,7 +5,7 @@ Run: cd /ws/src/usv_core && python3 -m pytest test/test_safety.py -v
 """
 
 from usv_core.nav_config import NavConfig
-from usv_core.safety import EmergencyLatch, preflight_ready
+from usv_core.safety import EmergencyLatch, preflight_ready, SensorWatch, usable_fix
 from usv_core.teknofest_navigator import TeknofestNavigator
 
 NEUTRAL = (1500, 1500, 1500, 1500, 1500)
@@ -47,6 +47,58 @@ def test_preflight_is_the_legacy_check():
     assert not preflight_ready(40.7, 0.0)        # heading source silent (it publishes 0.0)
     assert not preflight_ready(0.0, 146.0)       # no GPS fix yet
     assert preflight_ready(40.7, 146.0)
+    assert not preflight_ready(float('nan'), 146.0)
+    assert not preflight_ready(40.7, float('nan'))
+
+
+def test_usable_fix():
+    assert usable_fix(27.37, -82.45)
+    assert not usable_fix(27.37, -82.45, status=-1)          # the receiver has no fix
+    assert not usable_fix(0.0, 0.0)
+    assert not usable_fix(float('nan'), float('nan'))
+
+
+def test_sensor_watch_names_what_is_silent():
+    w = SensorWatch({'gps': 2.0, 'heading': 1.0})
+    assert w.fault(0.0) == 'gps+heading'                     # never heard
+    w.heard('gps', 10.0)
+    w.heard('heading', 10.0)
+    assert w.fault(11.0) == ''
+    assert w.fault(11.5) == 'heading'
+    w.heard('heading', 12.4)
+    assert w.fault(12.5) == 'gps'
+    w.heard('gps', 12.6)
+    assert w.fault(12.7) == ''
+    assert w.fault(3.0) == '' and w.fault(6.0) == 'gps+heading'      # the clock went back
+
+
+def test_lost_sensor_stops_the_boat_and_it_goes_on_after():
+    run = Run()
+    for _ in range(10):
+        cmd = run.step()
+    assert pwm(cmd) != NEUTRAL
+    task = run.nav.task
+    run.nav.sensors_ok = False
+    for _ in range(25):                          # eases to neutral like MANUAL, within 1 s
+        run.step()
+    for _ in range(50):
+        assert pwm(run.step()) == NEUTRAL
+    assert run.nav.manual is False and run.nav.task == task
+    run.nav.sensors_ok = True
+    for _ in range(10):
+        cmd = run.step()
+    assert pwm(cmd) != NEUTRAL
+
+
+def test_command_that_fails_is_told_and_the_loop_goes_on():
+    logs = []
+    run = Run()
+    run.nav.log = logs.append
+    run.nav.commands.on_error = logs.append
+    run.step({'cmd': 'set_task', 'cq': 'x', 'task_name': 'TASK2_START'})
+    assert any('Command failed' in line for line in logs)
+    run.step({'cmd': 'emergency_stop'})
+    assert run.nav.emergency.active
 
 
 def test_emergency_neutralises_in_the_same_cycle_and_holds():

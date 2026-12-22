@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'legacy'))
 
 import pytest  # noqa: E402
 from usv_core.heading import (  # noqa: E402
+    current_heading,
     HeadingFilter, LEGACY_DECLINATION_DEG, select_heading, zed_heading)
 from utils import navigasyon as legacy_nav  # noqa: E402
 from utils.headingFilter import KalmanFilter as LegacyFilter  # noqa: E402
@@ -82,3 +83,13 @@ def test_select_heading_matches_legacy(source):
 
 def test_fused_averages_across_north():
     assert select_heading('FUSED', 350.0, 10.0) == pytest.approx(0.0)
+
+
+def test_no_heading_when_its_source_is_silent():
+    assert current_heading('ZED', None, 90.0) is None        # legacy: 0.0 = north
+    assert current_heading('FUSED', None, 90.0) is None
+    assert current_heading('FC', None, None) is None
+    assert current_heading('FC', None, 90.0) == 90.0
+    for source in ('ZED', 'FC', 'FUSED'):
+        for fc in (None, 120.0):
+            assert current_heading(source, 100.0, fc) == select_heading(source, 100.0, fc)

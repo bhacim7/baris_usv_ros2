@@ -30,6 +30,7 @@ from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import Imu, NavSatFix
 from std_msgs.msg import ColorRGBA, Float32
+from usv_core.safety import FIX_MAX_AGE_S, HEADING_MAX_AGE_S, SensorWatch, usable_fix
 from usv_core.world_map import enu, MapConfig, WorldMap
 from usv_interfaces.msg import DetectionArray, Landmark, LandmarkArray
 from visualization_msgs.msg import Marker, MarkerArray
@@ -79,6 +80,10 @@ class MapperNode(Node):
         self.map_file = p('map_file', '').value
         publish_hz = p('publish_hz', 2.0).value
 
+        # Detections are placed by the fix and the heading: with either gone the boat stops but
+        # drifts, and what the camera sees would be put where it is not
+        self.watch = SensorWatch({'gps': p('fix_max_age_s', FIX_MAX_AGE_S).value,
+                                  'heading': p('heading_max_age_s', HEADING_MAX_AGE_S).value})
         self.fix = None
         self.heading = None
         self.yaw_rate = 0.0           # deg/s, from /usv/imu
@@ -94,19 +99,25 @@ class MapperNode(Node):
 
     # ------------------------------------------------------------------ inputs
     def on_fix(self, msg):
-        if msg.latitude == 0.0 and msg.longitude == 0.0:
-            return
+        if not usable_fix(msg.latitude, msg.longitude, msg.status.status):
+            return              # as the origin it would spoil the map for the whole run
         if self.map.origin is None:
             self.map.set_origin(msg.latitude, msg.longitude)
             self.get_logger().info(
                 f'map origin {msg.latitude:.7f}, {msg.longitude:.7f}')
         self.fix = (msg.latitude, msg.longitude)
+        self.watch.heard('gps', self.now_s())
         e, n = enu(msg.latitude, msg.longitude, *self.map.origin)
         if not self.track or math.hypot(e - self.track[-1][0], n - self.track[-1][1]) > 0.3:
             self.track.append((e, n))
 
+    def now_s(self):
+        return self.get_clock().now().nanoseconds * 1e-9
+
     def on_heading(self, msg):
-        self.heading = msg.data
+        if math.isfinite(msg.data):
+            self.heading = msg.data
+            self.watch.heard('heading', self.now_s())
 
     def on_imu(self, msg):
         self.yaw_rate = math.degrees(msg.angular_velocity.z)
@@ -114,6 +125,11 @@ class MapperNode(Node):
     def on_detections(self, msg):
         if self.map.origin is None:
             return              # no fix yet: nothing could be placed anyway
+        fault = self.watch.fault(self.now_s())
+        if fault:
+            self.get_logger().warn(f'{fault} not heard: the map takes nothing in',
+                                   throttle_duration_sec=5.0)
+            return
         now = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         self.map.add_frame([{'class_name': d.class_name, 'position_ok': d.position_ok,
                              'distance_m': d.distance_m, 'lat': d.latitude,

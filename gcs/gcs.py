@@ -396,7 +396,7 @@ _WIRE_KEYS = {
     "i": "id", "t": "t_ms", "a": "pwm_L", "b": "pwm_R", "c": "pwm_FL", "d": "pwm_FR",
     "s": "pwm_STEER", "v": "spd", "h": "hdg", "th": "trg_hdg", "ea": "err_ang",
     "ce": "ctrl_err", "k": "task", "ds": "dist", "m": "mod", "f": "FPS", "r": "relay",
-    "tc": "tcol", "kq": "task_queue", "kd": "tasks_done",
+    "tc": "tcol", "kq": "task_queue", "kd": "tasks_done", "sf": "sensor_fault",
 }
 
 
@@ -493,10 +493,11 @@ class LinkWorker(QThread):
             out["tsrc"] = "drone" if int(d.get("ts", 0)) else "cfg"
             out.pop("ts", None)
 
-        # Never transmitted: it has always been the constant "GOOD" on the boat, so paying
-        # for it three times a second bought nothing. Filled in so SENSORS reads
-        # exactly as it did before.
-        out.setdefault("hlth", "GOOD")
+        # "sf" comes only while the boat has stopped for a sensor (gps, heading): SENSORS
+        # reads that, else GOOD. Only the full telemetry says it ("k"): not the waypoint
+        # and report packets in between.
+        if "k" in d:
+            out["hlth"] = str(d.get("sf") or "GOOD")
 
         # Task states travel as small integers; unknown values pass through as-is.
         if isinstance(out.get("task"), int):
@@ -2683,7 +2684,9 @@ class MainWindow(QtWidgets.QMainWindow):
         # late would be worse than losing them.
         # 2027: one numbered queue per boat (gcs_link.ReliableSender): the radio is shared
         # and each boat acks only its own commands
-        self._senders = {bid: gcs_link.ReliableSender(bid, self._tx) for bid in BOATS}
+        self._senders = {bid: gcs_link.ReliableSender(bid, self._tx, self._first_cq())
+                         for bid in BOATS}
+        self._sensor_fault = {}           # number -> the sensors it has stopped for ('' = none)
         self._lk_by = {}
         self._connected = False
         self._hb_timers = {}
@@ -3541,6 +3544,14 @@ class MainWindow(QtWidgets.QMainWindow):
         s("TIME", "t_ms")
         s("FPS", "FPS")
         s("SENSORS", "hlth")
+        if "hlth" in d:
+            fault = "" if d["hlth"] == "GOOD" else d["hlth"]
+            if fault != self._sensor_fault.get(bid, ""):
+                self._sensor_fault[bid] = fault
+                self._boat_log(bid, f"⚠ SENSOR LOST: {fault}. The boat does not move until it "
+                                    "is back" if fault else "Sensors back")
+                if fault:
+                    QtWidgets.QApplication.beep()
 
         # Relay state: -1 = the vehicle does not report RELAY_STATUS -> say "unknown", do not guess.
         # R1 ack intake. If the boat remembers a LARGER sequence than anything this
@@ -3665,12 +3676,18 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.worker_1:
             self.worker_1.queue_send(obj)
 
+    @staticmethod
+    def _first_cq():
+        """Start numbering at the time, so a restarted GCS is past its earlier commands."""
+        return int(time.time()) % 1000000
+
     def _send_reliable(self, payload):
         """Queue a command for its boat (payload's target_id): numbered, resent until acked."""
         if not self.worker_1:
             return
         bid = int(payload.get("target_id", 1))
-        sender = self._senders.setdefault(bid, gcs_link.ReliableSender(bid, self._tx))
+        sender = self._senders.setdefault(
+            bid, gcs_link.ReliableSender(bid, self._tx, self._first_cq()))
         fields = {k: v for k, v in payload.items() if k not in ("target_id", "cmd", "cq")}
         sender.command(payload["cmd"], time.time(), **fields)
 
@@ -3679,10 +3696,14 @@ class MainWindow(QtWidgets.QMainWindow):
         now = time.time()
         for bid, sender in self._senders.items():
             sender.service(now)
+            while sender.dropped:
+                gone = sender.dropped.pop(0)
+                self._boat_log(bid, f"NOT SENT: {gone.get('cmd')} (the emergency stop "
+                                    "went first)")
             while sender.failed:
                 dead = sender.failed.pop(0)
                 self._boat_log(bid, f"⚠ COMMAND NOT DELIVERED: {dead.get('cmd')} "
-                                    f"({gcs_link.MAX_TRIES} tries)")
+                                    "(the boat did not answer)")
 
     def _send_cmd(self, bid, cmd, val):
         self._send_reliable({"target_id": bid, "cmd": cmd, "value": val})

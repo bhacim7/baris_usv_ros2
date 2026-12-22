@@ -34,8 +34,11 @@ packet from another boat is published on `peers` (usv_interfaces/Peer): where it
 it does, what it has finished with (kd: the navigator waits on it, start_after). No extra
 packet on the air: the telemetry is the message.
 
+A packet that cannot be read (the radio cuts lines, and a cut one may still be valid JSON)
+is left out with a warning and not acked, so the GCS resends it; it must not take the node down.
+
 Subscribes: nav_status, thrusters/pwm, fix, heading, speed, relay_state, perception/fps,
-mission/waypoints. Publishes: task_request, peers. Links: udp_listen_port /
+sensor_fault, mission/waypoints. Publishes: task_request, peers. Links: udp_listen_port /
 gcs_host:gcs_port and the peers' addresses (Ubiquiti; off when there is neither) and
 serial_port at serial_baud (RFD; empty = off). peers: 'name=number[@host:port],...', every
 boat of the fleet (this one is left out by its number), e.g.
@@ -50,12 +53,15 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import NavSatFix
-from std_msgs.msg import Float32, Int8
+from std_msgs.msg import Float32, Int8, String
 from std_srvs.srv import SetBool, Trigger
 from usv_core import gcs_link
 from usv_interfaces.msg import (NavStatus, Peer, TaskReport, TaskRequest, ThrusterPwm,
                                 WaypointArray)
 from usv_interfaces.srv import SetTargetColor, SetTask, SetWaypoint
+
+
+IN_FLIGHT_S = 3.0                 # a service that has not answered for this long: try again
 
 
 class TelemetryBridge(Node):
@@ -95,7 +101,8 @@ class TelemetryBridge(Node):
                 self.get_logger().error(f'RFD {serial_port}: {e}; going on without it')
         self.links = gcs_link.Links(links)
         self.filter = gcs_link.CommandFilter()
-        self.in_flight = None         # cq whose service call has not answered yet
+        self.in_flight = None         # cq whose service call has not answered yet ...
+        self.in_flight_t = 0.0        # ... and since when
         self.state = {}
         self.q = 0
         self.waypoints, self.wp_sent, self.wp_sent_t, self.wp_cycle = {}, {}, 0.0, 0
@@ -110,6 +117,7 @@ class TelemetryBridge(Node):
         self.create_subscription(Float32, 'speed', self.on_value('speed'), 10)
         self.create_subscription(Float32, 'perception/fps', self.on_value('fps'), 10)
         self.create_subscription(Int8, 'relay_state', self.on_value('relay'), 10)
+        self.create_subscription(String, 'sensor_fault', self.on_value('sensor_fault'), 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(WaypointArray, 'mission/waypoints', self.on_waypoints,
                                  latched)
@@ -188,18 +196,26 @@ class TelemetryBridge(Node):
     # ------------------------------------------------------------------ commands
     def poll(self):
         for link, obj in self.links.read():
-            if 'cmd' not in obj:
-                self.on_peer(link, obj)   # another boat's telemetry; else the drone, an echo
-                continue
-            target = obj.get('target_id')
-            if target is not None and int(target) != self.boat:
-                continue              # the radio is shared: not for us
-            cq = obj.get('cq')
-            if cq is not None and cq == self.in_flight:
-                continue              # its copy from the other link, still being done
-            if not self.filter.is_new(cq):
-                continue              # done already (the ack is on its way)
-            self.do(obj, cq, link)
+            try:
+                self.take(link, obj)
+            except Exception as e:     # noqa: B902 (whatever the radio made of it)
+                self.get_logger().warn(f'unreadable packet ({link}), left out: {e!r}',
+                                       throttle_duration_sec=2.0)
+
+    def take(self, link, obj):
+        if 'cmd' not in obj:
+            self.on_peer(link, obj)   # another boat's telemetry; else the drone, an echo
+            return
+        target = obj.get('target_id')
+        if target is not None and int(target) != self.boat:
+            return                    # the radio is shared: not for us
+        cq = obj.get('cq')
+        if cq is not None and cq == self.in_flight and \
+                time.monotonic() - self.in_flight_t < IN_FLIGHT_S:
+            return                    # its copy from the other link, still being done
+        if not self.filter.is_new(cq):
+            return                    # done already (the ack is on its way)
+        self.do(obj, cq, link)
 
     def do(self, obj, cq, link):
         cmd = obj['cmd']
@@ -248,7 +264,7 @@ class TelemetryBridge(Node):
             self.get_logger().warn(f'{cmd}: no service yet; the GCS will resend',
                                    throttle_duration_sec=2.0)
             return
-        self.in_flight = cq
+        self.in_flight, self.in_flight_t = cq, time.monotonic()
         left = {'n': len(ready)}
 
         def answered(future, name):
@@ -268,7 +284,8 @@ class TelemetryBridge(Node):
 
     def finish(self, cq):
         self.filter.done(cq)
-        self.in_flight = None
+        if cq == self.in_flight:      # not one that an emergency stop has overtaken
+            self.in_flight = None
         if self.filter.last != self.acked:
             self.broadcast()          # fast ack
 

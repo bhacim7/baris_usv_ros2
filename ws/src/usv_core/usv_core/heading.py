@@ -8,6 +8,8 @@ Heading pipeline ported from the legacy code (commit 5df3f5b).
                    Legacy hard-coded +6 (Istanbul); it is a parameter now (RoboBoat in the
                    USA used -6).
   select_heading   nav_process lines 462-471: HEADING_SOURCE 'ZED', 'FC' or 'FUSED'.
+  current_heading  select_heading on what is heard now, None when there is no heading to
+                   steer by (2026-12-22; legacy: 0.0 or the last value, however old)
 
 test/test_heading.py checks these against the frozen legacy copies.
 """
@@ -81,3 +83,17 @@ def select_heading(source, zed_heading_deg, fc_heading_deg):
         diff = signed_angle_difference(zed_heading_deg, fc_heading_deg)
         return (zed_heading_deg + (diff * 0.5)) % 360
     return zed_heading_deg
+
+
+def current_heading(source, zed_heading_deg, fc_heading_deg):
+    """
+    Return the heading to steer by now, or None; a source gone silent is given as None.
+
+    FC falls back to the ZED as in legacy; ZED and FUSED need the ZED (the FC's compass is
+    not a stand-in for it: another magnetometer, another error).
+    """
+    if source == 'FC' and fc_heading_deg is not None:
+        return select_heading(source, None, fc_heading_deg)
+    if zed_heading_deg is None:
+        return None
+    return select_heading(source, zed_heading_deg, fc_heading_deg)

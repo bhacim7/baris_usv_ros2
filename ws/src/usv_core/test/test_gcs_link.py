@@ -92,7 +92,7 @@ def test_sender_resends_until_acked_and_numbers_per_boat():
 def test_sender_gives_up_after_its_tries():
     sent = []
     s = gcs_link.ReliableSender(1, sent.append)
-    s.command('emergency_stop', 0.0)
+    s.command('set_manual', 0.0, value=True)
     for k in range(1, 20):
         s.service(k * 0.7)
     assert len(sent) == gcs_link.MAX_TRIES and len(s.failed) == 1
@@ -297,3 +297,55 @@ def test_where_a_task_was_found_goes_to_the_other_boat():
     assert gcs_link.telemetry({}, 1, 0, -1)['kf'] == ''
     assert gcs_link.parse_found(['task2@x,1', 'bad', '@1,2', 'task1@1.5,2']) == \
         {'task1': (1.5, 2.0)}
+
+
+def test_emergency_stop_does_not_wait_behind_an_unanswered_command():
+    sent = []
+    s = gcs_link.ReliableSender(1, sent.append)
+    s.command('set_task', 0.0, task_name='X')
+    s.command('set_relay', 0.0, value=1)
+    s.command('emergency_stop', 0.1)
+    assert sent[-1]['cmd'] == 'emergency_stop'               # at once
+    assert [p['cmd'] for p in s.dropped] == ['set_task', 'set_relay']
+    s.command('set_manual', 0.2, value=True)                 # what comes after waits for it
+    for k in range(1, 40):
+        s.service(0.1 + k * 0.7)
+    assert not s.failed and all(p['cmd'] == 'emergency_stop' for p in sent[1:])
+    s.on_ack(3, 30.0)
+    assert sent[-1]['cmd'] == 'set_manual'
+
+
+def test_restarted_gcs_does_not_take_the_boats_old_ack_for_its_own():
+    boat, done, sent = gcs_link.CommandFilter(), [], []
+    boat.done(40)                                            # from the GCS before its restart
+    s = gcs_link.ReliableSender(1, sent.append)
+
+    def deliver(now):
+        for p in sent:
+            if boat.is_new(p['cq']):
+                done.append(p['cmd'])
+                boat.done(p['cq'])
+        s.on_ack(boat.last, now)
+
+    s.command('emergency_stop', 0.0)
+    deliver(0.1)                                             # cq 1: a copy to the boat
+    assert done == [] and s.pending and sent[-1]['cq'] == 41
+    deliver(0.2)
+    assert done == ['emergency_stop'] and not s.pending
+    # Numbered from the time, it is past them from the start
+    assert gcs_link.ReliableSender(1, sent.append, 5000).command('set_relay', 1.0) == 5001
+
+
+def test_overtaken_command_answering_late_does_not_move_the_ack_back():
+    f = gcs_link.CommandFilter()
+    f.done(8)                                                # the emergency stop
+    f.done(7)                                                # the one it overtook
+    assert f.last == 8 and not f.is_new(8)
+    f.done(8 + 2 * gcs_link.COPY_WINDOW)
+    f.done(3)                                                # a GCS numbering from scratch
+    assert f.last == 3
+
+
+def test_sensor_fault_is_sent_only_while_there_is_one():
+    assert 'sf' not in gcs_link.telemetry({'sensor_fault': ''}, 1, 0, -1)
+    assert gcs_link.telemetry({'sensor_fault': 'gps'}, 1, 0, -1)['sf'] == 'gps'

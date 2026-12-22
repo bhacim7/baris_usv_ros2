@@ -21,8 +21,9 @@ from collections import deque
 
 class CommandFilter:
 
-    def __init__(self, vehicle_id):
+    def __init__(self, vehicle_id, on_error=None):
         self.vehicle_id = vehicle_id
+        self.on_error = on_error      # on_error(text): a command that failed is told
         self.pending = deque()
         self.last_cq = None
         self.last_ack = None
@@ -44,5 +45,7 @@ class CommandFilter:
                 if cq is not None:
                     self.last_cq = int(cq)
                     self.last_ack = self.last_cq
-        except Exception:
-            pass
+        except Exception as e:
+            # As in legacy the loop goes on without it, but no longer silently
+            if self.on_error is not None:
+                self.on_error(f'Command failed, left out: {e!r}')

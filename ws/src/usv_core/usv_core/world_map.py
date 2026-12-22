@@ -293,7 +293,7 @@ class WorldMap:
 
     def set_origin(self, lat, lon):
         """Fix the local frame at the first GPS fix; later calls change nothing."""
-        if self.origin is None and lat and lon:
+        if self.origin is None and lat and lon and math.isfinite(lat) and math.isfinite(lon):
             self.origin = (float(lat), float(lon))
 
     def add(self, det, now, yaw_rate_dps=0.0):
@@ -496,4 +496,43 @@ class WorldMap:
                 'confirmed': self.confirmed(lm),
                 'closest': lm.closest_m, 'first_seen': lm.first_seen,
                 'last_seen': lm.last_seen})
+        return out
+
+
+class MapFrame:
+    """
+    The map in one frame for the whole run, also when the mapper restarts.
+
+    A mapper that died and was started again (launch respawn) takes the boat's place then
+    as its origin, and numbers its landmarks from 1. What the run remembers in map metres
+    (home, the ENTRY, the marina) would all move by as much: home 60 m off after a restart 60 m
+    out. So the first origin is kept, landmarks from another one are put into it by their
+    latitude and longitude, and their ids go on after the last one seen.
+    """
+
+    def __init__(self):
+        self.origin = None            # (lat, lon), the first one heard
+        self.restarts = 0
+        self._theirs = None           # the mapper's own origin now
+        self._id_base = 0
+        self._id_top = 0
+
+    def take(self, origin, landmarks):
+        """Return the landmark dicts (id, lat, lon, east, north, ...) in our frame."""
+        origin = (float(origin[0]), float(origin[1]))
+        if not all(math.isfinite(v) for v in origin):
+            return []
+        if self.origin is None:
+            self.origin = self._theirs = origin
+        elif origin != self._theirs:
+            self._theirs = origin
+            self._id_base = self._id_top
+            self.restarts += 1
+        out = landmarks
+        if self.restarts:
+            out = []
+            for lm in landmarks:
+                e, n = enu(lm['lat'], lm['lon'], *self.origin)
+                out.append(dict(lm, id=lm['id'] + self._id_base, east=e, north=n))
+        self._id_top = max([self._id_top] + [lm['id'] for lm in out])
         return out

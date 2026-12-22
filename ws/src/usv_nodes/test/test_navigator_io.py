@@ -19,7 +19,7 @@ from usv_nodes.navigator_io import (buoy_to_object, debris_config_from, detectio
 import yaml
 
 CONFIG = os.path.join(os.path.dirname(__file__), '..', 'config', 'navigator.yaml')
-NODE_ONLY = {'start_manual', 'status_hz', 'competition'}
+NODE_ONLY = {'start_manual', 'status_hz', 'competition', 'fix_max_age_s', 'heading_max_age_s'}
 
 
 def yaml_params():

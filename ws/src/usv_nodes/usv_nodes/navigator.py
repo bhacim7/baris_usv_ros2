@@ -25,6 +25,9 @@ Both share the GCS services, manual / auto and the emergency latch (usv_core.nav
        /usv/nav_status    usv_interfaces/NavStatus   status_hz (10 Hz)
        /usv/mission/waypoints  WaypointArray, latched, on start and on every change
                                (teknofest)
+       /usv/sensor_fault  std_msgs/String            gps, heading, gps+heading: not heard
+                                                     lately, the boat has stopped; '' =
+                                                     all well; status_hz
        /usv/plan          nav_msgs/Path              A* path, ENU metres from the first fix
                                                      (frame usv_local), status_hz
   services (the GCS commands; each is queued and handled at the start of the next cycle,
@@ -35,7 +38,11 @@ Both share the GCS services, manual / auto and the emergency latch (usv_core.nav
 
 Start-up as legacy main_orchestrator: MANUAL mode (parameter start_manual), and the mission
 counts as started only once the pre-flight check has passed (GPS latitude and heading both
-non-zero). On shutdown (Ctrl+C or SIGTERM from launch) one neutral command goes out.
+non-zero, both heard now). Later, a GPS or a heading not heard for fix_max_age_s /
+heading_max_age_s pauses the mission as MANUAL does (neutral, the task kept) until it is
+back (usv_core.safety.SensorWatch). The map stays in the frame of its first origin when the
+mapper restarts (usv_core.world_map.MapFrame). On shutdown (Ctrl+C or SIGTERM from launch)
+one neutral command goes out.
 
 Every time comes from the node clock; the buoys' last_seen uses the same clock.
 
@@ -54,7 +61,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import NavSatFix
-from std_msgs.msg import Float32, Int8
+from std_msgs.msg import Float32, Int8, String
 from std_srvs.srv import SetBool, Trigger
 from usv_core.gcs_link import found_text, parse_found
 from usv_core.mixer import NEUTRAL
@@ -64,9 +71,11 @@ from usv_core.nav_config import WAYPOINT_NAMES
 from usv_core.roboboat_navigator import Perception, RoboBoatNavigator
 from usv_core.marina_task import MarinaTask
 from usv_core.safe_passage_task import SafePassage
-from usv_core.safety import preflight_ready
+from usv_core.safety import (FIX_MAX_AGE_S, HEADING_MAX_AGE_S, preflight_ready, SensorWatch,
+                             usable_fix)
 from usv_core.sprint_task import SprintTask
 from usv_core.teknofest_navigator import TeknofestNavigator
+from usv_core.world_map import MapFrame
 from usv_interfaces.msg import (BuoyArray, DetectionArray, LandmarkArray, NavStatus, Peer,
                                 TaskReport, TaskRequest, ThrusterPwm, Waypoint,
                                 WaypointArray)
@@ -101,6 +110,11 @@ class NavigatorNode(Node):
         self.cfg = nav_config_from(lookup)
         start_manual = self.declare_parameter('start_manual', True).value
         status_hz = self.declare_parameter('status_hz', 10.0).value
+        # A sensor silent for longer than this stops the boat
+        self.watch = SensorWatch({
+            'gps': self.declare_parameter('fix_max_age_s', FIX_MAX_AGE_S).value,
+            'heading': self.declare_parameter('heading_max_age_s', HEADING_MAX_AGE_S).value})
+        self.fault = ''
         self.competition = self.declare_parameter('competition', 'teknofest').value
         if self.competition not in ('teknofest', 'roboboat'):
             raise ValueError(f'competition {self.competition!r}: teknofest or roboboat')
@@ -142,6 +156,7 @@ class NavigatorNode(Node):
         self.heading = None
         self.buoys = []
         self.perception = Perception()
+        self.map_frame = MapFrame()
         self.published_waypoints = None
 
         self.create_subscription(NavSatFix, 'fix', self.on_fix, 10)
@@ -168,6 +183,7 @@ class NavigatorNode(Node):
         self.pwm_pub = self.create_publisher(ThrusterPwm, 'thrusters/pwm', 10)
         self.status_pub = self.create_publisher(NavStatus, 'nav_status', 10)
         self.plan_pub = self.create_publisher(Path, 'plan', 10)
+        self.fault_pub = self.create_publisher(String, 'sensor_fault', 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.waypoints_pub = self.create_publisher(WaypointArray, 'mission/waypoints',
                                                    latched)
@@ -213,20 +229,30 @@ class NavigatorNode(Node):
 
     # ------------------------------------------------------------------ inputs
     def on_fix(self, msg):
-        self.fix = (msg.latitude, msg.longitude)
+        if usable_fix(msg.latitude, msg.longitude, msg.status.status):
+            self.fix = (msg.latitude, msg.longitude)
+            self.watch.heard('gps', self.now_s())
 
     def on_speed(self, msg):
         self.speed = msg.data
 
     def on_heading(self, msg):
-        self.heading = msg.data
+        if math.isfinite(msg.data):
+            self.heading = msg.data
+            self.watch.heard('heading', self.now_s())
 
     def on_buoys(self, msg):
         self.buoys = [buoy_to_object(b) for b in msg.buoys]
 
     def on_map(self, msg):
-        self.perception.landmarks = [landmark_to_dict(lm) for lm in msg.landmarks]
-        self.perception.origin = (msg.origin_latitude, msg.origin_longitude)
+        before = self.map_frame.restarts
+        self.perception.landmarks = self.map_frame.take(
+            (msg.origin_latitude, msg.origin_longitude),
+            [landmark_to_dict(lm) for lm in msg.landmarks])
+        self.perception.origin = self.map_frame.origin
+        if self.map_frame.restarts > before:
+            self.get_logger().warn('The mapper has restarted: its new map is put into the '
+                                   'old frame (home and the places found stay)')
 
     def on_task_request(self, msg):
         params = dict(zip(msg.keys, msg.values))
@@ -296,7 +322,8 @@ class NavigatorNode(Node):
     def tick(self):
         lat, lon = self.fix if self.fix is not None else (0.0, 0.0)
         heading = self.heading if self.heading is not None else 0.0
-        if not self.nav.mission_started and preflight_ready(lat, heading):
+        self.check_sensors()
+        if not self.nav.mission_started and not self.fault and preflight_ready(lat, heading):
             self.nav.mission_started = True
             self.get_logger().info('Pre-flight check passed: GPS fix and heading online.')
         seen = self.perception if self.roboboat else self.buoys
@@ -307,6 +334,17 @@ class NavigatorNode(Node):
                 self.publish_report(report)
         if not self.roboboat and self.nav.waypoints != self.published_waypoints:
             self.publish_waypoints()
+
+    def check_sensors(self):
+        """Stop the boat while the GPS or the heading is not heard; go on when it is back."""
+        fault = self.watch.fault(self.now_s())
+        if fault != self.fault and self.nav.mission_started:
+            if fault:
+                self.get_logger().error(f'SENSOR LOST: {fault}. The boat stops until it is back')
+            else:
+                self.get_logger().info(f'Sensor back ({self.fault}): going on')
+        self.fault = fault
+        self.nav.sensors_ok = not fault
 
     def publish_report(self, report):
         msg = TaskReport()
@@ -335,6 +373,7 @@ class NavigatorNode(Node):
         self.pwm_pub.publish(msg)
 
     def publish_status(self):
+        self.fault_pub.publish(String(data=self.fault))
         s = self.nav.status
         msg = NavStatus()
         msg.header.stamp = self.get_clock().now().to_msg()

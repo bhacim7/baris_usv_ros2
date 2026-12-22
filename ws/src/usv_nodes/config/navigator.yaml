@@ -8,6 +8,9 @@
     # --- node ---
     start_manual: true            # legacy main_orchestrator starts in MANUAL
     status_hz: 10.0               # /usv/nav_status and /usv/plan (NAV_PUBLISH_HZ)
+    fix_max_age_s: 2.0            # no GPS fix for this long: the boat stops until it is back
+                                  # (2 Hz on the boat, pauses of ~1.5 s seen in 2026)
+    heading_max_age_s: 1.0        # the same for the heading (50 Hz)
     # teknofest (legacy rule book, GPS points) or roboboat (run from the world map, phase 6);
     # sim.launch.py sets it from the course file's classes
     competition: teknofest

@@ -248,7 +248,8 @@ D1, D2, D6 ayar dosyasından ayrı ayrı kapatılabilir (§7.2). Eski TEKNOFEST 
 ### 4.4 `heading_source`
 
 `/usv/heading/zed` ve `/usv/heading/fc`'yi dinler, ayara göre birini seçer (şu an ZED, eski
-koddaki gibi) ve saniyede 50 kez `/usv/heading` olarak yayınlar.
+koddaki gibi) ve saniyede 50 kez `/usv/heading` olarak yayınlar. Seçili kaynak 1 saniye
+susarsa hiçbir şey yayınlamaz (22 Aralık; eski kod son değeri sonsuza dek kullanıyordu).
 
 ### 4.5 `mapper`: teknenin kendi haritası
 
@@ -298,6 +299,10 @@ Bulunamayanlar "eksik" listesine yazılır; koşu neyi araması gerektiğini bur
 **Başlangıç:** Manuel modda başlar (eski koddaki gibi). Kalkış kontrolü (GPS ve pruva var
 mı) geçince görev "başlamış" sayılır. Otomatiğe `/usv/set_manual false` ya da launch'ta
 `auto:=true` ile geçilir. Manuelde beyin nötr yayınlar.
+
+**Sensör kesilirse (22 Aralık):** 2 saniye GPS ya da 1 saniye pruva gelmezse tekne durur (nötr),
+görev korunur; sensör gelince kendiliğinden devam eder. Hangisinin kesildiği `/usv/sensor_fault`
+topic'inde ve GCS'de SENSORS satırında yazar.
 
 **Acil durum:** `/usv/navigator/emergency_stop` aynı döngüde nötr verir ve kilitlenir. Çıkış
 için önce röle açılır, sonra görev yeniden seçilir (`/usv/set_task`). Yalnızca röle açmak tekneyi

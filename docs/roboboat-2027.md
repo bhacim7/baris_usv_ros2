@@ -1957,6 +1957,17 @@ girer. Adım 7 (atış sistemi) ve Adım 8 (iki ZED) donanım hazır oldukça; s
 seviyeler onlardan sonra; Task 2'nin pinger seviyeleri hidrofon kararından sonra. El kitabı
 çıkınca bu plan §9'daki sorularla yeniden gözden geçirilir.
 
+### Suya inmeden düzeltilenler (22 Aralık incelemesi)
+1. GPS ya da pruva kesilince tekne eski değerle sürmeye devam ediyordu; artık duruyor, gelince
+   sürüyor (`SensorWatch`).
+2. `mapper` koşu ortasında yeniden başlarsa ev ve bulunan yerler kayıyordu; artık ilk orijin
+   korunuyor (`MapFrame`).
+3. Bozuk ilk GPS konumu (NaN) haritanın orijini olabiliyordu; artık alınmıyor.
+4. Bozuk radyo paketi `telemetry_bridge`'i düşürüyordu; artık atlanıyor ve logda yazıyor.
+5. GCS'de acil durdurma cevapsız komutun arkasında 5 s bekliyordu; artık hemen gidiyor. GCS
+   yeniden açılınca ilk komut kaybolmuyor.
+Simülasyonda henüz koşulmadı.
+
 ### Bekleyenler
 - Gerçek tekne (Faz 7; Proof of Readiness videosu Ocak'ta; yedek eski kod). 21 Aralık: Barış
   AGX Thor kurulumuna başlıyor; plan o oturumda.
