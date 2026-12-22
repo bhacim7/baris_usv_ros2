@@ -332,7 +332,8 @@ Kitapçığa göre (3.5) bir koşu: Görev 1 kapılarından gir, istediğin gör
 kapılardan ters yönde çık.
 
 ```
-WAIT_START → T1_ENTRY → task2 → RETURN → T1_EXIT → FINISHED      (mission:=readiness)
+WAIT_START → T1_ENTRY → FINISHED                                 (mission:=readiness, video)
+WAIT_START → T1_ENTRY → task2 → RETURN → T1_EXIT → FINISHED      (2026 koşusu; ayarla açılır)
 ```
 
 - Görev sırası koşudan önce ayar olarak verilir (`roboboat.task_order`).

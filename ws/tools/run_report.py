@@ -64,12 +64,15 @@ def read_bag(path):
     return data
 
 
+ROBOBUOY_M = 0.26             # a RoboBuoy's float has no diameter in the course file
+
+
 def load_course(name):
     path = os.path.join(get_package_share_directory('usv_sim'), 'courses', name + '.yaml')
     with open(path) as f:
         course = course_mod.load(yaml.safe_load(f))
     buoys = [{'index': i, 'type': kind, 'east': e, 'north': n,
-              'radius': spec['diameter'] / 2.0}
+              'radius': spec.get('diameter', ROBOBUOY_M * 2.0) / 2.0}
              for i, (_, kind, spec, e, n) in enumerate(course.buoys)]
     return {'origin': course.origin}, buoys
 

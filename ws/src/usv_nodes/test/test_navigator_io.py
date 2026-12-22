@@ -193,7 +193,11 @@ def test_hints_and_task_order_from_parameters():
               'roboboat.hint.task5': ''}
     cfg = run_config_from(lambda name, default: params.get(name, default))
     assert cfg.task_order == ('task3', 'task2')
-    assert cfg.hints == {'task2': (21.0, -1.5)}
+    assert cfg.hints == {'task2': (21.0, -1.5)} and cfg.gates_back
+    # The readiness video (the course file): no tasks, no way back
+    params = {'roboboat.task_order': ['none'], 'roboboat.gates_back': False}
+    cfg = run_config_from(lambda name, default: params.get(name, default))
+    assert cfg.task_order == () and not cfg.gates_back
     assert parse_hint('') is None
     with pytest.raises(ValueError):
         parse_hint('3,4,5')

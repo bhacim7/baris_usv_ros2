@@ -3,7 +3,8 @@ usv_core.field_places: the field's buoys by the camera, and Task 2 driven with r
 
 test_sprint_task's boat knows its place and heading exactly. Here they are as measured on the
 boat and in Gazebo: a fix twice a second, 0.1 s late, wandering ~1 m over a minute; a heading
-0.35 s behind while turning. The seeds are those where the code before touched a buoy.
+0.35 s behind while turning. The seeds are those where the code before touched a buoy. The
+readiness video's gates are driven by the same boat.
 
 Run: cd /ws/src/usv_core && python3 -m pytest test/test_field_places.py -v
 """
@@ -14,7 +15,10 @@ import pytest
 from test_sprint_task import (AFTER_MARINA, boat_speed, CFG, hint_for, ORIGIN, POLYFORMS,
                               START, swept_round, World)
 from usv_core.field_places import FieldPlaces, HEADING_LAG_S
-from usv_core.roboboat_run import DONE, RunContext, RUNNING
+from usv_core.roboboat_course import CourseModel
+from usv_core.roboboat_run import (DONE, FINISHED, RoboBoatRun, RunConfig, RunContext,
+                                   RUNNING)
+from usv_core.roboboat_tasks import default_phases
 from usv_core.sprint_task import SprintConfig, SprintTask
 from usv_core.world_map import latlon, MapConfig, WorldMap
 
@@ -191,3 +195,52 @@ def test_without_a_hint_the_search_stays_round_where_it_began(seed):
     assert 'start' in task.result, 'START not found'
     assert max(math.dist(c, AFTER_MARINA[0]) for _, c, phase, _ in w.track
                if phase == 'find') < 45.0
+
+
+class Readiness:
+    """The readiness run as the navigator drives it, for the boat above."""
+
+    phase = 'run'
+
+    def start(self, ctx):
+        self.run = RoboBoatRun(RunConfig(task_order=(), gates_back=False),
+                               default_phases(CFG, ends_there=True))
+        self.model, self.began = CourseModel(), ctx.boat_xy
+
+    def step(self, ctx):
+        ctx.course = self.model.view(ctx.landmarks,
+                                     self.run.memory.get('start_xy') or self.began,
+                                     self.run.memory.get('t1_heading'))
+        cmd = self.run.step(ctx, True)
+        return (DONE if self.run.phase == FINISHED else RUNNING), cmd
+
+
+def through_the_gates(width, spacing, seed, second=True):
+    """Drive the Proof of Readiness gates (2027 Primer page 11) from 8 m before the first."""
+    task = Readiness()
+    w = RealSensors(((0.7 * (seed % 3 - 1), -8.0), 5.0 * (seed % 5 - 2)), task, seed=seed)
+    w.things = [('pole_red', (-width / 2.0, y), 0.23) for y in (0.0, spacing)[:1 + second]]
+    w.things += [('pole_green', (width / 2.0, y), 0.23) for y in (0.0, spacing)[:1 + second]]
+    state = w.run(seconds=120.0)
+    crossed = [[a[1][0] for a, b in zip(w.track, w.track[1:]) if (a[1][1] < y) != (b[1][1] < y)]
+               for y in (0.0, spacing)]
+    return state, w, crossed, [(k, d.get('phase')) for _, k, d in task.run.events]
+
+
+@pytest.mark.parametrize('spacing', [7.62, 15.0, 30.5])
+@pytest.mark.parametrize('width', [2.5, 3.05])
+def test_through_both_primer_gates_and_stopped_past_them(width, spacing):
+    """Until 2026-12-23 a 2.5 m gate was no gate and one 20 m on was never found."""
+    for seed in range(3):
+        state, w, crossed, events = through_the_gates(width, spacing, seed)
+        assert state == DONE and ('phase_done', 'T1_ENTRY') in events
+        assert [len(c) for c in crossed] == [1, 1]           # in through both, once
+        assert all(abs(c[0]) < width / 2.0 - 0.39 for c in crossed)
+        assert w.gap > 0.1, w.gap_at
+        assert 3.0 < w.centre()[1] - spacing < 8.0
+
+
+def test_no_second_gate_the_run_ends_instead_of_waiting():
+    state, w, _, events = through_the_gates(2.5, 60.0, 1, second=False)
+    assert state == DONE and ('phase_skipped', 'T1_ENTRY') in events
+    assert w.ctx.now < 60.0

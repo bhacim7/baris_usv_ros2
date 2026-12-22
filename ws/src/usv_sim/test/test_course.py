@@ -86,22 +86,22 @@ def test_golcuk_targets_are_what_fake_perception_built_before():
     assert c.targets == expected
 
 
-def test_roboboat_2027_has_the_readiness_tasks_and_the_2027_course():
+def test_roboboat_2027_has_the_readiness_gates_and_the_2027_course():
     c = course_mod.load(course_mod.select(read('roboboat_2027'), mission='readiness'))
     assert c.profile == 'roboboat' and c.class_names == ROBOBOAT
-    # Readiness: 4 poles, 10 channel, 7 debris. 2027: 10 Task 1, 9 Task 2, 4 markers
-    assert len(c.buoys) == 44
-    assert len(c.models) == 7                  # 1 + 4 vessels, the marina, one in a bay
+    # Readiness: 4 poles. 2027: 10 Task 1, 9 Task 2, 4 markers
+    assert len(c.buoys) == 27
+    assert len(c.models) == 6                  # 4 vessels, the marina, one in a bay
     counts = by_class(c)
     assert sum(k for n, k in counts.items() if n.startswith('beacon')) == 10
     assert counts['beacon_blue'] == 2 and counts['window_off'] == 6
     assert counts['buoy_blue'] == 1 and counts['buoy_white'] == 1
     # Task 2's numbered RoboBuoys: one box with the indicator, the numbers not labelled
-    assert counts['indicator_green'] == 2 and counts['indicator_red'] == 3
+    assert counts['indicator_green'] == 1 and counts['indicator_red'] == 2
     assert not any(n.startswith('digit') for n in counts)
     assert counts['just_green'] == 1 and counts['just_red'] == 2     # the marina's
-    assert c.mission == {'roboboat.mission': 'readiness', 'roboboat.task_order': ['task2'],
-                         'roboboat.hint.task2': '21.1,-1.5'}
+    assert c.mission == {'roboboat.mission': 'readiness', 'roboboat.task_order': ['none'],
+                         'roboboat.gates_back': False}
     comp = course_mod.load(course_mod.select(read('roboboat_2027'), mission='roboboat_2027'))
     assert comp.mission == {'roboboat.mission': 'roboboat_2027',
                             'roboboat.plan': ['task1', 'marina', 'task2'],
@@ -144,8 +144,8 @@ def test_2027_course_lies_ahead_of_the_competition_start():
     corners = [b for b in c.buoys if b[0].startswith('marker_')]
     xs, ys = [b[3] for b in corners], [b[4] for b in corners]
     in_2027 = [t for t in c.targets if t.y < 900.0]
-    # All but the readiness buoys and its vessel; Task 2's numbers not reported (12 panels)
-    assert len(in_2027) == 73 - 21 - 2 - 12
+    # All but the readiness gates' 4 poles
+    assert len(in_2027) == len(c.targets) - 4 == 38
     assert all(min(xs) <= t.x <= max(xs) + 0.5 and min(ys) - 0.5 <= t.y <= max(ys)
                for t in in_2027)
     readiness = [t for t in c.targets if t.y >= 900.0]
@@ -250,10 +250,9 @@ def test_2027_vessel_shows_its_shape_on_both_faces_of_its_board():
 
 
 def test_indicator_buoy_target_is_the_cylinder_on_top():
-    c = roboboat_local()
-    ind = [t for t in c.targets if isinstance(t, Buoy)
-           and c.class_names[t.class_id] == 'indicator_green' and t.x == 14.52]
-    (t,) = ind
+    c = roboboat_local(read_full_2026())
+    t = next(t for t in c.targets if isinstance(t, Buoy)
+             and c.class_names[t.class_id] == 'indicator_green')
     assert t.radius == course_mod.INDICATOR_RADIUS
     assert t.height - t.z0 == pytest.approx(course_mod.INDICATOR_HEIGHT)
 
@@ -261,7 +260,7 @@ def test_indicator_buoy_target_is_the_cylinder_on_top():
 def test_survey_route_follows_the_placement():
     course = course_mod.load(read('roboboat_2027'))
     local = roboboat_local()
-    assert len(course.survey) == len(local.survey) > 5
+    assert len(course.survey) == len(local.survey) == 6
     assert any('spin_deg' in s for s in course.survey)
     # Same distances between the route and the buoys wherever the course is placed
     first = course.survey[0]
@@ -269,7 +268,7 @@ def test_survey_route_follows_the_placement():
     t, tl = course.targets[0], local.targets[0]
     assert math.hypot(first['east'] - t.x, first['north'] - t.y) == pytest.approx(
         math.hypot(first_local['east'] - tl.x, first_local['north'] - tl.y))
-    assert first_local == {'east': 2.05, 'north': -1.0}
+    assert first_local == {'east': 2.0, 'north': -1.0}
 
 
 def test_survey_route_keeps_clear_of_the_buoys():
@@ -287,32 +286,18 @@ def test_survey_route_keeps_clear_of_the_buoys():
             assert gap > b.radius + 0.6, (x1, y1, x2, y2, b)
 
 
-def test_far_variant_hides_the_green_from_the_channel():
-    """
-    Check roboboat_2027_far: only the green indicator moves, out of reach from the channel.
-
-    The channel counts as ended 3 m past gate 4 (Task2.run_on_m); from there the green has
-    to be more than 14 m away (the mapper's 12 m and the turn there), and within reach of
-    the debris scan: its far row runs 13.5 m past gate 4, 7 m to each side (DebrisConfig).
-    """
-    base, far = read('roboboat_2027'), read('roboboat_2027_far')
-    differ = ('buoys', 'default')             # (far is for the readiness run)
-    assert {k: v for k, v in base.items() if k not in differ} == \
-        {k: v for k, v in far.items() if k not in differ}
-    moved = [(a, b) for a, b in zip(base['buoys'], far['buoys']) if a != b]
-    assert len(base['buoys']) == len(far['buoys']) and len(moved) == 1
-    assert moved[0][1]['type'] == 'indicator_green'
-    green = (moved[0][1]['east'], moved[0][1]['north'])
-    chan = [(b['east'], b['north']) for b in base['buoys'] if b['type'] in ('a0_red', 'a0_green')]
-    g3 = ((chan[4][0] + chan[5][0]) / 2.0, (chan[4][1] + chan[5][1]) / 2.0)
-    g4 = ((chan[6][0] + chan[7][0]) / 2.0, (chan[6][1] + chan[7][1]) / 2.0)
-    n = math.hypot(g4[0] - g3[0], g4[1] - g3[1])
-    ahead = ((g4[0] - g3[0]) / n, (g4[1] - g3[1]) / n)
-    ended = (g4[0] + 3.0 * ahead[0], g4[1] + 3.0 * ahead[1])
-    assert math.hypot(green[0] - ended[0], green[1] - ended[1]) > 14.0
-    d = (green[0] - g4[0], green[1] - g4[1])
-    along, side = d[0] * ahead[0] + d[1] * ahead[1], d[1] * ahead[0] - d[0] * ahead[1]
-    assert math.hypot(along - 13.5, abs(side) - 7.0) <= 3.0
+def test_readiness_gates_are_the_primers():
+    """2027 Primer page 11: 6-10 ft wide, 25-100 ft apart, more than 6 ft before the first."""
+    c = roboboat_local()
+    poles = [t for t in c.targets if c.class_names[t.class_id].startswith('pole')]
+    (r1, g1), (r2, g2) = poles[:2], poles[2:]
+    ft = 0.3048
+    for red, green in ((r1, g1), (r2, g2)):
+        assert c.class_names[red.class_id] == 'pole_red' and red.x < green.x    # red to port
+        assert 6 * ft <= green.x - red.x <= 10 * ft
+    assert 25 * ft <= r2.y - r1.y <= 100 * ft
+    assert r1.y - c.boat['north'] > 6 * ft
+    assert c.boat['east'] == pytest.approx((r1.x + g1.x) / 2.0)
 
 
 def test_the_marina_start_faces_the_middle_bay():

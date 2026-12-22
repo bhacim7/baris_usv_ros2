@@ -43,8 +43,11 @@ from usv_core.classes import DIGIT_NUMBER
 
 @dataclass(frozen=True)
 class CourseConfig:
-    t1_gate_width_m: tuple = (3.0, 14.0)      # ASSUMED: not in the handbook; 8.7 m placed
-    t1_gate_spacing_m: tuple = (3.0, 20.0)    # between the two Task 1 gates
+    # The Proof of Readiness gates (2027 Primer, page 11): 6-10 ft wide, 25-100 ft apart,
+    # and the map's error on both. Until 2026-12-23 (3, 14) and (3, 20), from the 8.7 m gates
+    # of our own course: a 2.5 m gate was no gate, a second one 20 m on was never found
+    t1_gate_width_m: tuple = (1.3, 14.0)
+    t1_gate_spacing_m: tuple = (3.0, 33.0)
     buoy_gate_width_m: tuple = (1.2, 4.0)     # 6-10 ft, plus map error
     buoy_gate_nominal_m: float = 2.5
     channel_step_m: tuple = (2.5, 12.0)       # gate to gate along the channel
@@ -264,8 +267,9 @@ class CourseModel:
     def _task1(self, v, by_kind, start, frame_heading=None):
         cfg = self.cfg
         lo, hi = cfg.t1_gate_width_m
+        # The narrowest pairs first: a red with the other gate's green is always wider
         gates = _pairs(by_kind.get('pole_red', []), by_kind.get('pole_green', []),
-                       (lo, hi), (lo + hi) / 2.0)
+                       (lo, hi), lo)
         if not gates:
             v.missing.append('t1_gates')
             return

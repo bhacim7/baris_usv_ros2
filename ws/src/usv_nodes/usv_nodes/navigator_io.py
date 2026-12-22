@@ -123,7 +123,7 @@ def mission_config_from(lookup):
     """
     Return (mission name, MissionConfig) from the roboboat.* parameters.
 
-    roboboat.mission: 'readiness' (the frozen 2026 run) or 'roboboat_2027' (the mission
+    roboboat.mission: 'readiness' (the video's gates) or 'roboboat_2027' (the mission
     manager, plan roboboat.plan); roboboat.mission_run_timeout_s; roboboat.start_after
     ('boat:task': wait until the other boat has finished that task; '' = start at once);
     roboboat.exclusive (tasks one boat at a time, two boats: usv_core.mission);
@@ -205,8 +205,10 @@ def run_config_from(lookup):
         if hint is not None:
             hints[name] = hint
     return RunConfig(
+        # ['none']: no tasks (ROS has no empty list: its type is not known)
         task_order=tuple(str(t) for t in lookup('roboboat.task_order',
-                                                list(defaults.task_order))),
+                                                list(defaults.task_order)) if t != 'none'),
+        gates_back=bool(lookup('roboboat.gates_back', defaults.gates_back)),
         task_timeout_s=float(lookup('roboboat.task_timeout_s', defaults.task_timeout_s)),
         run_timeout_s=float(lookup('roboboat.run_timeout_s', defaults.run_timeout_s)),
         hints=hints)

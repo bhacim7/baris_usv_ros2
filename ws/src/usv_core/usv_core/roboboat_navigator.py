@@ -9,7 +9,7 @@ manual / auto, emergency latch, relay request, mixer); what differs is the missi
            frame (/usv/detections), handed in as a Perception
   course   usv_core.roboboat_course.CourseModel on the map every 0.5 s: Task 1 gates and
            the gate frame, channel, Task 3, marina, zones; new finds are logged
-  mission  readiness (2026 Task 1 + 2, the Proof of Readiness video; frozen):
+  mission  readiness (the two gates of the Proof of Readiness video):
            usv_core.roboboat_run.RoboBoatRun, entry gates, the chosen tasks, return, exit;
            competition (2027): usv_core.mission.MissionManager, given as `mission`; tasks
            asked during the run come in through request()
@@ -89,10 +89,12 @@ class RoboBoatNavigator(NavigatorBase):
             self.run = mission
             self.run.log = self.log
         else:
-            # The readiness run (2026 Task 1 + 2, Proof of Readiness video): frozen
-            self.run = RoboBoatRun(run_cfg, {**default_phases(cfg, drive_cfg, run_cfg.hints,
-                                                              debris_cfg),
-                                             **(phases or {})}, self.log)
+            # The readiness run: both gates for the Proof of Readiness video (or, with a
+            # task_order and gates_back, the 2026 run it was until 2026-12-23)
+            written = default_phases(
+                cfg, drive_cfg, run_cfg.hints, debris_cfg,
+                ends_there=not run_cfg.task_order and not run_cfg.gates_back)
+            self.run = RoboBoatRun(run_cfg, {**written, **(phases or {})}, self.log)
         self.reports = []                   # report dicts for the GCS (step 6d)
         self._report_id = 0
         self._events_seen = 0

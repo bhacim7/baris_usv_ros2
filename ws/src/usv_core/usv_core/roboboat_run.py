@@ -7,6 +7,9 @@ sequences that as phases:
 
     WAIT_START -> T1_ENTRY -> <task_order ...> -> RETURN -> T1_EXIT -> FINISHED
 
+The Proof of Readiness video (2027 Primer, page 11) is only the way in through both gates:
+no tasks and gates_back False, so T1_ENTRY -> FINISHED, stopped past the second gate.
+
   WAIT_START   until the mission is active (pre-flight passed and AUTO); then run_started
   a phase      runs until it reports DONE or SKIPPED, or until task_timeout_s (SKIPPED,
                'timeout'); then the next one starts
@@ -47,6 +50,7 @@ class RunConfig:
     # ahead = from the first gate's centre towards the second's. Seen by the team from the
     # shore before the run; no hint = explore (R3).
     hints: dict = field(default_factory=dict)
+    gates_back: bool = True               # RETURN and T1_EXIT: out again the way it came
 
 
 @dataclass
@@ -90,7 +94,9 @@ class RoboBoatRun:
         unknown = [t for t in cfg.task_order if t not in TASKS]
         if unknown:
             raise ValueError(f'unknown tasks {unknown}; RoboBoat tasks are {TASKS}')
-        self.plan = [T1_ENTRY, *cfg.task_order, RETURN, T1_EXIT]
+        self.plan = [T1_ENTRY, *cfg.task_order]
+        if cfg.gates_back:
+            self.plan += [RETURN, T1_EXIT]
         self.phases = {name: Pending(name) for name in self.plan}
         self.phases.update(phases or {})
         self.phase = WAIT_START
@@ -139,8 +145,12 @@ class RoboBoatRun:
         if (self.cfg.run_timeout_s > 0 and now - self.run_started > self.cfg.run_timeout_s
                 and self.phase not in (RETURN, T1_EXIT)):
             self._event(now, 'run_timeout', phase=self.phase)
-            self.log(f'Run time is up ({self.cfg.run_timeout_s:.0f} s): returning to the gates')
-            self._enter(RETURN, now, ctx)
+            back = RETURN in self.plan
+            self.log(f'Run time is up ({self.cfg.run_timeout_s:.0f} s): '
+                     + ('returning to the gates' if back else 'stopping'))
+            self._enter(RETURN if back else FINISHED, now, ctx)
+            if not back:
+                return None
 
         state, command = self.phases[self.phase].step(ctx)
         if state == RUNNING and now - self.phase_started > self.cfg.task_timeout_s \

@@ -101,8 +101,13 @@ class Replay:
             return original(run, ctx, active)
         run_mod.RoboBoatRun.step = step
         hints = {'task2': (21.1, -1.5)} if hints is None else hints
+        # Since 2026-12-23 the readiness run is the two gates only; older bags have task2
+        ran = {bag_read.status(d) for t, tp, d in self.msgs if tp == '/usv/nav_status'}
+        only_gates = 'FINISHED' in ran and not ran & {'task2', 'RETURN'}
+        cfg = RunConfig(task_order=(), gates_back=False) if only_gates else \
+            RunConfig(task_order=('task2', 'task3', 'task5'), hints=hints)
         self.nav = RoboBoatNavigator(
-            run_cfg=RunConfig(task_order=('task2', 'task3', 'task5'), hints=hints),
+            run_cfg=cfg,
             log=lambda m: self.logs.append((self.clock - self.t0, m)))
         self.perception = Perception()
 

@@ -15,7 +15,8 @@ the hull outline as in run_report.py):
              WHOLE hull passed between the poles (handbook 3.2.1: "the entire ASV must
              pass through"); entry = gate 1 in, then gate 2 in; exit = gate 2 out, then
              gate 1 out
-  Task 2     the channel's gates the same way, in and back out; then the debris field:
+  Task 2     (2026's; bags until 2026-12-23, with --course-file from commit 19cac26)
+             the channel's gates the same way, in and back out; then the debris field:
              each true debris object on the boat's map at the end or not (and how far
              off), the angle swept round the green indicator (handbook: a full 360), the
              nearest the hull came to the red one (to be reported, not approached)
@@ -303,8 +304,9 @@ def main():
     exit_ = order[-2:] == [(2, 'out'), (1, 'out')]
     print(f'   entry (gate 1 in, gate 2 in): {"YES" if entry else "no"}'
           f'{", clean" if entry and all(c for _, _, _, c in seq[:2]) else ""}')
-    print(f'   exit (gate 2 out, gate 1 out): {"YES" if exit_ else "no"}'
-          f'{", clean" if exit_ and all(c for _, _, _, c in seq[-2:]) else ""}')
+    if any(task in ('RETURN', 'T1_EXIT') for _, task, _, _ in changes):
+        print(f'   exit (gate 2 out, gate 1 out): {"YES" if exit_ else "no"}'
+              f'{", clean" if exit_ and all(c for _, _, _, c in seq[-2:]) else ""}')
 
     if view.channel:
         print('\n-- Task 2 channel (true hull; in = towards the debris field)')

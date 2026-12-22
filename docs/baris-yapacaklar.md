@@ -70,6 +70,10 @@ Son güncelleme: 21 Aralık 2026.
 ## Takvim ve takım işleri
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
+      Kod hazır (`mission:=readiness`, `ready_s2` temiz). Primer s. 11: kırmızı direk solda, yeşil
+      sağda; kapı 1,8–3 m geniş (3 m kurun), kapılar arası 7,6–30 m (8–10 m kurun), tekne ilk
+      kapıdan en az 1,8 m önde. Ayrıca foto/video: acil durdurma, kumanda, çeki koşumu, pervane
+      korumaları.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
 - [ ] **Sıradaki oturum: Faz 7, AGX Thor kurulumu** (Barış, 21 Aralık). Simülasyon tarafı
       `thorough_s5` ile temiz bitti. İlk oturumda plan yapılacak: Thor'da neyin kurulu olduğunu

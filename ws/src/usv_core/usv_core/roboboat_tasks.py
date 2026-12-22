@@ -64,11 +64,17 @@ the newest map position is used; the camera refines it further inside PassGate.
 from dataclasses import dataclass
 import math
 
-from usv_core.roboboat_course import Gate, GateFrame
-from usv_core.roboboat_drive import Circle, DriveConfig, DriveTo, PassGate, Search
+from usv_core.roboboat_course import CourseConfig, Gate, GateFrame
+from usv_core.roboboat_drive import (Circle, detections_xy, DriveConfig, DriveTo, PassGate,
+                                     Search)
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
 
 MATCH_GATE_M = 3.0
+# The second gate may be 100 ft on and the map takes boxes within 12 m only: straight on
+# until then, towards its poles as soon as the camera has both (its boxes reach further)
+GO_ON_M = 36.0                # no second gate this far past the first: there is none
+FAR_ALPHA = 0.2               # the far gate's place follows its boxes this much a frame
+FINISH_M = 5.0                # the run ends in the gates: stopped this far past the second
 # A channel gate passed going in is found again within this of where it was then, moved
 # by the drift since (see Task2), as wide as it was within BACK_WIDTH_M and as turned
 # within BACK_TURN_DEG (copies of a red and a green mapped at different drifts made a
@@ -110,9 +116,10 @@ def circular_mean_deg(values):
 
 class T1Entry:
 
-    def __init__(self, cfg, steady_deg_per_s=8.0, min_samples=25, drive=None):
+    def __init__(self, cfg, steady_deg_per_s=8.0, min_samples=25, drive=None, exit_m=2.0):
         self.cfg = cfg
         self.drive = drive
+        self.exit_m = exit_m          # done this far past the second gate
         self.steady = steady_deg_per_s
         self.min_samples = min_samples
 
@@ -121,6 +128,8 @@ class T1Entry:
         self.move = None
         self.headings = []
         self.last = None              # (time, heading) for the turn rate
+        self.far = None               # the second gate's centre, by its far boxes
+        self.far_frame = None
 
     def step(self, ctx):
         gates = ctx.course.t1_gates if ctx.course is not None else []
@@ -146,7 +155,8 @@ class T1Entry:
             if not second:
                 return self._go_on(ctx)
             if not isinstance(self.move, PassGate):
-                self.move = PassGate(self.cfg, second[0], drive=self.drive)
+                self.move = PassGate(self.cfg, second[0], drive=self.drive,
+                                     exit_m=self.exit_m)
                 self.move.start(ctx)
             state, cmd = self.move.step(ctx)
             if state == RUNNING:
@@ -175,11 +185,40 @@ class T1Entry:
             g = _gate_from(self.first, ctx)
             pg = PassGate(self.cfg, g)
             c, t, _, _ = pg.geometry()
-            self.move = DriveTo(self.cfg, (c[0] + 8.0 * t[0], c[1] + 8.0 * t[1]),
+            self.on = (c, t)
+            self.move = DriveTo(self.cfg, (c[0] + GO_ON_M * t[0], c[1] + GO_ON_M * t[1]),
                                 arrive_m=1.0, drive=self.drive)
             self.move.start(ctx)
+        self._look_far(ctx)
         state, cmd = self.move.step(ctx)
-        return RUNNING, cmd if state == RUNNING else None
+        if state != RUNNING:
+            return SKIPPED, None              # no second gate: the run goes on without it
+        return RUNNING, cmd
+
+    def _look_far(self, ctx):
+        """Aim at the second gate once the camera has both its poles, before the map does."""
+        if ctx.detections_time == self.far_frame:
+            return
+        self.far_frame = ctx.detections_time
+        (c, t), (lo, hi) = self.on, CourseConfig().t1_gate_width_m
+        poles = {'pole_red': [], 'pole_green': []}
+        for name, xy in detections_xy(ctx):
+            if name in poles and \
+                    (xy[0] - c[0]) * t[0] + (xy[1] - c[1]) * t[1] > MATCH_GATE_M:
+                poles[name].append(xy)
+        pairs = [(math.dist(r, g), r, g) for r in poles['pole_red'] for g in poles['pole_green']
+                 if lo <= math.dist(r, g) <= hi]
+        if not pairs:
+            return
+        _, r, g = min(pairs)
+        seen = ((r[0] + g[0]) / 2.0, (r[1] + g[1]) / 2.0)
+        k = FAR_ALPHA if self.far is not None else 1.0
+        old = self.far or seen
+        self.far = (old[0] + k * (seen[0] - old[0]), old[1] + k * (seen[1] - old[1]))
+        # Past it by a little, so the way does not end at the gate
+        d = math.dist(self.far, c)
+        self.move.goal = (self.far[0] + 3.0 * (self.far[0] - c[0]) / d,
+                          self.far[1] + 3.0 * (self.far[1] - c[1]) / d)
 
     def _sample(self, ctx):
         if self.last is not None and ctx.now > self.last[0]:
@@ -644,9 +683,14 @@ class Task2:
         return DONE, None
 
 
-def default_phases(cfg, drive=None, hints=None, debris=None):
-    """Return the phases written so far, by run phase name; the rest stay Pending."""
+def default_phases(cfg, drive=None, hints=None, debris=None, ends_there=False):
+    """
+    Return the phases written so far, by run phase name; the rest stay Pending.
+
+    ends_there: the run ends with the gates (the readiness video): on FINISH_M past them.
+    """
     hints = hints or {}
-    return {'T1_ENTRY': T1Entry(cfg, drive=drive), 'RETURN': ReturnToGates(cfg, drive=drive),
+    return {'T1_ENTRY': T1Entry(cfg, drive=drive, exit_m=FINISH_M if ends_there else 2.0),
+            'RETURN': ReturnToGates(cfg, drive=drive),
             'T1_EXIT': T1Exit(cfg, drive=drive),
             'task2': Task2(cfg, hint=hints.get('task2'), drive=drive, debris=debris)}

@@ -14,7 +14,7 @@ The whole simulation with one command.
                                                    # (Gazebo x, y) and heading; layout follows
 
 RoboBoat 2027 (course:=roboboat_2027): one course file, several starts and missions
-    start:=readiness           where the boat starts: before the 2026 Task 1 gates
+    start:=readiness           where the boat starts: before the readiness gates
     start:=competition         the start of the 2027 course: the Task 1 field ahead
     layout:=primer             Task 1 as drawn in the 2027 Primer (the course file's
                                default); layout:=<n> a random field, seed n
@@ -25,7 +25,7 @@ RoboBoat 2027 (course:=roboboat_2027): one course file, several starts and missi
     hit is, until the turret (roadmap step 7), a course event given by hand:
         ros2 topic pub --once /azure/sim/event std_msgs/msg/String "{data: fire_out}"
     mission:=roboboat_2027     what the navigator runs: the 2027 tasks (the default)
-    mission:=readiness         2026 Task 1 + Task 2, for the Proof of Readiness video
+    mission:=readiness         in through both gates and stop: the Proof of Readiness video
     empty = the course file's `default` (competition, roboboat_2027); giving only one of
     start / mission takes the other of its pair (mission:=readiness starts before the gates)
 

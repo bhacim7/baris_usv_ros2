@@ -52,8 +52,7 @@ Hızlı yol:
 | Parkur (`usv_sim/courses/`) | Ne | Durum |
 |---|---|---|
 | `golcuk_2026_10_14` | 14 Ekim TEKNOFEST koşusu, videodan kurulmuş | Donmuş: yeni iş yok, yalnızca karşılaştırma |
-| `roboboat_2027` | RoboBoat parkuru, Nathan Benderson Park: 2027 parkuru (Primer'a göre; Task 1, marina, Task 2, Task 4 tekneleri) ve 2026'nın Görev 1–2'si (Proof of Readiness videosu, `mission:=readiness`) | Şu anki iş |
-| `roboboat_2027_far` | Aynısı, 2026 enkaz yeşili uzakta (tarama denemesi) | Yalnız readiness |
+| `roboboat_2027` | RoboBoat parkuru, Nathan Benderson Park: 2027 parkuru (Primer'a göre; Task 1, marina, Task 2, Task 4 tekneleri) ve Proof of Readiness videosunun iki kapısı (`mission:=readiness`) | Şu anki iş |
 
 ---
 
@@ -183,8 +182,8 @@ Bir node çökerse 2 saniye sonra kendiliğinden yeniden başlar (teknedeki gibi
 | Seçenek | Varsayılan | Ne yapar |
 |---|---|---|
 | `course:=` | `golcuk_2026_10_14` | Parkur: `golcuk_2026_10_14` ya da `roboboat_2027` |
-| `start:=` | parkurun varsayılanı | `roboboat_2027`: teknenin başladığı yer. `competition` (varsayılan) ya da `readiness` (eski Görev 1'in önü). `marina`: 2. bölmenin 10 m önü (yalnız marina görevi). `competition`: (2027 parkurunun başı: ENTRY'nin 11 m önü, Gazebo (-228,59; 799,82)) |
-| `mission:=` | parkurun varsayılanı | `roboboat_2027`: navigatörün koştuğu görev. `roboboat_2027` (2027 görevleri, varsayılan) ya da `readiness` (2026 Görev 1 + Görev 2, video). Yalnız biri verilirse öbürü eşinden gelir: `mission:=readiness` yazmak yeter |
+| `start:=` | parkurun varsayılanı | `roboboat_2027`: teknenin başladığı yer. `competition` (varsayılan) ya da `readiness` (video kapılarının önü). `marina`: 2. bölmenin 10 m önü (yalnız marina görevi). `competition`: (2027 parkurunun başı: ENTRY'nin 11 m önü, Gazebo (-228,59; 799,82)) |
+| `mission:=` | parkurun varsayılanı | `roboboat_2027`: navigatörün koştuğu görev. `roboboat_2027` (2027 görevleri, varsayılan) ya da `readiness` (yalnız iki kapı, video). Yalnız biri verilirse öbürü eşinden gelir: `mission:=readiness` yazmak yeter |
 | `boats:=azure,marine` | boş (yalnız `boat:=`) | İki tekne birden Gazebo'da (modeller `usv_azure`, `usv_marine`; ikincisi 6 m sağda), her birinin bütün düğümleriyle |
 | `layout:=` | `primer` | `roboboat_2027` Task 1: `primer` (Primer görselindeki gibi) ya da bir sayı (rastgele alan, her sayı başka düzen) |
 | `level:=` | `core` | `roboboat_2027` Task 1, rastgele alanda: `core`, `advanced` (EXIT yer değiştirir), `disruptive` (renkler de değişir) |
@@ -317,15 +316,15 @@ Beklenen: görev zaman çizelgesi, her şamandıraya en yakın geçiş (gerçek 
 
 ## 6. RoboBoat parkuru (şu anki iş, Faz 6)
 
-Nathan Benderson Park'taki parkur (`roboboat_2027`): 2027 parkuru ve 2026'nın Görev 1–2'si aynı
+Nathan Benderson Park'taki parkur (`roboboat_2027`): 2027 parkuru ve video kapıları aynı
 haritada. Varsayılan `start:=competition` + `mission:=roboboat_2027` (2027 görevleri, görev
 yöneticisi: plan `task1, marina, task2`, sonra eve dönüş). `mission:=readiness` (ya da
-`start:=readiness`) 2026'nın dondurulmuş koşusunu açar: tekne (-189,17; 947,45)'ten batıya bakarak
+`start:=readiness`) video koşusunu açar: tekne (-189,17; 947,45)'ten batıya bakarak
 başlar.
 
 Gölcük'ten farkları:
 - Navigator burada RoboBoat beyniyle açılır (`competition: roboboat`, parkur dosyasından).
-  Readiness koşusu: `WAIT_START → T1_ENTRY → task2 → RETURN → T1_EXIT → FINISHED`.
+  Readiness koşusu: `WAIT_START → T1_ENTRY → FINISHED`.
   Elle sürmek ya da ölçüm rotası için navigator kapalı olmalı (`navigator:=false`
   ya da `survey:=true`): açıkken manuel modda sürekli 1500 yayınlar.
 - `fake_perception` burada `/azure/buoys` değil `/azure/detections` yayınlar (13 sınıf, her kutu
@@ -339,8 +338,8 @@ ros2 launch usv_sim sim.launch.py course:=roboboat_2027 start:=readiness navigat
 ```
 Beklenen:
 - terminalde `boat start x -189.17 y 947.45 heading 270.0 deg` ve
-  `fake_perception ready: course roboboat_2027 (roboboat, 23 camera targets)`;
-- Gazebo'da park, Görev 1 direkleri teknenin önünde;
+  `fake_perception ready: course roboboat_2027 (roboboat, 42 camera targets)`;
+- Gazebo'da park, iki kapının direkleri teknenin önünde;
 - RViz'de yukarıdan bakış.
 
 RViz'de neyi okuyacağın:
@@ -373,25 +372,25 @@ python3 /ws/tools/safe_passage_report.py sp_<ad> --svg /ws/bags/sp_<ad>.svg
 ```
 Rastgele düzende koştuysan aynı `--layout <n>` (ve `--level`) rapora da verilir.
 
-### 6.1b Readiness koşusu (2026 Görev 1 + 2; video)
+### 6.1b Readiness koşusu (Proof of Readiness videosu)
 
-Tekne kendi başına: iki giriş kapısı → Görev 2 (kanalı bul, dört kapıdan geç, enkaz alanında yeşilin etrafında dön ve kırmızıyı not et, aynı kapılardan geri dön) →
-(Görev 3, 5 henüz yok, atlanır) → kapılara dönüş → iki kapıdan ters yönde çıkış → `FINISHED`. Kaydederek başlat:
-
-```bash
-ros2 launch usv_sim sim.launch.py course:=roboboat_2027 mission:=readiness auto:=true record:=t1_<ad>
-```
-Kayıtta `Phase T1_ENTRY`, `Course map: ...`, `T1_ENTRY: done`, `Phase RETURN`, `Phase T1_EXIT`,
-`Run FINISHED`. Manuelde başlatıp sonra otomatiğe almak da olur (`auto:=true` vermeden,
-`/azure/set_manual` `false`). Bir aşamaya atlamak ya da baştan almak: `/azure/set_task` ile aşama
-adı (`WAIT_START`, `T1_ENTRY`, `RETURN`, `T1_EXIT` ...). `FINISHED` görününce Ctrl+C, sonra
-Gazebo'nun gerçek konumundan rapor:
+2027 Primer s. 11: tekne iki kapıdan otonom geçer, bir şeye çarpmaz. Kapı 1,8–3 m geniş, kapılar
+arası 7,6–30 m, tekne ilk kapıdan en az 1,8 m önde başlar. Simülasyonda 2,5 m, 10 m ve 8 m. Geri
+dönüş yok: tekne ikinci kapıdan 5 m sonra durur, koşu biter.
 
 ```bash
-python3 /ws/tools/roboboat_report.py /ws/bags/t1_<ad>
+ros2 launch usv_sim sim.launch.py course:=roboboat_2027 mission:=readiness auto:=true record:=ready_<ad>
 ```
-Enkaz taramasını denemek için yeşilin kanaldan görünmediği parkur kopyası: `course:=roboboat_2027_far`
-(raporda da `--course roboboat_2027_far` ver; rapor gerçek yerleri parkur dosyasından okur).
+Kayıtta `Phase T1_ENTRY`, `T1_ENTRY: done`, `Run FINISHED`. Sonra Ctrl+C ve Gazebo'nun gerçek
+konumundan rapor:
+
+```bash
+python3 /ws/tools/roboboat_report.py /ws/bags/ready_<ad>
+```
+Geri dönüş istenirse parkur dosyasında `roboboat.gates_back: true`. Suda kapıları 3 m geniş, 8–10 m
+arayla kurmak en çok payı bırakır. 2026'nın kanalı ve enkaz alanı 23 Aralık'ta parkurdan çıktı
+(git `19cac26`); o günden eski kayıtların raporuna o commit'teki parkur dosyasını `--course-file`
+ile ver.
 
 **Bir koşuda tekne ne düşündü? (yeniden oynatma, `ws/tools/dev/replay.py`)** Kayıttaki GPS,
 pusula, harita ve kamera verisi navigatöre aynı sırayla yeniden verilir; tekne her an hangi
@@ -404,7 +403,7 @@ Navigatörün kaydı (aşamalar, `task2: done ...` özeti). Diğer kullanımlar:
 `... t3d_s1 moves` (her hareket, ne zaman, sonucu), `... t3d_s1 trace 60 90 --path` (60–90 s
 arası her saniye: hareket, konum, komut, yakındaki şamandıralar, çizilen yol),
 `... t3d_s1 channel 70 150` (parkur modelinin o anlardaki kanal kapıları),
-`... t3dfar_s1 map --course roboboat_2027_far --map copy_merge_radius_m=3.0` (harita kayıttaki
+`... <kayıt> map --map copy_merge_radius_m=3.0` (harita kayıttaki
 kamera karelerinden, istenen ayarla yeniden kurulup gerçek parkurla karşılaştırılır).
 Açık döngüdür: tekne kayıtta nereye gittiyse oraya gider; kod değiştiyse "yeni kod aynı yerde
 ne karar verirdi"yi gösterir, teknenin sonra nereye gideceğini değil.
@@ -629,7 +628,7 @@ içindeki `RECORD_TOPICS` listesinde: navigator durumu ve PWM, Gazebo'nun gerçe
 |---|---|---|
 | `run_report.py` | Gölcük koşusu: görevler, temaslar, hızlar, video karşılaştırması | 5.4 |
 | `map_report.py` | RoboBoat haritası: hatanın kaynakları, harita kalitesi | 6.2 |
-| `roboboat_report.py` | Readiness koşusu (2026 Görev 1–2) | 6.1b |
+| `roboboat_report.py` | Readiness koşusu (iki kapı) | 6.1b |
 | `course_report.py` | Parkur modeli (2026) | 6.1c |
 | `fleet_report.py` | İki tekne: görev sırası, en yakın mesafe, temaslar | 6.6 |
 | `safe_passage_report.py` | 2027 Task 1: turlar, yan kuralı, temas | 6.1a, 6.6 |
@@ -839,7 +838,6 @@ yeniden başlatır.
 | Tekne durdu, logda `SENSOR LOST: gps` ya da `heading` (GCS'de SENSORS satırı) | GPS 2 s ya da pruva 1 s gelmedi; tekne bilerek duruyor | `ros2 topic hz /azure/fix` ve `/azure/heading/zed`; sensör gelince kendiliğinden devam eder |
 | `another simulation is running` | Başka bir terminalde simülasyon açık | Onu Ctrl+C ile kapat. İki tekne için tek launch: `boats:=azure,marine` |
 | GPS kesilmesini denemek istiyorum | | Koşu sırasında `ros2 param set /azure/sim_bridge gps_silent_s 7.0` (7 s GPS yok; tekne ~5 s durur) |
-| Readiness'ta (`mission:=readiness`) Görev 3, 5 "skipped" | 2026 koşusu dondurulmuş; yazılmadı | Beklenen |
 | Marine hiç kalkmıyor (`WAIT_PEER`) | `follow:=task1` ama `link:=true` yok (tekneler birbirini duymuyor) | İkisini birlikte ver; acil durumda GCS'den Marine'e görev seç |
 | Harita dosyası önceki koşununki gibi değil | `map_<parkur>.json` her koşuda üzerine yazılır | Saklamak için kopyala (6.1) |
 | Parkur suda değil, karanın altında ya da hiç görünmüyor | Yer alttan bakarak seçilmiş (kara alttan görünmez) | Konumu yukarıdan bakarak seç (6.4) |

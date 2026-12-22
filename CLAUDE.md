@@ -23,8 +23,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   2027). Hedefler `docs/roboboat-2027.md` §8 "Karar (Barış, 14 Kasım)" ve ARCHITECTURE §15.
 - Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşu `thorough_s5`,
   21 Aralık: temiz). Ayrıntılı özet `docs/roboboat-2027.md` §8 başında.
-- TEKNOFEST kodu donmuş (`teknofest_*`); altın testler koruyor, dokunma. 2026 readiness koşusu
-  (`mission:=readiness`) Proof of Readiness videosu için dondurulmuş.
+- TEKNOFEST kodu donmuş (`teknofest_*`); altın testler koruyor, dokunma. Readiness koşusu
+  (`mission:=readiness`) yalnız Primer s. 11'deki iki kapı: gir, geç, dur (23 Aralık).
 - Adımlar ve commit'ler (kısaca): 1 isim alanları `bb16137`; 2 tekne profilleri `4cf5496`;
   3 parkur `roboboat_2027` `bce266c`; 4a/4b/4e 2027 unsurları `8bffdca` `338b325` `a7575b1`;
   5a–5d GCS bağlantısı, GCS, `TaskRequest`, RoboCommand `2195062` `f3de9fe` `5382a12`;

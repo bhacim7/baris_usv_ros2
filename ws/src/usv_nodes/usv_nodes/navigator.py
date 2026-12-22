@@ -124,7 +124,7 @@ class NavigatorNode(Node):
             run_cfg = run_config_from(lookup)
             self.drive_cfg = drive_config_from(lookup)
             self.debris_cfg = debris_config_from(lookup)
-            # readiness (frozen 2026 run, video) or roboboat_2027 (the mission manager)
+            # readiness (the video's two gates) or roboboat_2027 (the mission manager)
             self.mission_name, mission_cfg = mission_config_from(lookup)
             capabilities = [c for c in str(lookup('boat_capabilities', '')).split(',') if c]
             mission = None

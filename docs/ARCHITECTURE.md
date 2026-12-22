@@ -94,7 +94,7 @@ All topics use the default reliable QoS (depth 10) unless marked *latched*
 (transient local, depth 1). Camera images are not published.
 
 **One course, several starts and missions (2026-11-10):** `roboboat_2026.yaml` became
-`roboboat_2027.yaml`: the 2026 Task 1-2 stay (Proof of Readiness video), the Task 3-6
+`roboboat_2027.yaml`: the two Proof of Readiness gates (the 2026 Task 2 left on 2026-12-23), the Task 3-6
 elements are out (full copy: `usv_sim/test/data/roboboat_2026_full.yaml`), the 2027 course
 joins in the same map. A course file may hold `starts` and `missions`; `course.select`
 picks one of each (`sim.launch.py start:=readiness mission:=readiness`, or the file's

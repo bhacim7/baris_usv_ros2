@@ -1987,6 +1987,21 @@ görünen bütün şamandıralardan birlikte bulunur (küçük Kalman filtresi).
 **İki simülasyon aynı anda açılmaz (23 Aralık):** saati ve `/tmp` dosyalarını paylaşıyorlar
 (`azure_cloudy_l2` bu yüzden geçersiz). İkinci launch hata verip kapanır.
 
+### Readiness = yalnız iki kapı (23 Aralık, Barış fark etti)
+Primer s. 11'in çizimi tek yönlü: iki kapıdan geçiş, dönüş yok. Ölçüler: kapı 6–10 ft, kapılar arası
+25–100 ft, başlangıç > 6 ft. Bizim kapılar 8,7 m'ydi ve kod 3 m'den dar kapıyı kapı saymıyor, 20 m
+ötedeki ikinci kapıyı bulamıyordu.
+- Kod Primer'ın bütün aralığını geçiyor: gerçekçi GPS ve pruvayla 2,5 ve 3 m'lik kapılarda 160/160,
+  en dar 1,83 m'de 78/80. İkinci kapı uzaksa düz gidip direkleri görünce onlara yönelir; 36 m'de
+  yoksa durur.
+- Parkurda yalnız iki kapı kaldı (2,5 m, 10 m ara). 2026'nın kanalı, enkaz alanı ve
+  `roboboat_2027_far` silindi (git `19cac26`); **2027'nin Task 2'si aynen duruyor**. 2026 Task 2 kodu
+  ve testleri de duruyor.
+- Dönüş isteğe bağlı: `roboboat.gates_back`.
+- **`ready_s2` (23 Aralık) temiz:** 18,5 s, iki kapıdan ortadan 1 ve 6 cm sapmayla, direğe en yakın
+  0,56 m, temas 0; ikinci kapıdan 5,9 m sonra durdu. GPS o sırada gerçekten 2–3 m kaymıştı.
+  Gazebo hızı değişmedi (gerçek zaman oranı 0,61 → ~0,63): yük şamandıralarda değilmiş.
+
 ### Bekleyenler
 - Gerçek tekne (Faz 7; Proof of Readiness videosu Ocak'ta; yedek eski kod). 21 Aralık: Barış
   AGX Thor kurulumuna başlıyor; plan o oturumda.
@@ -2017,7 +2032,7 @@ görünen bütün şamandıralardan birlikte bulunur (küçük Kalman filtresi).
 5. RoboCommand 2027: hakemden tekneye mesajlar nasıl geliyor (kıyı bilgisayarı üzerinden mi)?
    Otonomken kıyıdan bilgi alma yasağı nasıl değişiyor?
 6. Mission Badge seviyeleri ve puanları; görev puanları.
-7. Proof of Readiness: "iki kapı seti" tam olarak ne; video süresi ve şartları; son teslim
+7. Proof of Readiness: iki kapı seti belli (Primer s. 11, 23 Aralık); video süresi ve son teslim
    tarihi.
 8. İki tekne kuralları: giriş, süre, IVC 2027'de nasıl puanlanıyor?
 9. Parkurda GPS düzeltmesi: 2026'da internet/LTE düzeltmesi yasaktı, ama "operasyon
