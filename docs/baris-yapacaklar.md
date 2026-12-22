@@ -76,7 +76,8 @@ Son güncelleme: 21 Aralık 2026.
       korumaları.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
 - [ ] **Sıradaki oturum: Faz 7, AGX Thor kurulumu** (Barış, 21 Aralık). Simülasyon tarafı
-      `thorough_s5` ile temiz bitti. İlk oturumda plan yapılacak: Thor'da neyin kurulu olduğunu
+      `thorough_s6` ile temassız bitti (23 Aralık). Önce üç küçük düzeltme (`roboboat-2027.md`,
+      "thorough_s6"): "düzenlemelere devam edebiliriz" deyince. İlk oturumda plan yapılacak: Thor'da neyin kurulu olduğunu
       (JetPack / L4T sürümü, ZED SDK, Docker) ve teknenin donanım durumunu söyle; kurulum
       komutlarını yine sen çalıştıracaksın.
 - [ ] El kitabı sorusu: iki tekne rozetin farklı görevlerini yapınca rozet sayılıyor mu? Aynı

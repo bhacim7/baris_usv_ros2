@@ -7,7 +7,7 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 
 ## Önce oku
 - Bu dosyanın "Durum" ve "Çalışma şekli" bölümleri.
-- `docs/roboboat-2027.md`: güncel iş. §8 başındaki **"Güncel durum (21 Aralık)"** özeti, sonra
+- `docs/roboboat-2027.md`: güncel iş. §8 başındaki **"Güncel durum (23 Aralık)"** özeti, sonra
   adım adım kararlar, koşular ve bulgular (Adım 1–13); §9 el kitabı soruları.
 - `docs/baris-yapacaklar.md`: Barış'tan beklenenler (veri seti adları, ölçümler, donanım,
   el kitabı soruları).
@@ -16,13 +16,14 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 - `docs/sistem-raporu.md`: kodun haritası ve veri akışı (§10: Kasım–Aralık'ta eklenenler).
 - `docs/open-items.md`: 2026 döneminin bekleyenleri (teknede ölçülecekler hâlâ geçerli).
 
-## Durum (21 Aralık 2026)
+## Durum (23 Aralık 2026)
 - **Sıradaki iş: Faz 7, gerçek tekne. Barış AGX Thor kurulumuna başlıyor** (21–22 Aralık).
   Faz 7'nin planı henüz yapılmadı: ilk iş Barış'la plan (Thor'a ne kurulacak, `fc_bridge`,
   `perception` (ZED + YOLO), `boat.launch.py`, iskele testleri, Proof of Readiness videosu Ocak
   2027). Hedefler `docs/roboboat-2027.md` §8 "Karar (Barış, 14 Kasım)" ve ARCHITECTURE §15.
-- Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşu `thorough_s5`,
-  21 Aralık: temiz). Ayrıntılı özet `docs/roboboat-2027.md` §8 başında.
+- Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşu `thorough_s6`,
+  23 Aralık: temas yok). **Önce üç küçük düzeltme bekliyor** (`docs/roboboat-2027.md` "thorough_s6";
+  Barış "düzenlemelere devam edebiliriz" deyince). Ayrıntılı özet `docs/roboboat-2027.md` §8 başında.
 - TEKNOFEST kodu donmuş (`teknofest_*`); altın testler koruyor, dokunma. Readiness koşusu
   (`mission:=readiness`) yalnız Primer s. 11'deki iki kapı: gir, geç, dur (23 Aralık).
 - Adımlar ve commit'ler (kısaca): 1 isim alanları `bb16137`; 2 tekne profilleri `4cf5496`;

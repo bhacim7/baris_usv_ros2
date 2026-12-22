@@ -332,7 +332,7 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 
 **Zaman çizelgesi:** teslimler (Proof of Readiness videosu) Ocak 2027 → yarışma 18 Şubat 2027.
 
-### Güncel durum (21 Aralık 2026)
+### Güncel durum (23 Aralık 2026)
 
 **Sıradaki iş: Faz 7, gerçek tekne.** Barış AGX Thor kurulumuna başlıyor. Faz 7'nin planı henüz
 yapılmadı (aşağıda "Karar (Barış, 14 Kasım)": `fc_bridge`, `perception`, `boat.launch.py`,
@@ -371,9 +371,9 @@ Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili ad
 - **Haberleşme** (Adım 5, 6d): GCS ↔ tekne Ubiquiti (UDP) + RFD aynı anda; raporlar tekne → GCS →
   RoboCommand (2026 protokolü, sahte sunucu). Simülasyonda `link:=true`.
 
-**Son ölçüm, `thorough_s5` (21 Aralık):** rozet (thorough) ~229 s'de; dört marina da 2. (yeşil)
-bölmede, sapma 0,01–0,16 m; Task 2'ler düz bitti; temas yok, iki tekne en yakın 7,5 m; Azure 493 s,
-Marine 579 s'de evde. Ayrıntı Adım 11c sonunda.
+**Son ölçüm, `thorough_s6` (23 Aralık):** rozet (thorough) 132–176 s arasında; iki marina da 2. (yeşil)
+bölmede, dört Task 1'de yanlış taraf 0, Task 2 sprint 50,3 / 48,5 s; temas yok. Marinada pruva
+iskeleye 0,09 m'ye kadar geliyor: nedeni bulundu, düzeltme bekliyor. Ayrıntı Bekleyenler'den önce.
 
 **Açık kalanlar (kod dışı ya da el kitabını bekleyen):**
 - 2027 el kitabı ve RoboCommand 2027 yok (§9; `baris-yapacaklar.md`): EXIT'in nasıl değiştiği,
@@ -385,6 +385,7 @@ Marine 579 s'de evde. Ayrıntı Adım 11c sonunda.
 - Simülasyonda kameralar öbür tekneyi görmüyor (yalnız telsizle biliniyor); ZED taklidi uzak
   kırmızıyı bazen yakın ölçüyor (hayalet kırmızı).
 - `fleet_report`'un "the message" satırı eski kurala göre (kademeli başlangıçla anlamsız).
+- `thorough_s6`'dan çıkan üç düzeltme (marinada duruş payı, iki rapor kusuru; aşağıda).
 - Hiçbiri teknede denenmedi: Faz 7. Adım 7 (taret), Adım 8 (iki ZED) donanımı bekliyor; su/top
   isteyen seviyeler (Task 3 Advanced/Disruptive, Task 4) Adım 7'den sonra; pinger hidrofon
   kararından sonra.
@@ -2001,6 +2002,38 @@ Primer s. 11'in çizimi tek yönlü: iki kapıdan geçiş, dönüş yok. Ölçü
 - **`ready_s2` (23 Aralık) temiz:** 18,5 s, iki kapıdan ortadan 1 ve 6 cm sapmayla, direğe en yakın
   0,56 m, temas 0; ikinci kapıdan 5,9 m sonra durdu. GPS o sırada gerçekten 2–3 m kaymıştı.
   Gazebo hızı değişmedi (gerçek zaman oranı 0,61 → ~0,63): yük şamandıralarda değilmiş.
+
+### thorough_s6: düzeltmelerden sonra iki tekneli koşu (23 Aralık)
+Güvenlik, Task 2 (`field_places.py`) ve readiness değişikliklerinden sonra aynı koşu; rozet bu kez
+daha erken geldi: 132–176 s arasında (kayıtta istek yok, görev sırasından çıkarıldı), Azure
+marinadayken, Marine marinayı beklerken ya da oradayken.
+- **Sonuç:** nesnelere temas yok. Azure 373 s'de, Marine 461 s'de eve yöneldi (dönüş ~40 s).
+  Rozet geldiğinde sürmekte olan marina rozetin marinası sayıldı, Task 1 baştan yapıldı, sonra Task 2.
+- **Güvenlik katmanı:** başlangıçtaki ilk 0,5 s dışında arıza uyarısı yok; konularda boşluk yok
+  (fix en çok 0,50 s, pruva 0,02 s). Beklemeler dışında duran tekne yok.
+- **Task 1 (dördü):** turlar tam (386–555°), geçişlerde yanlış taraf 0. Marine'in ikincisi 161 s:
+  ENTRY'ye 77 s'de vardı (Azure 59 s), büyük olasılıkla yolda EXIT'te tur atan Azure'un çevresinden
+  dolaştığı için.
+- **Task 2:** sprint 50,3 / 48,5 s, tur 389°, hiçbir şamandıraya 1 m'den yakın geçiş yok
+  (thorough_s5'te 0,87 m).
+- **Marina:** ikisi de bölme 2, eksenden en çok 0,07 m, 5 s bekleme. Pruva iskeleye Azure 0,43 m, Marine
+  0,09 m.
+- **İki tekne:** görevlerde en yakın 6,0 m; evde gövde merkezleri 3,8 m (Azure başladığı yere 1,7 m,
+  Marine 0,7 m; ikisinin GPS hatası).
+- **Hız:** 501 s'lik koşu 1769 s sürdü, gerçek zaman oranı 0,28 (thorough_s5 ile aynı).
+
+**Marinadaki dar payın nedeni (thorough_s5 ve s6'nın altı yanaşması):** tekne bölmeye 0,6 m/s ile
+giriyor, `stop_m` (0,4 m) + 0,05 m kala iticileri kesiyor ve her seferinde **0,32–0,35 m süzülüyor**. Kod
+süzülmeyi hesaba katmıyor: ölçüm kusursuz olsa bile 0,45 − 0,34 = 0,11 m kalır. Kesme anı ölçüm
+hatasıyla 0,43–0,77 m arasında oynadığı için duruş 0,09–0,43 m; 0,34 m'den geç kesilirse değer.
+
+**Yapılacak düzeltmeler (Barış: "düzenlemelere devam edebiliriz" deyince; kod henüz değişmedi):**
+1. `marina_task.py`: süzülme payını kat (hedef duruş ~0,4 m) ve son metrede yavaşla; kayıtla ve
+   benzetimle dene. Gerçek teknenin süzülmesi farklıdır, iskelede ölçülecek.
+2. `safe_passage_report.py`: kayıtta iki Task 1 varsa ikisini tek koşu sanıyor; aradaki turları geçiş
+   sayıp "WRONG" yazıyor (s5: 4 ve 5, s6: 4 ve 4). Her Task 1 ayrı okunmalı. Ayrı okununca s6'da 0;
+   s5'te Azure'un ilk EXIT turu ölçüde 356° (öbürleri 374° ve üstü).
+3. `fleet_report.py`: "the message" satırı kalkmalı.
 
 ### Bekleyenler
 - Gerçek tekne (Faz 7; Proof of Readiness videosu Ocak'ta; yedek eski kod). 21 Aralık: Barış

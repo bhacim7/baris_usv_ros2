@@ -4,7 +4,7 @@
 
 Bilgisayarı açtıktan sonra ortama girmek, simülasyonu açmak, ölçüm almak ve günü kapatmak için
 gereken her şey. Komutları yukarıdan aşağı sırayla çalıştır. Terminale yapıştırma kısayolu:
-`Ctrl + Shift + V`. Son güncelleme: 21 Aralık 2026 (RoboBoat 2027, iki tekne; sıradaki Faz 7).
+`Ctrl + Shift + V`. Son güncelleme: 23 Aralık 2026 (RoboBoat 2027, iki tekne; sıradaki Faz 7).
 
 Hızlı yol:
 - Her gün: **1 → 2** (açılış, container).
