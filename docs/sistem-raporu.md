@@ -563,7 +563,8 @@ eklenen kodun haritası. Her adımın kararı, koşuları ve ölçümleri `docs/
 | `usv_core/boat.py` | Tekne profilleri (`config/boats/azure.yaml`, `marine.yaml`): numara, bilgisayar, yetenekler (`can('water')`) |
 | `usv_core/safe_passage.py`, `safe_passage_task.py`, `side_path.py` | 2027 Task 1: haritadaki ışıklı şamandıralar (ENTRY, EXIT, kırmızı, yeşil, sönük); görev (bul, ENTRY turu, geçiş, EXIT turu); RobotX yan kuralıyla A* planlayıcı ve hakem (`Referee`). `Placer`: kameranın gördüğüne göre haritanın kayması, `SideDrive`: planlı yolu sürmek |
 | `usv_core/marina_model.py`, `marina_task.py` | 2027 Task 3 (marina) Core: haritadan bölmeler, renkler (kamera karelerinden), yanaşma (son metreler kameradan), bekleme, çıkış, açılma |
-| `usv_core/sprint_task.py` | 2027 Task 2 Core: START, lacivertin etrafında tur, süratle çıkış; kamera kayması (`shift`) |
+| `usv_core/sprint_task.py` | 2027 Task 2 Core: START, lacivertin etrafında tur, süratle çıkış |
+| `usv_core/field_places.py` | Task 2 şamandıralarının şu anki yeri: harita + kamera (GPS kayması, pusula gecikmesi, iki GPS arası ilerleme) |
 | `usv_core/roboboat_drive.py` | Hareketler ve yol izleyici (2026'dan); eklenenler: öbür tekneyi engel sayma (`peer_marks`, `peer_points`), bulunan yerleri paylaşma (`found_here`, `peer_found`), görülen ama haritada olmayan nesneler (`seen_objects`) |
 | `usv_core/roboboat_avoid.py` | Görünürlük grafiği üzerinde A* (2026 R3.2c); büyük engel çemberlerinin düğümleri dışarıda (`CHORD_EXTRA_M`, 16 Aralık) |
 | `usv_core/roboboat_navigator.py` | RoboBoat beyni: `mission` ayarına göre dondurulmuş 2026 koşusu (`roboboat_run.py`) ya da görev yöneticisi; öbür teknenin konumu ve hızı (`hear_peer`) |

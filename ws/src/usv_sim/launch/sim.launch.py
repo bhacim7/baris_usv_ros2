@@ -102,6 +102,7 @@ which works whatever Gazebo does (an emergency stop also while paused).
 Ctrl+C stops everything.
 """
 
+import fcntl
 import math
 import os
 import random
@@ -137,7 +138,28 @@ SIM_TIME = {'use_sim_time': True}
 WATER_DIR = '/tmp/usv_sim_models'       # scripts/make_course_world.py, with sun:=
 
 
+_lock = []                               # held (open) as long as this launch lives
+
+
+def only_one():
+    """
+    Stop here if another simulation is running.
+
+    Two at once share the clock, Gazebo's topics and the files in /tmp: 2026-12-21 Marine's
+    launch wrote its course over Azure's, whose camera then saw another field than Gazebo's.
+    """
+    f = open('/tmp/usv_sim.lock', 'w')
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        raise RuntimeError('another simulation is running: stop it first (Ctrl+C in its '
+                           'terminal). Two boats in one: boats:=azure,marine') from None
+    _lock.append(f)
+
+
 def setup(context):
+    only_one()
     share = get_package_share_directory('usv_sim')
     course = LaunchConfiguration('course').perform(context)
     gui = LaunchConfiguration('gui').perform(context).lower() == 'true'

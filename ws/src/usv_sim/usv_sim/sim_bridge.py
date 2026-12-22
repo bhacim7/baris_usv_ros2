@@ -7,7 +7,9 @@ comes from perception on the boat.
 
 Sensor side: Gazebo NavSat, IMU and odometry (bridged to /usv/sim/*) ->
   /usv/fix         sensor_msgs/NavSatFix   GPS_RAW_INT: Here Pro without RTK, at the rate
-                   seen in the 2026-10-14 video, delayed, drifting by metres, 1e-7 deg steps
+                   seen in the 2026-10-14 video, delayed, drifting by metres, 1e-7 deg steps.
+                   To try a GPS that goes silent, for 7 s from now:
+                   ros2 param set /azure/sim_bridge gps_silent_s 7.0
   /usv/speed       std_msgs/Float32 (m/s)  ground speed (VFR_HUD), GPS-velocity noise
   /usv/heading/fc  std_msgs/Float32 (deg)  EKF heading (GLOBAL_POSITION_INT.hdg),
                    clockwise from north, 0.01 deg steps, compass error + noise
@@ -42,6 +44,7 @@ timeout, the GPS delay and drift count simulated seconds however slowly Gazebo r
 import math
 
 from nav_msgs.msg import Odometry
+from rcl_interfaces.msg import SetParametersResult
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
@@ -184,6 +187,9 @@ class SimBridge(Node):
         self.true_speed = None           # m/s
         self.true_yaw = None             # ENU rad
         self.last_bias_step = None
+        p('gps_silent_s', 0.0)           # set while running: no fix for this long from then
+        self.gps_silent_until = None
+        self.add_on_set_parameters_callback(self.on_parameters)
 
         self.create_subscription(NavSatFix, 'sim/navsat', self.on_navsat, 10)
         self.create_subscription(Odometry, 'sim/odometry', self.on_odometry, 10)
@@ -219,7 +225,16 @@ class SimBridge(Node):
         q = msg.orientation
         self.true_yaw = yaw_from_quaternion(q.x, q.y, q.z, q.w)
 
+    def on_parameters(self, params):
+        for param in params:
+            if param.name == 'gps_silent_s':
+                self.gps_silent_until = self.now() + param.value
+                self.get_logger().warn(f'GPS silent for {param.value:.1f} s (asked by hand)')
+        return SetParametersResult(successful=True)
+
     def publish_fix(self):
+        if self.gps_silent_until is not None and self.now() < self.gps_silent_until:
+            return
         sample = self.fix_delay.latest(self.now())
         if sample is None:
             return

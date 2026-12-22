@@ -1966,7 +1966,26 @@ seviyeler onlardan sonra; Task 2'nin pinger seviyeleri hidrofon kararından sonr
 4. Bozuk radyo paketi `telemetry_bridge`'i düşürüyordu; artık atlanıyor ve logda yazıyor.
 5. GCS'de acil durdurma cevapsız komutun arkasında 5 s bekliyordu; artık hemen gidiyor. GCS
    yeniden açılınca ilk komut kaybolmuyor.
-Simülasyonda henüz koşulmadı.
+`safety_s1` (22 Aralık gecesi): pruva düğümü ve `mapper` koşuda öldürüldü; tekne durdu, devam
+etti, harita aynı yerde kaldı.
+
+**Task 2'de şamandıraya temas (23 Aralık).** `azure_overcast_l4` maviye değmişti. Kayıtlardan
+ölçüldü: kamera düz giderken 0,25 m doğru; dönerken pusula filtresi 0,35 s geride, şamandıra
+10–15° yana kayıyor (7–10 m'de 1,3–2,1 m); GPS saniyede 2 kez geldiğinden tekne kendini 0,9 m'ye
+kadar geride sanıyor; GPS kayması da üstüne biniyor. `usv_core/field_places.py` üçünü de düzeltir:
+kutular gecikme kadar geri çevrilir, tekne iki GPS arası hız ve pruvayla ilerletilir, kayma
+görünen bütün şamandıralardan birlikte bulunur (küçük Kalman filtresi).
+- 12 kayıtta yakın şamandıraların yer hatası: ortanca 0,7 → 0,45 m, en kötüsü 1,4–3,7 → 1,0–1,7 m.
+- 96 benzetim koşusu (gerçekçi GPS ve pruva): temas 5 → 0, en yakın 0,42 m, süre 89 → 84 s.
+- İpucu yoksa START artık görevin başladığı yerin çevresinde aranıyor (24 koşunun 5'i → 21'i
+  buluyor; önce tekne alan dışına sürükleniyordu).
+- Yalnız Task 2'de; Task 1 ve marina kendi yer düzeltmelerini kullanıyor.
+- Gazebo'da `t2_field1` (`azure_overcast_l4` ile aynı düzen ve hava): temas yok, maviye en yakın
+  1,24 m (önceki koşuda değmişti), sprint 51 s. Aynı koşuda GPS 7,5 s kesildi: tekne 2,1 s sonra
+  durdu, GPS gelince Task 1'e devam etti, yanlış geçiş yok.
+
+**İki simülasyon aynı anda açılmaz (23 Aralık):** saati ve `/tmp` dosyalarını paylaşıyorlar
+(`azure_cloudy_l2` bu yüzden geçersiz). İkinci launch hata verip kapanır.
 
 ### Bekleyenler
 - Gerçek tekne (Faz 7; Proof of Readiness videosu Ocak'ta; yedek eski kod). 21 Aralık: Barış

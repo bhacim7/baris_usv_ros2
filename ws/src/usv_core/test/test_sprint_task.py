@@ -214,12 +214,13 @@ def test_waits_while_the_other_boat_goes_round_the_target():
     task = SprintTask(CFG, SprintConfig(hint=hint_for(AFTER_MARINA, START)))
     w = World(AFTER_MARINA, task)
     w.ctx.peers = [{'name': 'azure', 'number': 1, 'xy': other, 'age_s': 0.3}]
-    assert w.run(seconds=120.0) == RUNNING and task.phase == 'target'
+    # Finding the blue takes 40-180 s, by the luck of where it looks first
+    assert w.run(seconds=200.0) == RUNNING and task.phase == 'target'
     assert task.result.get('waited')
     assert min(math.dist(c, other) for _, c, _, _ in w.track) > 5.0
     w.ctx.peers = []                               # gone: round it and out
     task.start = lambda ctx: None
-    check(w.run(seconds=300.0), w)
+    check(w.run(seconds=500.0), w)
 
 
 def test_one_wrong_box_beside_the_start_does_not_make_it_the_marinas():

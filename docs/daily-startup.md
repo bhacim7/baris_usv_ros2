@@ -837,6 +837,8 @@ yeniden başlatır.
 | Kayıt başlamıyor: `already exists` | Aynı `record:=` adı daha önce kullanıldı | Yeni ad ver |
 | Elle `topic pub` ile tekne kıpırdamıyor | Navigator da açık, manuel modda 1500 yayınlıyor | `navigator:=false` ile aç (`ros2 topic info /azure/thrusters/pwm` iki yayıncı gösterir) |
 | Tekne durdu, logda `SENSOR LOST: gps` ya da `heading` (GCS'de SENSORS satırı) | GPS 2 s ya da pruva 1 s gelmedi; tekne bilerek duruyor | `ros2 topic hz /azure/fix` ve `/azure/heading/zed`; sensör gelince kendiliğinden devam eder |
+| `another simulation is running` | Başka bir terminalde simülasyon açık | Onu Ctrl+C ile kapat. İki tekne için tek launch: `boats:=azure,marine` |
+| GPS kesilmesini denemek istiyorum | | Koşu sırasında `ros2 param set /azure/sim_bridge gps_silent_s 7.0` (7 s GPS yok; tekne ~5 s durur) |
 | Readiness'ta (`mission:=readiness`) Görev 3, 5 "skipped" | 2026 koşusu dondurulmuş; yazılmadı | Beklenen |
 | Marine hiç kalkmıyor (`WAIT_PEER`) | `follow:=task1` ama `link:=true` yok (tekneler birbirini duymuyor) | İkisini birlikte ver; acil durumda GCS'den Marine'e görev seç |
 | Harita dosyası önceki koşununki gibi değil | `map_<parkur>.json` her koşuda üzerine yazılır | Saklamak için kopyala (6.1) |
