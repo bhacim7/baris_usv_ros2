@@ -67,6 +67,8 @@ def main():
         image, depth, sensors = sl.Mat(), sl.Mat(), sl.SensorsData()
         compass, frames, failed = [], 0, 0
         rgb = metres = None
+        zed.grab()                  # what piled up while the depth model was made
+        before = zed.get_frame_dropped_count()
         start = time.monotonic()
         while time.monotonic() - start < args.seconds:
             if zed.grab() != sl.ERROR_CODE.SUCCESS:
@@ -83,7 +85,7 @@ def main():
                 compass.append(sensors.get_magnetometer_data().magnetic_heading)
         took = time.monotonic() - start
         print(f'{frames} frames in {took:.1f} s: {frames / took:.1f} fps, '
-              f'{zed.get_frame_dropped_count()} dropped, {failed} failed')
+              f'{zed.get_frame_dropped_count() - before} dropped, {failed} failed')
         if rgb is None:
             raise SystemExit('No picture came')
         distance, share = ahead(metres)

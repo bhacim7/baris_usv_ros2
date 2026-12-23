@@ -67,6 +67,21 @@ def mapper_overrides(course, map_drift=''):
     return {'drift_tau_s': 1.0 if on else 0.0}
 
 
+def heading_node(profile, clock):
+    return Node(package='usv_nodes', executable='heading_source', namespace=profile.name,
+                output='screen',
+                parameters=[os.path.join(config_dir(), 'heading_source.yaml'), clock],
+                respawn=True, respawn_delay=2.0)
+
+
+def perception_node(profile, overrides):
+    """Return the ZED and YOLO; only on the boat (the simulation has fake_perception)."""
+    return Node(package='usv_nodes', executable='perception', namespace=profile.name,
+                output='screen',
+                parameters=[os.path.join(config_dir(), 'perception.yaml'), overrides],
+                respawn=True, respawn_delay=2.0)
+
+
 def boat_nodes(profile, navigator, mapper, clock):
     """
     Return the boat's nodes: heading_source, mapper and (navigator not None) navigator.
@@ -76,9 +91,7 @@ def boat_nodes(profile, navigator, mapper, clock):
     """
     config, name = config_dir(), profile.name
     out = [
-        Node(package='usv_nodes', executable='heading_source', namespace=name,
-             output='screen', parameters=[os.path.join(config, 'heading_source.yaml'), clock],
-             respawn=True, respawn_delay=2.0),
+        heading_node(profile, clock),
         # The world map, from power-on (written to map_file on Ctrl+C)
         Node(package='usv_nodes', executable='mapper', namespace=name, output='screen',
              parameters=[os.path.join(config, 'mapper.yaml'), *mapper, clock],

@@ -40,3 +40,15 @@ def test_an_unknown_boat_says_which_there_are():
     assert boat_nodes.load_profile('azure').number == 1
     with pytest.raises(RuntimeError, match='azure, marine'):
         boat_nodes.load_profile('blue')
+
+
+def test_the_model_classes_are_ours_and_as_many_as_the_model_has():
+    perception = pytest.importorskip('usv_nodes.perception')
+    path = os.path.join(os.path.dirname(__file__), '..', 'config', 'perception.yaml')
+    with open(path) as f:
+        names = yaml.safe_load(f)['/**']['ros__parameters']['class_names']
+    perception.check_classes(names, (1, 28, 19320))
+    with pytest.raises(RuntimeError, match='27 classes'):
+        perception.check_classes(names, (1, 31, 19320))
+    with pytest.raises(RuntimeError, match='bouy_red'):
+        perception.check_classes(['bouy_red'], (1, 5, 19320))

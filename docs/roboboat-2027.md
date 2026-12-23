@@ -2069,7 +2069,13 @@ marina bölme 2 (güverteye 0,15 m), Task 2 sprint 51,1 s (tur 389°), temas 0, 
 kararı: teknede 4S batarya, TEKNOFEST'te de böyleydi; 12 çekirdek açık):** 1280 modeli 7,7 ms (138/s),
 1056 modeli 5,5 ms (193/s), yalnız model, ZED kapalıyken; ikisi de 30 fps'e yeter, hız seçimi belirlemez,
 su testindeki doğruluk belirler. Çıktı ham (1x28x19320 / 13167: 4 kutu + 24 sınıf), NMS `perception`'da.
-Sırada 4: ZED. Simülasyon yavaş aktığı için ağ
+**4, ZED bitti:** ZED 2i (38590495) USB 3'te, NEURAL_LIGHT ile 28,7 fps (ilk açılışta derinlik modeli 3,5 dk
+hazırlandı), pusula ve ivme geliyor. **5, `perception` yazıldı** (`usv_core/yolo.py`, `zed_axes.py`,
+`usv_nodes/trt_model.py`, `perception.py`, `config/perception.yaml`): kutulardan sonrası simülasyondaki kodun
+aynısı; kutu çözme Ultralytics'inkiyle karşılaştırıldı (300 yapay kare, 5310 kutu, 3 karede %70 sınırında
+yuvarlama farkı); düğüm sahte kamera ve modelle denendi, gerçek donanımda ilk deneme bekliyor:
+`boat.launch.py only:=perception`. Modelin sınıf listesi 24, `classes.py` 27: liste `perception.yaml`'de.
+Sapma ayarı (`magnetic_declination_deg`, İstanbul +6, Sarasota -6) sahada değiştirilir. Simülasyon yavaş aktığı için ağ
 gecikmesi gerçekte olacağından küçük görünür; gerçek teknede bu ağ zaten yok.
 
 ### Bekleyenler

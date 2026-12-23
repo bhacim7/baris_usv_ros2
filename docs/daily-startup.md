@@ -933,6 +933,18 @@ Kod bu bilgisayarda değişir ve push edilir; Thor yalnız çeker.
 ZED tek başına (container içinde): `python3 /ws/tools/zed_check.py` hız, derinlik, pusula yazar, son
 kareyi `/ws/bags/zed_check.png` yapar. İlk çalışmada derinlik modelini hazırlar (dakikalar, bir kez).
 
+ZED + YOLO tek başına, itici komutu yok (container içinde):
+```bash
+ros2 launch usv_nodes boat.launch.py only:=perception
+```
+5 saniyede bir hızı ve sürenin nereye gittiğini yazar; saniyede bir kutulu kareyi
+`/ws/bags/perception.jpg` yapar (VS Code'da açık dursun). `look:=0` resmi kapatır, `model:=<dosya.engine>`
+başka model, `declination:=-6.0` Sarasota.
+
+Yeni model: `.pt` bilgisayarda ONNX'e (`yolo export ... format=onnx imgsz=736,1280`), `scp` ile Thor'da
+`~/usv_models`, container'da `/usr/src/tensorrt/bin/trtexec --onnx=... --saveEngine=... --fp16`. Sınıflar
+değiştiyse `perception.yaml` `class_names` de değişir.
+
 ### 16.1 Gazebo bilgisayarda, teknenin düğümleri Thor'da
 
 Simülasyon bu bilgisayarda; `heading_source`, `mapper`, `navigator` Thor'da. **Orange Cube Thor'a

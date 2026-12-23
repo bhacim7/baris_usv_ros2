@@ -1,0 +1,28 @@
+# perception parameters (usv_nodes/perception.py): the real ZED 2i and YOLO. The measurement
+# settings are the ones the simulation was run with (usv_sim/config/fake_perception.yaml).
+/**:
+  ros__parameters:
+    # The .engine made on this very computer with trtexec (docs/daily-startup.md section 16).
+    # The other one: rb27-1056m80epoch-fp16.engine; which stays, the water tests say
+    model_file: /models/rb27-1280m53epoch-fp16.engine
+    # The model's classes IN ITS OWN ORDER (names in the .onnx; both models the same). The
+    # .engine does not carry them: with another data set, change this list too
+    class_names: [beacon_blue, beacon_green, beacon_off, beacon_red, buoy_black, buoy_blue,
+                  buoy_green, buoy_red, buoy_white, buoy_yellow, circle, indicator_green,
+                  indicator_red, just_green, just_red, plus, pole_green, pole_red, square,
+                  triangle, window_blue, window_green, window_off, window_red]
+    confidence: 0.43            # best F1 of the 1280 model's validation (2026-12-23)
+    nms_iou: 0.7                # as in the model's validation
+
+    # Added to the ZED's magnetic heading: +6 Istanbul, -6 Sarasota. CHANGE IT at the venue
+    magnetic_declination_deg: 6.0
+
+    # The left lens from the GPS antenna, boat frame x forward / y left (tape, 2026-11-01)
+    camera_from_antenna_m: [0.75, 0.06]
+    detection_true_distance: true
+    detection_add_radius: true
+
+    camera_fps: 30
+    depth_mode: NEURAL_LIGHT    # as in 2026
+    snapshot_s: 0.0             # > 0: that often the picture with its boxes, to look at
+    snapshot_file: /ws/bags/perception.jpg
