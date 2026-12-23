@@ -930,6 +930,9 @@ Thor'da VS Code (SSH) terminali, klasör `~/usv_ros2`. Bir kez: `cp docker/boat.
 
 Kod bu bilgisayarda değişir ve push edilir; Thor yalnız çeker.
 
+ZED tek başına (container içinde): `python3 /ws/tools/zed_check.py` hız, derinlik, pusula yazar, son
+kareyi `/ws/bags/zed_check.png` yapar. İlk çalışmada derinlik modelini hazırlar (dakikalar, bir kez).
+
 ### 16.1 Gazebo bilgisayarda, teknenin düğümleri Thor'da
 
 Simülasyon bu bilgisayarda; `heading_source`, `mapper`, `navigator` Thor'da. **Orange Cube Thor'a

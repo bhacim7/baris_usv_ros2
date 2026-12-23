@@ -2059,7 +2059,18 @@ karada, iskelede test · 7 readiness videosu (Ocak).
 **Durum (23 Aralık):** 1 ve 2 bitti: imaj kuruldu, `boat_check.py` temiz (GPU, TensorRT 10.13.3.9, ZED SDK
 5.6.1), usv_core 972 test 156 s (dizüstünde 163 s), usv_nodes 22. 2b yazıldı: teknenin düğüm listesi
 `usv_nodes/boat_nodes.py`'de, simülasyon ve `boat.launch.py` aynı listeyi kullanır;
-`sim.launch.py boat_nodes:=false`. Koşusu bekliyor (`daily-startup.md` §16.1).
+`sim.launch.py boat_nodes:=false` (`daily-startup.md` §16.1). İlk koşu `thor_s1` (readiness, düğümler
+Thor'da) `ready_s2` ile aynı: 18,5 s, kapı ortasından -7/-4 cm, temas 0, en uzun komut arası 0,04 s,
+sensör kesintisi yok, RTF 0,57. Tam 2027 koşusu `thor_s2` de temiz: Task 1 88 s (0 yanlış geçiş, EXIT 403°),
+marina bölme 2 (güverteye 0,15 m), Task 2 sprint 51,1 s (tur 389°), temas 0, en uzun komut arası
+0,05 s. Thor'da işlemci ~%6 (972 MHz'te), RAM 6,3 GB; 14 çekirdekten 2'si kapalı (güç modu, YOLO hızı
+ölçülmeden bakılacak). **2b bitti.** Sırada 3: ZED HD720 olduğu için dikdörtgen giriş (1280 modeli
+736x1280, 1056 modeli 608x1056), ONNX bilgisayarda, `.engine` Thor'da `trtexec --fp16`. **3 bitti (90 W modu, Barış'ın
+kararı: teknede 4S batarya, TEKNOFEST'te de böyleydi; 12 çekirdek açık):** 1280 modeli 7,7 ms (138/s),
+1056 modeli 5,5 ms (193/s), yalnız model, ZED kapalıyken; ikisi de 30 fps'e yeter, hız seçimi belirlemez,
+su testindeki doğruluk belirler. Çıktı ham (1x28x19320 / 13167: 4 kutu + 24 sınıf), NMS `perception`'da.
+Sırada 4: ZED. Simülasyon yavaş aktığı için ağ
+gecikmesi gerçekte olacağından küçük görünür; gerçek teknede bu ağ zaten yok.
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).
