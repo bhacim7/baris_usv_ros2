@@ -92,7 +92,8 @@ def turn(boat, field, d, seconds):
 
 def turn_motors(boat, step, fields, seconds, relay_wait):
     print('\n2. Motors. The relay will go ON.')
-    if input('   ALL PROPELLERS REMOVED, hands and cables clear? Type yes: ').strip() != 'yes':
+    print('   Transmitter ON (its relay switch is the emergency stop), propellers REMOVED,')
+    if input('   hands and cables clear? Type yes: ').strip() != 'yes':
         raise Stop('not confirmed')
     boat.set_relay(True)
     end = time.monotonic() + 4

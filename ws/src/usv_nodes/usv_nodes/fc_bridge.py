@@ -55,6 +55,7 @@ from usv_interfaces.msg import ThrusterPwm  # noqa: E402
 
 FIELDS = ('rear_left', 'rear_right', 'front_left', 'front_right', 'steer')
 RELAY_STATUS_ID = 376
+RC_RECEIVER = 65536                    # MAV_SYS_STATUS_SENSOR_RC_RECEIVER
 LINK_LOST_S = 5.0
 RELAY_MAX_AGE_S = 3.0
 REPORT_S = 5.0
@@ -107,8 +108,15 @@ class FcBridge(Node):
             self.fc.port.write_timeout = 0.2
         except AttributeError:
             pass
-        if self.fc.wait_heartbeat(timeout=10) is None:
-            raise RuntimeError(f'{port}: no MAVLink heartbeat within 10 s')
+        # The autopilot's own: the Cube's ADS-B receiver sends heartbeats too, and after one of
+        # those pymavlink knows neither whom to talk to (system 0) nor the vehicle's modes
+        end = time.monotonic() + 10
+        while True:
+            msg = self.fc.recv_match(type='HEARTBEAT', blocking=True, timeout=1)
+            if msg is not None and msg.autopilot != mavutil.mavlink.MAV_AUTOPILOT_INVALID:
+                break
+            if time.monotonic() > end:
+                raise RuntimeError(f'{port}: no MAVLink heartbeat within 10 s')
 
         self.last = {}                        # message type -> the last one
         self.heard = {'HEARTBEAT': time.monotonic()}
@@ -332,7 +340,13 @@ class FcBridge(Node):
         if power is not None and power.voltage_battery not in (0, fc.UNKNOWN_16):
             parts.append(f'{power.voltage_battery / 1000.0:.1f} V')
         parts.append('relay ' + {None: '?', 0: 'off', 1: 'on'}[self.relay_state()])
-        rc = self.last.get('RC_CHANNELS')     # what the receiver says, transmitter on or not
+        # The channel values stay when the transmitter is gone (seen on Azure, 2026-12-23): the
+        # FC's own word on it goes first
+        if power is not None:
+            parts.append('transmitter ' + (
+                'not heard yet' if not power.onboard_control_sensors_present & RC_RECEIVER else
+                'OK' if power.onboard_control_sensors_health & RC_RECEIVER else 'LOST'))
+        rc = self.last.get('RC_CHANNELS')
         if rc is not None:
             parts.append('RC 1 2 3 7: ' + (' '.join(
                 str(getattr(rc, f'chan{ch}_raw')) for ch in (1, 2, 3, 7))
