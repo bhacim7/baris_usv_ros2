@@ -1,0 +1,215 @@
+# Tekne bilgisayarı kurulumu: Thor'da ne yaptık, Orin'de ne yapacağız
+
+Bu belge iki iş görür: Azure'un bilgisayarını (AGX Thor) sıfırdan nasıl kurduğumuzu anlatır,
+Marine'in bilgisayarında (AGX Orin) aynısını yaparken izlenecek listedir. Günlük komutlar
+`daily-startup.md` §16'da, kararların gerekçesi `roboboat-2027.md` "Faz 7"de.
+
+Son güncelleme: 24 Aralık 2026 (Thor'un ilk günü, 23 Aralık, bitti; Orin'e daha dokunulmadı).
+
+---
+
+## 1. Thor'un son hali
+
+| Ne | Değer |
+|---|---|
+| Tekne | Azure (numara 1) |
+| Sistem | Ubuntu 24.04.3, L4T 38.4 = JetPack 7.1, CUDA 13.0, TensorRT 10.13.3.9 |
+| Kullanıcı, adres | `arge`, `192.168.137.228` (bilgisayara doğrudan ethernet, bilgisayar `192.168.137.1`) |
+| Güç modu | 90 W (`nvpmodel` mod 2), 12 çekirdek açık: teknede 4S bataryayla besleniyor |
+| Kod | `/home/arge/usv_ros2` (GitHub'dan yalnız `git pull`; kod Barış'ın bilgisayarında değişir) |
+| Program | Docker container'ı `usv`, imaj `usv-boat:dev` (ZED SDK 5.6.1 + ROS 2 Jazzy) |
+| Modeller | `~/usv_models` (container'da `/models`) |
+| ROS ağı | `ROS_DOMAIN_ID=17`, yalnız kendi bilgisayarı (`LOCALHOST`) |
+| Kamera | ZED 2i, S/N 38590495 (teknenin kendi ZED'i 39364399 kalibrasyon bekliyor) |
+| Uçuş kontrolcüsü | Cube Orange+, ArduRover 4.6.2, USB; GPS: bir Here Pro (DroneCAN) |
+
+**`sudo apt upgrade` yapma:** L4T sürümü değişirse imaj ona uymaz (ZED'in kuralı: imajın L4T
+sürümü bilgisayarınkiyle aynı olmalı).
+
+---
+
+## 2. Thor'da adım adım ne yaptık
+
+Aşağıdakileri Barış kendisi çalıştırdı. Komutların yanındaki "nerede" önemli: **PC**, **Thor**
+(container dışı) ya da **container**.
+
+### 2.1 Bilgisayar daha önce hazırlanmıştı (23 Aralık'tan önce)
+- Flash: başka bir Ubuntu bilgisayarda NVIDIA'nın pencereli programıyla (SDK Manager).
+- Statik IP: Thor'a monitör takılıp ethernet ayarından verildi.
+- Docker ve NVIDIA container araçları kuruluydu; ana sistemde ZED SDK 5.2.3 de var (kullanmıyoruz,
+  bizim SDK imajın içinde).
+
+### 2.2 Önce yalnız baktık (Thor)
+| Komut | Ne gördük |
+|---|---|
+| `cat /etc/nv_tegra_release` | `R38 ... REVISION: 4.0` → L4T 38.4. **İmajı bu belirler** |
+| `lsb_release -ds` | Ubuntu 24.04.3 |
+| `nvidia-smi` | NVIDIA Thor, CUDA 13.0 |
+| `df -h /` | 837 GB boş |
+| `docker --version` | 29.4.1 |
+| `cat /etc/docker/daemon.json` | içinde `nvidia` runtime'ı |
+| `sudo nvpmodel -q` | 90W, 2 |
+
+### 2.3 Kurulum (Thor)
+1. `sudo usermod -aG docker $USER`, sonra `newgrp docker` (ya da çıkıp yeniden bağlan). Yoksa
+   `docker ps` "permission denied" der.
+2. `cd ~ && git clone https://github.com/bhacim7/baris_usv_ros2.git usv_ros2`
+3. `cd ~/usv_ros2 && cp docker/boat.env .env` (bir kez): `docker compose` bundan sonra hep tekne
+   dosyasını (`compose.boat.yaml`) kullanır.
+4. `mkdir -p ~/usv_models`
+5. `docker compose build` (uzun sürer, bir kez), sonra `docker compose up -d`.
+
+### 2.4 Kodun derlenmesi (container: `docker compose exec usv bash`)
+1. `cd /ws && colcon build --symlink-install --packages-select usv_interfaces usv_core usv_nodes`
+   → `3 packages finished`. Simülasyon paketleri (Gazebo) teknede yok.
+2. `source install/setup.bash`
+3. `python3 /ws/tools/boat_check.py` → hepsi `OK`. "Argus", "lsmod", "zed_x_daemon" satırları
+   önemsiz (ZED X kamerası içindir).
+4. Testler: `cd /ws/src/usv_core && PYTHONPATH=/ws/src/usv_sim:$PYTHONPATH python3 -m pytest test -q`
+   → 972 geçti; `usv_nodes` 22 geçti.
+
+### 2.5 Simülasyon PC'de, teknenin programı Thor'da
+Gazebo PC'de koştu, navigator Thor'da: `thor_s1` (readiness) ve `thor_s2` (bütün 2027 koşusu)
+temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılıyken yapılmaz**
+(`daily-startup.md` §16.1).
+
+### 2.6 YOLO modeli
+1. PC: `.pt` → ONNX (`yolo export ... format=onnx imgsz=736,1280`).
+2. PC: `scp <dosya>.onnx arge@192.168.137.228:~/usv_models/`
+3. Container: `/usr/src/tensorrt/bin/trtexec --onnx=... --saveEngine=... --fp16`
+
+`.engine` **yalnız yapıldığı bilgisayarda çalışır.** Thor'da 1280 modeli 7,7 ms.
+
+### 2.7 ZED
+1. Thor: `lsusb -t` → `Class=Video` satırı `5000M` olmalı (`480M` = yavaş kablo ya da giriş).
+2. Container: `python3 /ws/tools/zed_check.py`. İlk açılışta derinlik modelini hazırlar (3,5 dk,
+   bir kez; donmuş sanma).
+3. Container: `ros2 launch usv_nodes boat.launch.py only:=perception` → 28–30 fps ve
+   `compass ... deg GOOD`.
+
+### 2.8 Orange Cube
+1. Container: `ls /dev/serial/by-id/` → adında CubeOrange geçen iki satır.
+2. Container: `ros2 launch usv_nodes boat.launch.py only:=fc` → yalnız dinler: mod, GPS, röle,
+   kumanda, çıkışlar.
+3. Container: `python3 /ws/tools/fc_params.py save /ws/bags/tekne_cube.param` → ayarların yedeği.
+4. Container: `only:=sensors` → kamera + Cube + harita birlikte.
+
+### 2.9 Motorlar (PERVANELER SÖKÜLÜ, kumanda AÇIK)
+1. Birinci terminal: `ros2 launch usv_nodes boat.launch.py only:=fc outputs:=true`
+2. İkinci terminal, itici bataryası **takılı değilken**: `python3 /ws/tools/motor_test.py --no-motors`
+   → 5 satır `OK`.
+3. Batarya takılıp: `python3 /ws/tools/motor_test.py` → motorlar tek tek döner, hangisinin döndüğüne
+   **gözle** bakılır.
+
+---
+
+## 3. Bulduklarımız (Orin'de aynı şeylere bak)
+
+| Ne oldu | Neden | Ne yaptık / kural |
+|---|---|---|
+| Sağ ön ve sağ arka motor ters çıktı | 2026 ayarındaki kanal numaraları kablolara uymuyor. Parametre dosyasından **görülemez**: ikisi de aynı kumanda kanalına bağlı | Azure: sol arka 6, sağ arka **2**, sol ön 5, sağ ön **3**, dümen 7. Marine'de mutlaka `motor_test.py` |
+| Motorlar röleden hemen sonra komut almamalı | Sürücülerin açılması 5–10 s | `fc_bridge` röle kapalıyken ve açıldıktan 10 s sonrasına kadar motorları 1500'de tutar |
+| Teknenin ZED'inin pusulası `NOT_GOOD` | Büyük olasılıkla kalibrasyon: aynı yerde öbür ZED `GOOD` | Pusula sözüne bak; ZED Sensor Viewer ile kalibre et, sonra **teknede** kontrol et |
+| ZED bir kez 3 s koptu | Bilinmiyor (başka kabloyla, kamera oynatılırken); sonra 10 dk sorunsuz | Orijinal kablo, vidası sıkı |
+| Cube'un verdiği yön kuzeye göre değil | Ayarı iki GPS bekliyor (`EK3_SRC1_YAW` 2), teknede bir tane var; dururken ~10°/dk kayıyor | Yön yalnız ZED'den; Cube'unki log'da `EKF heading` |
+| Cube hep `ARMED` | `ARMING_REQUIRE` 0 | Motor gücünü yalnız röle keser |
+| Kumanda kapanınca Cube fark etmiyor | Alıcı kayıtlı değerleri gönderiyor: çubuklar ortada, kanal 7 = 2011 | "RC satırında sayı var" kumandanın açık olduğunu **göstermez** |
+| **Röle kendiliğinden açılabiliyor** | Röle anahtardan kapalıyken kumanda kapanırsa 988 → 2011 "anahtar açıldı" sayılır | Şimdilik böyle (Barış). Röle kapalıyken kumandayı kapatma; tekneye dokunmadan önce itici bataryasını çıkar |
+| Thor ya da USB giderse motorlar son komutta kalır | Cube son PWM'i tutar | Röleyi kumandadan kapat. Çözüm önerisi (Cube'da küçük betik) ertelendi |
+| Ctrl+C röleyi kapatmaz | Yalnız PWM'ler 1500 olur | Böyle kalıyor (Barış) |
+
+---
+
+## 4. Thor'da kalanlar
+
+- [ ] Dümen servoları takılınca `motor_test.py --only steer`; titrerse `RC2_DZ` 0 → 30.
+- [ ] Dışarıda: GPS uydu ve hız, ZED pusulasının dört yönde telefonla karşılaştırılması, `only:=sensors`
+      haritası, 10 dakika duran teknede GPS kaydı.
+- [ ] Teknede kayıt (`recorder`) ve bütün tekneyi açan `boat.launch.py` (navigator + GCS). Yazılmadı.
+- [ ] Radyolar: GCS 2, Azure 7, Marine 6 (4 numara belirgin zayıf, kullanılmaz). Hava hızı 64 → 224 ve
+      üç radyolu yazılım (multipoint) konuşulacak.
+- [ ] Pervaneler takılı, tekne bağlıyken suda itme yönü; sonra iskele testi; readiness videosu (Ocak).
+
+---
+
+## 5. AGX Orin (Marine): izlenecek yol
+
+### 5.1 Önce yalnız bak, hiçbir şey kurma
+Orin'e SSH ile bağlan ve sırayla:
+
+| Komut | Neye bakıyoruz |
+|---|---|
+| `cat /etc/nv_tegra_release` | **En önemlisi.** `R39 ... 2.x` = JetPack 7.2; `R36` = JetPack 6; `R35` = JetPack 5 |
+| `dpkg-query --show nvidia-l4t-core` | Üstteki dosya yoksa aynı bilgi buradan |
+| `lsb_release -ds` | 24.04 mü, 22.04 mü |
+| `df -h /` | En az ~60 GB boş |
+| `docker --version` | Docker var mı |
+| `sudo docker info` | "Runtimes" satırında `nvidia` geçiyor mu |
+| `ip -4 addr` | Şu anki adresleri (hoca hangi adresten bağlanıyor) |
+| `sudo nvpmodel -q` | Güç modu |
+
+### 5.2 Yeniden flash gerekiyor mu?
+**Nasıl flash edildiği (pencereli program ya da komut satırı) önemli değil; sürüm önemli.** Komut
+satırıyla flash NVIDIA'nın anlattığı normal bir yoldur. Yalnız şu farkı var: o yol çoğu zaman sadece
+işletim sistemini kurar; CUDA, Docker desteği gibi parçalar (JetPack bileşenleri) sonradan kurulur.
+"Tegra yok" denen şey bu ya da `/etc/nv_tegra_release` dosyası olabilir; 5.1 gösterir.
+
+| 5.1'de çıkan | Ne yapılır |
+|---|---|
+| L4T 39.2 (JetPack 7.2, Ubuntu 24.04) | **Flash gerekmez.** Eksikse Docker ve `nvidia-container` kurulur, 5.4'e geç |
+| L4T 36 ya da 35 (Ubuntu 22.04 / 20.04) | **JetPack 7.2.x ile yeniden flash.** Kodumuz Ubuntu 24.04 + ROS 2 Jazzy ister; 22.04'te Jazzy hazır paket olarak yok |
+| Hiçbir komut sürüm vermiyor | Çıktıyı Claude'a at, karar sonra |
+
+**Flash'tan önce:** Orin'in içini siler. Hocaya sor (içinde lazım bir şey var mı, sistem dahili diskte
+mi NVMe'de mi), gerekenleri kopyala, kullanıcı adını ve parolayı belirle.
+
+### 5.3 Flash yolları
+- **SDK Manager** (Thor'da kullanılan yol): x86 Ubuntu 20.04 / 22.04 bilgisayar; hedef Jetson AGX Orin,
+  JetPack 7.2.x. Kablo Orin'de **40 pinli girişin yanındaki USB-C**'ye; Force Recovery düğmesi basılıyken
+  güç verilir.
+- **USB bellekten (Jetson ISO):** NVIDIA'nın önerdiği yol, başka Ubuntu istemez; Orin'de en az L4T 35.5
+  olmalı. Forumda bazıları açılış döngüsüne takılmış, SDK Manager ile çözmüş.
+- Monitörsüz ilk açılış: aynı USB-C'den, PC'de `sudo screen /dev/ttyACM0 115200`.
+
+### 5.4 Monitörsüz statik IP
+Ethernet ayarını ethernet'ten bağlıyken değiştirirsen bağlantın kopar. Onun için USB'den gir:
+1. PC ile Orin'in 40 pinli girişinin yanındaki USB-C'yi bağla. PC: `ssh <kullanıcı>@192.168.55.1`
+   (Orin'in USB'deki sabit adresi).
+2. Orin: `nmcli -f NAME,DEVICE con show` → ethernet bağlantısının adı (ör. `Wired connection 1`).
+3. Orin: `sudo nmcli con mod "Wired connection 1" ipv4.method manual ipv4.addresses 192.168.137.229/24 connection.autoconnect yes connection.permissions ""`
+4. Orin: `sudo nmcli con up "Wired connection 1"`
+5. PC'de USB'yi çıkarmadan yeni terminal: `ssh <kullanıcı>@192.168.137.229`. Olursa USB'yi çıkar.
+
+`.229` öneri: Thor `.228` olduğu için karışmaz. `connection.permissions ""` ekrana giriş yapılmadan da
+bağlantının açılması içindir. Suda Ubiquiti adresleri ayrı: Azure `192.168.1.11`, Marine `192.168.1.12`
+(varsayım, `config/boats/*.yaml`).
+
+### 5.5 Thor'dakinin aynısı, farkları şunlar
+| Konu | Thor (Azure) | Orin (Marine) |
+|---|---|---|
+| Taban imaj | `stereolabs/zed:5.6.1-py-devel-l4t-r38.4` | `stereolabs/zed:5.6.1-py-devel-l4t-r39.2` (Docker Hub'da var, 24 Aralık'ta bakıldı). `-trt11` ekli olanı **değil**: Thor'daki gibi TensorRT 10 |
+| `Dockerfile.boat` | hazır | taban imaj seçilebilir yapılacak (Claude, Orin'in sürümü belli olunca) |
+| `.engine` | Thor'da yapıldı | **Orin'de yeniden yapılır** (2.6, 3. adım) |
+| Hız | 1280 modeli 7,7 ms | ölçülecek; Orin daha yavaş, 1056 modeli gerekebilir |
+| Kameralar | 1 ZED | 2 ZED (seyir + taret): FPS ve GPU ölçülecek |
+| Güç modu | 90 W | `nvpmodel` seçenekleri başka; bataryaya göre seçilecek |
+| Launch | `boat:=azure` (varsayılan) | her `boat.launch.py` komutuna `boat:=marine`, `motor_test.py --boat marine` |
+| Motor kanalları | 6, 2, 5, 3, 7 | bilinmiyor: önce `motor_test.py`. Farklıysa kanallar tekne profiline taşınır |
+| Orange Cube | ayarları yedekli | `fc_params.py save`, sonra Azure'un dosyasıyla `compare` (yükleme yok) |
+| Atış sistemi | yok | 40 pinli giriş (`Jetson.GPIO`); JetPack 7.2'de container içinden denenecek |
+
+Sıra yine aynı: 2.2 bak → 2.3 kur → 2.4 derle → 2.6 model → 2.7 ZED → 2.8 Cube → 2.9 motorlar.
+**2.9'da kural değişmez: pervaneler sökülü, kumanda açık, önce bataryasız.**
+
+---
+
+## 6. Kaynaklar (24 Aralık 2026'da bakıldı)
+- NVIDIA, AGX Orin hızlı başlangıç: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/quick_start.html
+- NVIDIA, flash yolları: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/setup_bsp.html
+- NVIDIA, JetPack bileşenleri: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/setup_jetpack.html
+- NVIDIA, Docker: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/setup_docker.html
+- NVIDIA, USB-C girişleri, 192.168.55.1: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/howto.html
+- Stereolabs, sürümler: https://www.stereolabs.com/developers/release
+- Stereolabs, imaj ve ROS 2 eşleşmesi: https://docs.stereolabs.com/docs/integrations/docker/create-a-ros-2-docker-image
+- Forum, JetPack 7.2 AGX Orin'de: https://forums.developer.nvidia.com/t/jetpack-7-2-jetson-linux-r39-2-on-jetson-agx-orin-developer-kit-getting-started-and-feedback-thread/372156
+- Forum, monitörsüz kullanım (kullanıcı rehberi): https://forums.developer.nvidia.com/t/headless-mode-on-nvidia-jetson-agx-orin-64gb-with-jetpack-7-2/374718

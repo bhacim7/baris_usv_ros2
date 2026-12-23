@@ -11,13 +11,19 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   adım adım kararlar, koşular ve bulgular (Adım 1–13); §9 el kitabı soruları.
 - `docs/baris-yapacaklar.md`: Barış'tan beklenenler (veri seti adları, ölçümler, donanım,
   el kitabı soruları).
+- `docs/tekne-bilgisayari-kurulumu.md`: Thor'un kurulumu baştan sona, teknede bulunanlar, AGX
+  Orin'de (Marine) izlenecek yol.
 - `docs/daily-startup.md`: günlük komutlar (ana makine / container), iki tekneli koşu, raporlar.
 - `docs/ARCHITECTURE.md` (İngilizce): mimari, konular, servisler, kararlar.
 - `docs/sistem-raporu.md`: kodun haritası ve veri akışı (§10: Kasım–Aralık'ta eklenenler).
 - `docs/open-items.md`: 2026 döneminin bekleyenleri (teknede ölçülecekler hâlâ geçerli).
 
-## Durum (23 Aralık 2026)
-- **Şu anki iş: Faz 7, gerçek tekne: AGX Thor kurulumu başladı** (23 Aralık). Plan, kararlar ve
+## Durum (24 Aralık 2026)
+- **Thor'un ilk günü bitti (23 Aralık):** Azure'da container, YOLO (28–30 fps), ZED, Orange Cube
+  (`fc_bridge`), röle ve dört motor (tek tek, pervanesiz) çalıştı. Sıradaki: dümen servoları ve
+  dışarıda GPS / pusula / harita testi (Barış), bütün tekneyi açan `boat.launch.py` ve `recorder`
+  (yazılmadı), sonra AGX Orin. Ayrıntı `docs/tekne-bilgisayari-kurulumu.md`.
+- **Şu anki iş: Faz 7, gerçek tekne** (23 Aralık'ta başladı). Plan, kararlar ve
   sıra `docs/roboboat-2027.md` "Faz 7: AGX Thor" (`docker/Dockerfile.boat`, `fc_bridge`,
   `perception` (ZED + YOLO), `boat.launch.py`, iskele testleri, Proof of Readiness videosu Ocak
   2027). Hedefler `docs/roboboat-2027.md` §8 "Karar (Barış, 14 Kasım)" ve ARCHITECTURE §15.

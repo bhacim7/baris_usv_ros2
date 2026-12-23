@@ -918,6 +918,8 @@ docker system df
 
 ## 16. Tekne: AGX Thor (Faz 7)
 
+Kurulumun tamamı ve AGX Orin için liste: `tekne-bilgisayari-kurulumu.md`.
+
 Thor'da VS Code (SSH) terminali, klasör `~/usv_ros2`. Bir kez: `cp docker/boat.env .env`.
 
 | İş | Nerede | Komut |

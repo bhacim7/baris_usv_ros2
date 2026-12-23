@@ -4,7 +4,7 @@ Kodda ya da simülasyonda varsaydığımız, ama gerçeğini Barış'ın vermesi
 gereken her şey burada. Barış "benden beklenen ne var?" diye sorunca Claude bu listeyi özetler.
 Bir madde bitince işaretlenir ya da silinir; Claude her adımda yeni maddeleri ekler.
 
-Son güncelleme: 23 Aralık 2026.
+Son güncelleme: 24 Aralık 2026.
 
 ## Veri seti ve etiketleme
 - [ ] **Sınıf adları simülasyondakiyle aynı olmalı** (`ws/src/usv_core/usv_core/classes.py`,
@@ -54,6 +54,10 @@ Son güncelleme: 23 Aralık 2026.
 - Programı Ctrl+C ile kapatmak PWM'leri 1500 yapar, **röleyi kapatmaz** (karar: yeterli).
 - [ ] Dümen servolarını takınca `motor_test.py --only steer`; `RC2_DZ` 0 (kumanda açıkken dümen
       titriyorsa 30 yapılacak).
+- [ ] **Dışarıda (Azure):** GPS, pusula, harita, 10 dakikalık duran GPS kaydı.
+- [ ] **AGX Orin:** `tekne-bilgisayari-kurulumu.md` §5.1'deki komutların çıktısı (en önemlisi
+      `cat /etc/nv_tegra_release`). Hocaya sor: hangi JetPack ile flash etti, sistem dahili diskte mi
+      NVMe'de mi, hangi adresten bağlanıyor, içinde silinmemesi gereken bir şey var mı?
 - [ ] Marine'de `motor_test.py` (Azure'da sağ ön ve sağ arka kanalları 2026 ayarına göre tersti).
 - [ ] Teknenin kendi ZED'inin (S/N 39364399) pusula kalibrasyonu, Windows'ta ZED Sensor Viewer;
       sonra teknede `GOOD` mu diye bakılacak. Azure'da şimdilik S/N 38590495 takılı.
@@ -86,10 +90,7 @@ Son güncelleme: 23 Aralık 2026.
       kapıdan en az 1,8 m önde. Ayrıca foto/video: acil durdurma, kumanda, çeki koşumu, pervane
       korumaları.
 - [ ] Mission Readiness belgeleri (TDR, site, poster, "Engineering in Action").
-- [ ] **Sıradaki oturum: Faz 7, AGX Thor kurulumu** (Barış, 21 Aralık). Simülasyon tarafı
-      `thorough_s6` ile temassız bitti (23 Aralık). İlk oturumda plan yapılacak: Thor'da neyin kurulu olduğunu
-      (JetPack / L4T sürümü, ZED SDK, Docker) ve teknenin donanım durumunu söyle; kurulum
-      komutlarını yine sen çalıştıracaksın.
+- [x] **Faz 7, AGX Thor kurulumu** (23 Aralık'ta yapıldı: `tekne-bilgisayari-kurulumu.md`).
 - [ ] El kitabı sorusu: iki tekne rozetin farklı görevlerini yapınca rozet sayılıyor mu? Aynı
       koşuda rozet isteğinden önce yapılmış görev sayılıyor mu? (Şimdi: hakemin istediği görev,
       yapılmış olsa da sıfırdan yapılıyor.)

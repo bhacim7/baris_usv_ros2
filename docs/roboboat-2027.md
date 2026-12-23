@@ -2082,7 +2082,13 @@ Cube bekliyor): yalnız YENİ GPS_RAW_INT yayınlanır, 0,5 s komutsuz 1500, rö
 **yalnız dinler** (`outputs: false`), arm etmez. `boat.launch.py only:=fc`, `only:=sensors` (kamera + Cube +
 harita). Bilinen tehlike (eski kodda da vardı): Cube son PWM'i tutar, Thor ya da kablo sürüş sırasında giderse
 tekneyi yalnız kumandanın rölesi durdurur; suya inmeden çözüm seçilecek.
- Modelin sınıf listesi 24, `classes.py` 27: liste `perception.yaml`'de.
+**23 Aralık gecesi teknede denendi:** Cube Orange+ (ArduRover 4.6.2) okunuyor, kopma yok; ZED + Cube
+birlikte 28-30 fps; röle Thor'dan ve kumandadan çalışıyor; dört motor tek tek döndü (`motor_test.py`).
+Bulunanlar: sağ ön / sağ arka kanalı tersti (düzeltildi: 3 / 2), motorlar röleden sonra 10 s bekler
+(`relay_settle_s`), teknenin ZED'inin pusulası `NOT_GOOD`, Cube'un yönü kuzeye göre değil (tek GPS), röle
+kendiliğinden açılabiliyor (karar: şimdilik böyle). Hepsi ve kalanlar `tekne-bilgisayari-kurulumu.md` §3-4.
+Güvenlik betiği (Thor giderse Cube motorları durdursun) ertelendi (Barış); suya inmeden hatırlatılacak.
+Modelin sınıf listesi 24, `classes.py` 27: liste `perception.yaml`'de.
 Sapma ayarı (`magnetic_declination_deg`, İstanbul +6, Sarasota -6) sahada değiştirilir. Simülasyon yavaş aktığı için ağ
 gecikmesi gerçekte olacağından küçük görünür; gerçek teknede bu ağ zaten yok.
 
