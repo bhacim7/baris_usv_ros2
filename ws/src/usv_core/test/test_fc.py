@@ -57,3 +57,30 @@ def test_fields():
     assert fc.ground_speed(math.nan) is None and fc.ground_speed(1.5) == 1.5
     assert fc.relay_state(1, 1) == 1 and fc.relay_state(1, 0) == 0
     assert fc.relay_state(0, 1) is None and fc.relay_state(3, 2, 1) == 1
+
+
+def test_motors_wait_for_the_relay_and_its_settling():
+    names = ('rear_left', 'rear_right', 'front_left', 'front_right', 'steer')
+    ask = dict.fromkeys(names, 1600)
+
+    def outputs(**k):
+        return fc.Outputs({n: i + 1 for i, n in enumerate(names)}, settle_s=10.0, **k)
+    held, free = [(1, 1500), (2, 1500), (3, 1500), (4, 1500), (5, 1600)], \
+        [(i, 1600) for i in range(1, 6)]
+    o = outputs(wait_for_relay=True)
+    assert not o.relay(0, 0.0)
+    assert o.command(ask, 0.0, force=True) == held                # off: only the steering
+    assert o.relay(1, 5.0) and not o.relay(1, 6.0)
+    assert not o.relay(None, 7.0)                                 # not known: no change
+    assert o.command(ask, 14.9, force=True) == held
+    assert o.command(ask, 15.0, force=True) == free
+    o.relay(0, 20.0)
+    assert o.command(ask, 20.0, force=True) == held               # and again after the next
+    assert o.relay(1, 21.0) and o.command(ask, 30.0, force=True) == held
+    o = outputs(wait_for_relay=True)                              # restarted on the way
+    assert o.command(ask, 0.0, force=True) == free
+    assert not o.relay(1, 0.1) and o.command(ask, 0.2, force=True) == free
+    o = outputs()                                                 # the channel test
+    o.relay(0, 0.0)
+    assert o.command(ask, 0.0, force=True) == free
+    assert o.relay(1, 1.0) and o.command(ask, 2.0, force=True) == held

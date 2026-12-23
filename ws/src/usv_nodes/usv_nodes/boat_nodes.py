@@ -82,12 +82,13 @@ def perception_node(profile, overrides):
                 respawn=True, respawn_delay=2.0)
 
 
-def fc_node(profile, outputs):
+def fc_node(profile, outputs, motors_wait_for_relay=True):
     """Return the Orange Cube's node; outputs False = it only listens."""
     return Node(package='usv_nodes', executable='fc_bridge', namespace=profile.name,
                 output='screen',
                 parameters=[os.path.join(config_dir(), 'fc_bridge.yaml'),
-                            {'outputs': outputs}],
+                            {'outputs': outputs,
+                             'motors_wait_for_relay': motors_wait_for_relay}],
                 respawn=True, respawn_delay=2.0)
 
 

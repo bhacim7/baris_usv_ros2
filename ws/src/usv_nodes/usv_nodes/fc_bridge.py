@@ -15,7 +15,8 @@ What sim_bridge publishes in simulation, from the real flight controller:
 
   /usv/thrusters/pwm   usv_interfaces/ThrusterPwm -> DO_SET_SERVO on the channels of
                        fc_bridge.yaml, with the legacy write thinning (usv_core.fc). Nothing
-                       heard for command_timeout_s: all to 1500
+                       heard for command_timeout_s: all to 1500. The motors also stay at
+                       1500 with the relay off and for relay_settle_s after it came on
   /usv/set_relay       std_srvs/SetBool; sent again until RELAY_STATUS agrees (usv_core.relay)
   /usv/emergency_stop  std_srvs/Trigger: 1500 at once and relay off; the FC is not disarmed
 
@@ -91,7 +92,9 @@ class FcBridge(Node):
             {n: p(f'channel_{n}', 0).value for n in FIELDS},
             timeout_s=p('command_timeout_s', 0.5).value,
             min_delta_us=p('min_pwm_delta_us', 3).value,
-            refresh_s=p('servo_refresh_s', 0.5).value)
+            refresh_s=p('servo_refresh_s', 0.5).value,
+            settle_s=p('relay_settle_s', 10.0).value,
+            wait_for_relay=p('motors_wait_for_relay', True).value)
         if min(self.outputs.channels.values()) < 1:
             raise RuntimeError(f'output channels not set: {self.outputs.channels}')
         self.relay = RelayRetry(log=lambda m: self.get_logger().info(m))
@@ -186,6 +189,9 @@ class FcBridge(Node):
             raise RuntimeError(f'no heartbeat from the flight controller for {silence:.0f} s')
         if self.outputs_on:
             was = self.outputs.silent
+            if self.outputs.relay(self.relay_state(), now):
+                self.get_logger().info(f'relay ON: the motors stay at {fc.NEUTRAL} for '
+                                       f'{self.outputs.settle_s:.0f} s')
             self.write(self.outputs.tick(now))
             if self.outputs.silent and not was:
                 self.get_logger().warn(f'no ThrusterPwm for {self.outputs.timeout_s} s: '

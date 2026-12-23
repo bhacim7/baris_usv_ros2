@@ -8,8 +8,9 @@ Turn the boat's motors one at a time, on land, through fc_bridge and the Orange 
 
 1. Relay off: every channel gets its command and the Cube must say it has it (and the other
    channels stay at 1500). Nothing can turn, the steering servos may.
-2. Not with --no-motors: relay on, then each motor for 2 s forwards and 2 s backwards, one
-   at a time, each after Enter. You say what you saw.
+2. Not with --no-motors: relay on, 12 s of 1500 (the motor drivers start), then each motor
+   for 6 s forwards and 6 s backwards, one at a time, each after Enter. You say what you
+   saw. --only front_left: that one alone; --seconds 10: longer.
 
 Whatever ends it (q, Ctrl+C, a fault, the relay switched off with the transmitter), all goes
 to 1500 and the relay off. If this program is killed, fc_bridge does the 1500 after 0.5 s.
@@ -80,7 +81,16 @@ def check_channels(boat, step):
         print(f'   {name(field):<12} {pwm} and back to 1500: OK')
 
 
-def turn_motors(boat, step):
+def turn(boat, field, d, seconds):
+    for pwm, how_long in ((NEUTRAL + d, seconds), (NEUTRAL, 2.0), (NEUTRAL - d, seconds),
+                          (NEUTRAL, 0.5)):
+        print(f'      {name(field)}  {pwm}  {how_long:g} s', flush=True)
+        if not reached(boat, field, pwm):
+            raise Stop(f'{name(field)}: asked for {pwm}, the Cube has {boat.outputs()}')
+        hold(boat, field, pwm, how_long, relay=1)
+
+
+def turn_motors(boat, step, fields, seconds, relay_wait):
     print('\n2. Motors. The relay will go ON.')
     if input('   ALL PROPELLERS REMOVED, hands and cables clear? Type yes: ').strip() != 'yes':
         raise Stop('not confirmed')
@@ -90,37 +100,37 @@ def turn_motors(boat, step):
         if time.monotonic() > end:
             raise Stop('the relay did not come on')
         time.sleep(0.05)
-    print('   Relay ON; 5 s for the motor drivers to start')
-    hold(boat, 'steer', NEUTRAL, 5.0, relay=1)
+    print(f'   Relay ON; everything at 1500 for {relay_wait:g} s: the motor drivers start')
+    hold(boat, 'steer', NEUTRAL, relay_wait, relay=1)
     seen = {}
-    for field in FIELDS:
+    for field in fields:
         d = STEER_STEP if field == 'steer' else step
-        ask = input(f'\n   {name(field)}: Enter = {NEUTRAL + d} then {NEUTRAL - d}, 2 s each; '
-                    's = skip, q = stop: ').strip().lower()
+        ask = input(f'\n   {name(field)}: Enter = {NEUTRAL + d} then {NEUTRAL - d}, '
+                    f'{seconds:g} s each; s = skip, q = stop: ').strip().lower()
         if ask == 'q':
             raise Stop('stopped by you')
         if ask == 's':
             seen[field] = 'skipped'
             continue
-        for pwm, seconds in ((NEUTRAL + d, 2.0), (NEUTRAL, 1.0), (NEUTRAL - d, 2.0),
-                             (NEUTRAL, 0.5)):
-            print(f'      {pwm}')
-            hold(boat, field, pwm, seconds, relay=1)
-        seen[field] = input(f'   Only {name(field)} moved, both ways? Enter = yes, else write '
-                            'what you saw: ').strip() or 'OK'
+        answer = 'r'
+        while answer == 'r':
+            turn(boat, field, d, seconds)
+            answer = input(f'   Only {name(field)} moved, both ways? Enter = yes, r = again, '
+                           'else write what you saw: ').strip()
+        seen[field] = answer or 'OK'
     print('\nWhat you saw:')
     for field, text in seen.items():
         print(f'   {name(field):<12} {text}')
 
 
-def run(boat, step, motors):
+def run(boat, step, motors, fields=FIELDS, seconds=6.0, relay_wait=12.0):
     """Do the test; return the exit code. Always ends with 1500 and the relay off."""
     code = 1
     try:
         boat.connect()
         check_channels(boat, step)
         if motors:
-            turn_motors(boat, step)
+            turn_motors(boat, step, fields, seconds, relay_wait)
         code = 0
     except Stop as e:
         print(f'\nSTOPPED: {e}')
@@ -217,16 +227,23 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--no-motors', action='store_true', help='channels only, the relay stays off')
     ap.add_argument('--step', type=int, default=60, help='us from 1500, 30 to 150 (default 60)')
+    ap.add_argument('--seconds', type=float, default=6.0, help='each way (default 6, up to 15)')
+    ap.add_argument('--relay-wait', type=float, default=12.0,
+                    help='s of 1500 after the relay came on (default 12)')
+    ap.add_argument('--only', choices=FIELDS, help='turn this one alone')
     ap.add_argument('--boat', default='azure')
     args = ap.parse_args()
     if not 30 <= args.step <= 150:
         ap.error('--step is 30 to 150')
+    if not 1 <= args.seconds <= 15 or args.relay_wait < 11:
+        ap.error('--seconds is 1 to 15, --relay-wait 11 or more (fc_bridge holds for 10)')
 
     def end(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, end)
     signal.signal(signal.SIGHUP, end)          # the SSH connection is gone
-    return run(Boat(args.boat), args.step, not args.no_motors)
+    return run(Boat(args.boat), args.step, not args.no_motors,
+               (args.only,) if args.only else FIELDS, args.seconds, args.relay_wait)
 
 
 if __name__ == '__main__':

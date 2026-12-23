@@ -67,7 +67,7 @@ def setup(context):
             overrides['model_file'] = os.path.join('/models', arg('model'))
         camera = [boat_nodes.heading_node(profile, {}),
                   boat_nodes.perception_node(profile, overrides)]
-        cube = [boat_nodes.fc_node(profile, outputs=outputs)]
+        cube = [boat_nodes.fc_node(profile, outputs, motors_wait_for_relay=not outputs)]
         the_map = [boat_nodes.mapper_node(
             profile, [{'drift_tau_s': 1.0},           # as the 2027 mission maps
                       {'map_file': os.path.join(BAGS, f'map_{profile.name}.json')}], {})]

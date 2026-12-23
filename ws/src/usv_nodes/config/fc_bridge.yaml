@@ -20,4 +20,9 @@
     min_pwm_delta_us: 3          # SERVO_MIN_PWM_DELTA
     servo_refresh_s: 0.5         # SERVO_REFRESH_S
 
+    # The motor drivers need some seconds of 1500 once they have power (Barış, 2026-12-23)
+    relay_settle_s: 10.0
+    motors_wait_for_relay: true  # relay off: the motors get 1500 whatever is asked (the motor
+                                 # test on land sets false: it checks the channels that way)
+
     relay_instance: 0            # RELAY1; MAVLink counts from 0

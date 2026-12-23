@@ -58,9 +58,14 @@ class Outputs:
     channels: {field of ThrusterPwm: channel}. command(), neutral() and tick() return
     [(channel, pwm), ...] to write now; tick() is called all the time: without a command for
     timeout_s everything goes to neutral, once at once and then with the usual refresh.
+
+    The motors have no power without the relay and their drivers need some seconds of 1500
+    after it (Azure, 2026-12-23): told the relay's state (relay()), command() keeps everything
+    but `steer` at 1500 for settle_s after it came on, and, wait_for_relay, while it is off.
     """
 
-    def __init__(self, channels, timeout_s=0.5, min_delta_us=3, refresh_s=0.5):
+    def __init__(self, channels, timeout_s=0.5, min_delta_us=3, refresh_s=0.5,
+                 settle_s=0.0, wait_for_relay=False):
         if len(set(channels.values())) != len(channels):
             raise ValueError(f'two outputs on one channel: {channels}')
         self.channels = dict(channels)
@@ -68,10 +73,31 @@ class Outputs:
         self.writes = {n: ServoWriteThinning(min_delta_us, refresh_s) for n in channels}
         self.heard = None             # when the last command came; None = none yet
         self.silent = True            # neutral because of that
+        self.settle_s, self.wait_for_relay = settle_s, wait_for_relay
+        self.relay_on = None          # the last known state
+        self.settled = -math.inf      # when the motors may turn after the relay came on
 
     def _write(self, values, now, force):
         return [(self.channels[n], int(v)) for n, v in values.items()
                 if self.writes[n].due(int(v), now, force)]
+
+    def relay(self, state, now):
+        """
+        Take the relay's state (1, 0, None = not known); return whether it just came on.
+
+        Not known changes nothing, and neither does a relay that is on when first heard of:
+        this program started later than the motors, perhaps in the middle of a mission.
+        """
+        if state is None:
+            return False
+        came_on = bool(state) and self.relay_on is False
+        if came_on:
+            self.settled = now + self.settle_s
+        self.relay_on = bool(state)
+        return came_on
+
+    def held(self, now):
+        return (self.wait_for_relay and self.relay_on is False) or now < self.settled
 
     def command(self, values, now, force=False):
         """Take a command {field: pwm}; ValueError if it cannot be meant (nothing is sent)."""
@@ -79,6 +105,8 @@ class Outputs:
         if bad:
             raise ValueError(f'not a PWM: {bad}')
         self.heard, self.silent = now, False
+        if self.held(now):
+            values = {n: v if n == 'steer' else NEUTRAL for n, v in values.items()}
         return self._write(values, now, force)
 
     def neutral(self, now, force=True):
