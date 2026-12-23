@@ -4,7 +4,7 @@ Kodda ya da simülasyonda varsaydığımız, ama gerçeğini Barış'ın vermesi
 gereken her şey burada. Barış "benden beklenen ne var?" diye sorunca Claude bu listeyi özetler.
 Bir madde bitince işaretlenir ya da silinir; Claude her adımda yeni maddeleri ekler.
 
-Son güncelleme: 21 Aralık 2026.
+Son güncelleme: 23 Aralık 2026.
 
 ## Veri seti ve etiketleme
 - [ ] **Sınıf adları simülasyondakiyle aynı olmalı** (`ws/src/usv_core/usv_core/classes.py`,
@@ -46,6 +46,17 @@ Son güncelleme: 21 Aralık 2026.
       2027 görevinde; kayıtlarda readiness haritasını da iyileştirdi.)
 
 ## Donanım
+- **Bilinen, şimdilik böyle kalıyor (Barış, 23 Aralık): röle kendiliğinden açılabilir.** Röle
+      anahtardan kapatılıp sonra kumanda kapanırsa (ya da bağlantı koparsa) alıcı kayıtlı değerlerini
+      gönderir, kanal 7 = 2011, ve Cube röleyi açar (teknede denendi). Kural: röle kapalıyken kumandayı
+      kapatma, tekneye dokunmadan önce itici bataryasını çıkar. Testte sorun çıkarsa çözüm: otonom
+      sürerken röle kapanınca otonom sürüş de dursun, GCS'ten yeniden başlatılsın.
+- Programı Ctrl+C ile kapatmak PWM'leri 1500 yapar, **röleyi kapatmaz** (karar: yeterli).
+- [ ] Dümen servolarını takınca `motor_test.py --only steer`; `RC2_DZ` 0 (kumanda açıkken dümen
+      titriyorsa 30 yapılacak).
+- [ ] Marine'de `motor_test.py` (Azure'da sağ ön ve sağ arka kanalları 2026 ayarına göre tersti).
+- [ ] Teknenin kendi ZED'inin (S/N 39364399) pusula kalibrasyonu, Windows'ta ZED Sensor Viewer;
+      sonra teknede `GOOD` mu diye bakılacak. Azure'da şimdilik S/N 38590495 takılı.
 - [ ] **Adım 8:** Marine'de iki ZED2i aynı AGX Orin'de: FPS ve GPU yükü ölçümü. Kaldırmazsa
       taret kamerasında derinliksiz ya da Logitech Brio.
 - [ ] **Adım 7 için iki soru:** taretin sıfırlama için limit anahtarı var mı? `atis_sistem.py`'de
