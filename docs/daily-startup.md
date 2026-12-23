@@ -944,6 +944,11 @@ başka model, `declination:=-6.0` Sarasota.
 Orange Cube tek başına, yalnız dinler (motor, röle açma, arm yok): `only:=fc`. İkisi birden ve harita:
 `only:=sensors`; harita Ctrl+C'de `/ws/bags/map_azure.json`.
 
+Orange Cube parametreleri, Mission Planner olmadan (container içinde, `boat.launch.py` kapalıyken):
+`python3 /ws/tools/fc_params.py info | save | compare | load DOSYA.param`. `load` önce farkı gösterir, sorar ve
+eskiyi `/ws/bags`'e yedekler; öbür Cube'un sensör kalibrasyonunu kopyalamaz. "Nothing to change" diyene kadar
+yükle, USB'yi çıkarıp tak, yine yükle.
+
 Yeni model: `.pt` bilgisayarda ONNX'e (`yolo export ... format=onnx imgsz=736,1280`), `scp` ile Thor'da
 `~/usv_models`, container'da `/usr/src/tensorrt/bin/trtexec --onnx=... --saveEngine=... --fp16`. Sınıflar
 değiştiyse `perception.yaml` `class_names` de değişir.
