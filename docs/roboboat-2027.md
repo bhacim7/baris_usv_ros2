@@ -2050,9 +2050,16 @@ ve GPS henüz bağlı değil.
 - **`ROS_DOMAIN_ID=17` ve yalnız kendi bilgisayarı (`LOCALHOST`):** simülasyonun konu adları aynı; aynı
   ağda koşan bir simülasyon gerçek teknenin iticilerine komut verebilirdi.
 
-**Sıra:** 1 imaj ve GPU · 2 kodumuzun derlenmesi ve testleri · 3 YOLO'nun `.engine`'e çevrilmesi, hız
+**Sıra:** 1 imaj ve GPU · 2 kodumuzun derlenmesi ve testleri · 2b Gazebo bilgisayarda, teknenin
+düğümleri Thor'da (hocanın önerisi; Orange Cube bağlı değilken; iki container geçici olarak aynı ayrı
+domain'de, `LOCALHOST` kapalı) · 3 YOLO'nun `.engine`'e çevrilmesi, hız
 · 4 ZED, Orange Cube, GPS tek tek · 5 `fc_bridge`, `perception`, `recorder`, `boat.launch.py` · 6
 karada, iskelede test · 7 readiness videosu (Ocak).
+
+**Durum (23 Aralık):** 1 ve 2 bitti: imaj kuruldu, `boat_check.py` temiz (GPU, TensorRT 10.13.3.9, ZED SDK
+5.6.1), usv_core 972 test 156 s (dizüstünde 163 s), usv_nodes 22. 2b yazıldı: teknenin düğüm listesi
+`usv_nodes/boat_nodes.py`'de, simülasyon ve `boat.launch.py` aynı listeyi kullanır;
+`sim.launch.py boat_nodes:=false`. Koşusu bekliyor (`daily-startup.md` §16.1).
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).

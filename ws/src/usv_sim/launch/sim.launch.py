@@ -49,6 +49,10 @@ GCS link (RoboBoat 2027 step 5a):
                                they find each task themselves or from where the other boat
                                found it (its telemetry, kf; decided 2026-12-14)
 
+The boat's nodes on the boat's computer, Gazebo here (phase 7 step 2b):
+    boat_nodes:=false          no heading_source, mapper, navigator here: boat.launch.py
+                               sim:=true starts them on the Thor
+
 Map measurements (phase 6 R1.6):
     survey:=true               no navigator; survey_drive drives the course's survey route
                                from Gazebo's true pose, the same path every run
@@ -116,7 +120,7 @@ from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from usv_core import boat as usv_boat
+from usv_nodes import boat_nodes
 from usv_sim import course as course_mod
 from usv_sim import sky as sky_mod
 from usv_sim import sun as sun_mod
@@ -170,23 +174,22 @@ def setup(context):
              if b.strip()] or [LaunchConfiguration('boat').perform(context)]
     if len(set(names)) != len(names):
         raise RuntimeError(f'boats:={",".join(names)}: a boat twice')
-    boats_dir = os.path.join(get_package_share_directory('usv_nodes'), 'config', 'boats')
-    profiles = {}
-    for name in names:
-        if not os.path.isfile(os.path.join(boats_dir, name + '.yaml')):
-            known = sorted(f[:-len('.yaml')] for f in os.listdir(boats_dir)
-                           if f.endswith('.yaml'))
-            raise RuntimeError(f'boat {name}: no such profile; there are {", ".join(known)}')
-        with open(os.path.join(boats_dir, name + '.yaml')) as f:
-            profiles[name] = usv_boat.load(yaml.safe_load(f))
+    profiles = {name: boat_nodes.load_profile(name) for name in names}
+    # The boat's own nodes on another computer (boat.launch.py there, phase 7 step 2b)
+    elsewhere = LaunchConfiguration('boat_nodes').perform(context).lower() == 'false'
+    if elsewhere:
+        if len(names) > 1:
+            raise RuntimeError('boat_nodes:=false is for one boat (boat:=)')
+        for arg in ('auto', 'link', 'survey'):
+            if LaunchConfiguration(arg).perform(context).lower() == 'true':
+                raise RuntimeError(f'{arg}:=true does nothing with boat_nodes:=false: the '
+                                   "boat's nodes are on the other computer (boat.launch.py)")
     boat = names[0]                       # RViz, survey: the first boat
 
     course_file = os.path.join(share, 'courses', course + '.yaml')
     world_file = os.path.join('/tmp', f'usv_sim_{course}.sdf')
     config = os.path.join(share, 'config')
     nodes_config = os.path.join(get_package_share_directory('usv_nodes'), 'config')
-    heading_config = os.path.join(nodes_config, 'heading_source.yaml')
-    navigator_config = os.path.join(nodes_config, 'navigator.yaml')
 
     with open(course_file) as f:
         course_data = yaml.safe_load(f)
@@ -227,17 +230,11 @@ def setup(context):
             yaml.safe_dump(course_data, f, sort_keys=False)
 
     # The course's mission section on top of navigator.yaml
-    mission = course_data.get('mission', {})
-    navigator_overrides = {k: v for k, v in mission.items() if k != 'waypoints'}
-    navigator_overrides.update({'waypoints.' + name: [float(x) for x in latlon]
-                                for name, latlon in mission.get('waypoints', {}).items()})
+    navigator_overrides = boat_nodes.navigator_overrides(course_data)
     start_task = LaunchConfiguration('start_task').perform(context)
     if start_task:
         navigator_overrides['start_task'] = start_task
     with_navigator = LaunchConfiguration('navigator').perform(context).lower() == 'true'
-    # The rule book follows the course: RoboBoat classes -> the RoboBoat run (phase 6 R2)
-    navigator_overrides['competition'] = (
-        'roboboat' if course_data.get('classes') == 'roboboat' else 'teknofest')
     lookahead = LaunchConfiguration('lookahead_m').perform(context)
     if lookahead:
         navigator_overrides['roboboat.drive.lookahead_m'] = float(lookahead)
@@ -288,10 +285,8 @@ def setup(context):
             perception_overrides[param] = value == 'true'
     # The 2027 mission maps with the GPS drift taken off (world_map D8); the readiness run
     # (frozen) as it was measured. map_drift:= tries the other
-    map_drift = LaunchConfiguration('map_drift').perform(context).lower()
-    if not map_drift:
-        map_drift = str(mission.get('roboboat.mission') == 'roboboat_2027').lower()
-    mapper_overrides = {'drift_tau_s': 1.0 if map_drift == 'true' else 0.0}
+    mapper_overrides = boat_nodes.mapper_overrides(
+        course_data, LaunchConfiguration('map_drift').perform(context).lower())
     record = LaunchConfiguration('record').perform(context)
     if survey:
         with_navigator = False        # survey_drive is the only one commanding the thrusters
@@ -362,34 +357,20 @@ def setup(context):
                  parameters=[os.path.join(config, 'fake_perception.yaml'),
                              perception_overrides, noise, SIM_TIME],
                  respawn=True, respawn_delay=2.0),
-            Node(package='usv_nodes', executable='heading_source', namespace=name,
-                 output='screen', parameters=[heading_config, SIM_TIME],
-                 respawn=True, respawn_delay=2.0),
-            # The world map, from power-on (written to /ws/bags/map_<course>[_<boat>].json
-            # on Ctrl+C)
-            Node(package='usv_nodes', executable='mapper', namespace=name, output='screen',
-                 parameters=[os.path.join(nodes_config, 'mapper.yaml'), mapper_overrides,
-                             {'map_file': os.path.join(
-                                 '/ws/bags', f'map_{course}' + (f'_{name}' if k else '')
-                                 + '.json')}, SIM_TIME],
-                 respawn=True, respawn_delay=2.0),
         ]
-        if with_navigator:
-            # What this boat can do (its profile): the mission manager refuses other tasks
-            ours.append(Node(package='usv_nodes', executable='navigator', namespace=name,
-                             output='screen',
-                             parameters=[navigator_config, navigator_overrides,
-                                         {'boat_capabilities':
-                                          ','.join(profile.capabilities()),
-                                          'boat_number': profile.number},
-                                         # follow:= (step 11b): the boats after the first
-                                         # wait until it has finished that task
-                                         {'roboboat.start_after':
-                                          f'{names[0]}:{follow}'
-                                          if follow and name != names[0] else ''},
-                                         unhinted if name in no_hints else {},
-                                         SIM_TIME],
-                             respawn=True, respawn_delay=2.0))
+        if not elsewhere:
+            ours += boat_nodes.boat_nodes(
+                profile,
+                [navigator_overrides,
+                 # follow:= (step 11b): the boats after the first wait until it has finished
+                 # that task
+                 {'roboboat.start_after':
+                  f'{names[0]}:{follow}' if follow and name != names[0] else ''},
+                 unhinted if name in no_hints else {}] if with_navigator else None,
+                [mapper_overrides,
+                 {'map_file': os.path.join('/ws/bags', f'map_{course}'
+                                           + (f'_{name}' if k else '') + '.json')}],
+                SIM_TIME)
         if video:
             # A bridge of its own: the images must not hold up the thrust and the sensors
             image = f'/usv_{name}/zed/image'
@@ -496,6 +477,9 @@ def generate_launch_description():
         DeclareLaunchArgument('link', default_value='false',
                               description='true = telemetry_bridge over UDP and a pretend '
                               'RFD radio (GCS link)'),
+        DeclareLaunchArgument('boat_nodes', default_value='true',
+                              description="false = the boat's own nodes run on another "
+                              'computer (boat.launch.py sim:=true there)'),
         DeclareLaunchArgument('gui', default_value='true',
                               description='false = Gazebo without a window'),
         DeclareLaunchArgument('paused', default_value='false',

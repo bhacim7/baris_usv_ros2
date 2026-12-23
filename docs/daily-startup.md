@@ -929,3 +929,26 @@ Thor'da VS Code (SSH) terminali, klasör `~/usv_ros2`. Bir kez: `cp docker/boat.
 | Her şey yerinde mi | container | `python3 /ws/tools/boat_check.py` |
 
 Kod bu bilgisayarda değişir ve push edilir; Thor yalnız çeker.
+
+### 16.1 Gazebo bilgisayarda, teknenin düğümleri Thor'da
+
+Simülasyon bu bilgisayarda; `heading_source`, `mapper`, `navigator` Thor'da. **Orange Cube Thor'a
+bağlıyken yapma:** konu adları gerçek tekneninkiyle aynı. İki container normalde birbirini duymaz (domain
+7 ve 17); bu deneme için ikisine de 27 verilir, yalnız o terminalde geçerlidir.
+
+Bu bilgisayarda (`~/usv_ros2`), sonra container içinde:
+```bash
+docker compose exec -e ROS_DOMAIN_ID=27 usv bash
+```
+```bash
+ros2 launch usv_sim sim.launch.py course:=roboboat_2027 mission:=readiness boat_nodes:=false record:=<ad>
+```
+Thor'da (`~/usv_ros2`), sonra container içinde:
+```bash
+docker compose exec -e ROS_DOMAIN_ID=27 -e ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET usv bash
+```
+```bash
+ros2 launch usv_nodes boat.launch.py sim:=true mission:=readiness auto:=true
+```
+`mission:=` iki tarafta aynı olmalı (boş = 2027 koşusu). Her koşuda iki tarafı da yeniden başlat.
+Rapor bu bilgisayarda, her zamanki gibi. `auto:=`, `link:=` tekne tarafına aittir.
