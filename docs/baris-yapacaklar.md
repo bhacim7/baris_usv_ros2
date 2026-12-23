@@ -51,6 +51,11 @@ Son güncelleme: 24 Aralık 2026.
       gönderir, kanal 7 = 2011, ve Cube röleyi açar (teknede denendi). Kural: röle kapalıyken kumandayı
       kapatma, tekneye dokunmadan önce itici bataryasını çıkar. Testte sorun çıkarsa çözüm: otonom
       sürerken röle kapanınca otonom sürüş de dursun, GCS'ten yeniden başlatılsın.
+- [ ] **Bu düzen 2026 acil durdurma kuralına uymuyor (24 Aralık bulundu; el kitabı 5.2.3):** uzaktan acil
+      durdurmanın vericisi kapanınca ya da pili çıkınca itici gücü 2 s içinde kesilmeli; hakem pili çıkarıp
+      dener. Ayrı bir uzaktan acil durdurma yoksa readiness çekiminden önce çözülecek. İlk denenecek:
+      alıcının failsafe ayarında kanal 7 = röle kapalı. Sorular: kırmızı düğme ve ayrı uzaktan acil durdurma
+      var mı, 2026'da kontrol nasıl geçildi?
 - Programı Ctrl+C ile kapatmak PWM'leri 1500 yapar, **röleyi kapatmaz** (karar: yeterli).
 - [ ] Dümen servolarını takınca `motor_test.py --only steer`; `RC2_DZ` 0 (kumanda açıkken dümen
       titriyorsa 30 yapılacak).
@@ -83,6 +88,12 @@ Son güncelleme: 24 Aralık 2026.
 - [ ] RoboBoat 2027 protokolü yayımlanınca: `git -C ~/Downloads/robocommand pull` ve haber ver.
 
 ## Takvim ve takım işleri
+- [ ] **Bütün başvuru teslimleri: 13 Ocak 2027, 23:59 ABD Doğu (14 Ocak 07:59 Türkiye).** TDR, site, poster
+      (Technical Design Display), Engineering in Action, araç formu, batarya belgeleri, demografi, tişört.
+      Tanıtım videosu 2027 listesinde yok. Proof of Readiness ayrı bir teslim, portalda yeri henüz yok:
+      RoboNation'a sorulacak (yer, tarih, iki tekne için de gerekli mi).
+- [ ] Readiness çekimi, RobotX 2026 kuralları (RoboBoat 2027'ninki çıkmadı; parkur çizimi aynı): tek çekim,
+      kesintisiz, en çok 5 dk, İngilizce ya da altyazılı, başta okul ve takım adı.
 - [ ] **Proof of Readiness videosu** (Ocak 2027): gerçek teknenin suda iki kapı setinden otonom
       geçişi. Gerçek tekne işi (Faz 7) buna göre öne alınmalı.
       Kod hazır (`mission:=readiness`, `ready_s2` temiz). Primer s. 11: kırmızı direk solda, yeşil
