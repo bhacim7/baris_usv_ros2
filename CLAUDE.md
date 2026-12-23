@@ -17,8 +17,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 - `docs/open-items.md`: 2026 döneminin bekleyenleri (teknede ölçülecekler hâlâ geçerli).
 
 ## Durum (23 Aralık 2026)
-- **Sıradaki iş: Faz 7, gerçek tekne. Barış AGX Thor kurulumuna başlıyor** (21–22 Aralık).
-  Faz 7'nin planı henüz yapılmadı: ilk iş Barış'la plan (Thor'a ne kurulacak, `fc_bridge`,
+- **Şu anki iş: Faz 7, gerçek tekne: AGX Thor kurulumu başladı** (23 Aralık). Plan, kararlar ve
+  sıra `docs/roboboat-2027.md` "Faz 7: AGX Thor" (`docker/Dockerfile.boat`, `fc_bridge`,
   `perception` (ZED + YOLO), `boat.launch.py`, iskele testleri, Proof of Readiness videosu Ocak
   2027). Hedefler `docs/roboboat-2027.md` §8 "Karar (Barış, 14 Kasım)" ve ARCHITECTURE §15.
 - Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşu `thorough_s6`,

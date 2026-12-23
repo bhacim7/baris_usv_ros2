@@ -334,9 +334,8 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 
 ### Güncel durum (23 Aralık 2026)
 
-**Sıradaki iş: Faz 7, gerçek tekne.** Barış AGX Thor kurulumuna başlıyor. Faz 7'nin planı henüz
-yapılmadı (aşağıda "Karar (Barış, 14 Kasım)": `fc_bridge`, `perception`, `boat.launch.py`,
-iskele testleri, video). Simülasyon tarafında son durum:
+**Şu anki iş: Faz 7, gerçek tekne (23 Aralık'ta başladı).** Plan ve durum aşağıda, "Faz 7: AGX
+Thor". Simülasyon tarafında son durum:
 
 Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili adımda:
 - **Görev yöneticisi** (`usv_core/mission.py`, Adım 6): plan `task1, marina, task2`
@@ -2035,9 +2034,27 @@ hatasıyla 0,43–0,77 m arasında oynadığı için duruş 0,09–0,43 m; 0,34 
    (25 → 0); tek Task 1'li kayıtlarda yalnız derece eklendi. s5'te Azure'un ilk EXIT turu 356°.
 3. `fleet_report.py` (yapıldı): "the message" bölümü kalktı.
 
+### Faz 7: AGX Thor (23 Aralık'ta başladı)
+**Thor'da olan:** L4T 38.4 (JetPack 7.1), Ubuntu 24.04.3, CUDA 13.0, TensorRT 10.13.3.9, Docker
+29.4.1, ana makinede ZED SDK 5.2.3, 837 GB boş. Kullanıcı `arge`, VS Code SSH ile. ZED, Orange Cube
+ve GPS henüz bağlı değil.
+
+**Kararlar:**
+- **JetPack 7.1'de kalınıyor:** ZED SDK 5.6 destekliyor, çalışan sistem yarışma öncesi bozulmuyor.
+  `sudo apt upgrade` yok.
+- Kod `/home/arge/usv_ros2` (GitHub'dan `git pull`); eski `PycharmProjects` yedek ve kaynak, dokunulmaz.
+- Tekne imajı `docker/Dockerfile.boat`: `stereolabs/zed:5.6.1-py-devel-l4t-r38.4` (CUDA, TensorRT,
+  ZED SDK, pyzed) + ROS 2 Jazzy + OpenCV + pymavlink. Gazebo yok. YOLO TensorRT'yle doğrudan
+  çalışacak, PyTorch kurulmayacak. Container root'la çalışır (kamera, seri port, GPU).
+- `compose.boat.yaml`; Thor'da bir kez `cp docker/boat.env .env`: `docker compose` orada hep bunu kullanır.
+- **`ROS_DOMAIN_ID=17` ve yalnız kendi bilgisayarı (`LOCALHOST`):** simülasyonun konu adları aynı; aynı
+  ağda koşan bir simülasyon gerçek teknenin iticilerine komut verebilirdi.
+
+**Sıra:** 1 imaj ve GPU · 2 kodumuzun derlenmesi ve testleri · 3 YOLO'nun `.engine`'e çevrilmesi, hız
+· 4 ZED, Orange Cube, GPS tek tek · 5 `fc_bridge`, `perception`, `recorder`, `boat.launch.py` · 6
+karada, iskelede test · 7 readiness videosu (Ocak).
+
 ### Bekleyenler
-- Gerçek tekne (Faz 7; Proof of Readiness videosu Ocak'ta; yedek eski kod). 21 Aralık: Barış
-  AGX Thor kurulumuna başlıyor; plan o oturumda.
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).
 - Teknenin kamerasının öbür tekneyi görmesi (iki tekne birbirini engel olarak görmeli).
 - 3D LiDAR (Azure), hidrofon.

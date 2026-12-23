@@ -1,0 +1,29 @@
+# The boat (Jetson AGX Thor). `cp docker/boat.env .env` once on the Thor makes every
+# `docker compose ...` there use this file, not the simulation's compose.yaml.
+services:
+  usv:
+    build:
+      context: docker
+      dockerfile: Dockerfile.boat
+    image: usv-boat:dev
+    container_name: usv
+    runtime: nvidia
+    network_mode: host
+    ipc: host
+    privileged: true            # the ZED (USB), the Orange Cube and the RFD (serial)
+    stdin_open: true
+    tty: true
+    environment:
+      # Not the simulation's 7, and only inside this computer: a simulation running on the
+      # same network has the same topic names and would drive the real boat's thrusters
+      - ROS_DOMAIN_ID=17
+      - ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+    volumes:
+      - /dev:/dev               # a camera or a serial port plugged in later is seen too
+      - ./ws:/ws
+      - ${HOME}/usv_models:/models
+      - /usr/local/zed/settings:/usr/local/zed/settings       # the ZED's calibration files
+      - zed_resources:/usr/local/zed/resources                # its depth models, once made
+
+volumes:
+  zed_resources:

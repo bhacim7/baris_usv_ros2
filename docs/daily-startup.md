@@ -914,3 +914,18 @@ Docker'ın kapladığı yer:
 docker system df
 ```
 
+---
+
+## 16. Tekne: AGX Thor (Faz 7)
+
+Thor'da VS Code (SSH) terminali, klasör `~/usv_ros2`. Bir kez: `cp docker/boat.env .env`.
+
+| İş | Nerede | Komut |
+|---|---|---|
+| Kodu güncelle | Thor | `git pull` |
+| İmajı kur (Dockerfile.boat değişince) | Thor | `docker compose build` |
+| Container'ı aç, içine gir | Thor | `docker compose up -d`, `docker compose exec usv bash` |
+| Derle (Gazebo paketleri yok) | container | `colcon build --symlink-install --packages-select usv_interfaces usv_core usv_nodes` |
+| Her şey yerinde mi | container | `python3 /ws/tools/boat_check.py` |
+
+Kod bu bilgisayarda değişir ve push edilir; Thor yalnız çeker.
