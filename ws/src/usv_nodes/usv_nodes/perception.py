@@ -112,6 +112,7 @@ class Perception(Node):
         self.last_attitude = self.last_snapshot = 0.0
         self.last_report = time.monotonic()
         self.compass_good = None
+        self.compass = 'compass nothing'
         self.create_timer(1.0, self.publish_fps)
         self.stopping = threading.Event()
         self.failure = None
@@ -209,8 +210,10 @@ class Perception(Node):
             say = self.get_logger().info if good else self.get_logger().warn
             say(f'ZED compass: {state}')
         if math.isfinite(compass.magnetic_heading):
-            self.heading_pub.publish(Float32(data=float(zed_heading(
-                self.filter, compass.magnetic_heading, self.declination))))
+            heading = float(zed_heading(self.filter, compass.magnetic_heading,
+                                        self.declination))
+            self.heading_pub.publish(Float32(data=heading))
+            self.compass = f'compass {heading:.0f} deg {str(state).split(".")[-1]}'
 
         imu = self.sensors.get_imu_data()
         turn = zed_axes.to_boat(imu.get_angular_velocity())     # deg/s
@@ -277,7 +280,7 @@ class Perception(Node):
         took = now - self.last_report
         stages = ', '.join(f'{k} {1000 * v / self.count:.1f}' for k, v in self.spent.items())
         self.get_logger().info(f'{self.count / took:.1f} fps, {self.boxes / self.count:.1f} '
-                               f'boxes a frame; ms a frame: {stages}')
+                               f'boxes a frame; {self.compass}; ms a frame: {stages}')
         self.last_report, self.count, self.boxes, self.spent = now, 0, 0, {}
 
     # ------------------------------------------------------------------ ROS side

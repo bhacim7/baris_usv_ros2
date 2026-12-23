@@ -6,7 +6,8 @@ What sim_bridge publishes in simulation, from the real flight controller:
   /usv/fix         sensor_msgs/NavSatFix   one for every NEW GPS_RAW_INT, never the last one
                    again (else a dead GPS would go unnoticed), its fix type in `status`
   /usv/speed       std_msgs/Float32 (m/s)  VFR_HUD ground speed
-  /usv/heading/fc  std_msgs/Float32 (deg)  GLOBAL_POSITION_INT.hdg, the FC's own compass
+  /usv/heading/fc  std_msgs/Float32 (deg)  GLOBAL_POSITION_INT.hdg: the EKF's, NOT a compass on
+                   Azure (EK3_SRC1_YAW 2 wants two GPS, it has one): turns, but not from north
   /usv/relay_state std_msgs/Int8, 2 Hz     motor power relay from RELAY_STATUS: 0 off, 1 on,
                    -1 not known. The transmitter switches it too (RC7_OPTION 28), so this is
                    always the vehicle's word, not what was last sent
@@ -309,7 +310,7 @@ class FcBridge(Node):
                          + (f', +-{acc:.1f} m' if acc else ''))
         where = self.last.get('GLOBAL_POSITION_INT')
         heading = fc.heading_deg(where.hdg) if where is not None else None
-        parts.append('compass ' + ('nothing' if heading is None else f'{heading:.0f} deg'))
+        parts.append('EKF heading ' + ('nothing' if heading is None else f'{heading:.0f} deg'))
         power = self.last.get('SYS_STATUS')
         if power is not None and power.voltage_battery not in (0, fc.UNKNOWN_16):
             parts.append(f'{power.voltage_battery / 1000.0:.1f} V')
