@@ -81,10 +81,15 @@ class Fc:
             port = find_port()
         print(f'{port}: waiting for the flight controller')
         self.link = mavutil.mavlink_connection(os.path.realpath(port), baud=57600)
-        self.heartbeat = self.link.wait_heartbeat(timeout=10)
+        self.heartbeat = None
+        end = time.monotonic() + 10
+        while self.heartbeat is None and time.monotonic() < end:
+            msg = self.link.recv_match(type='HEARTBEAT', blocking=True, timeout=1)
+            if msg is not None and msg.autopilot != 8:     # 8: the Cube's ADS-B receiver
+                self.heartbeat = msg
         if self.heartbeat is None:
             raise RuntimeError(f'{port}: no MAVLink heartbeat within 10 s')
-        self.to = (self.link.target_system, self.link.target_component)
+        self.to = (self.heartbeat.get_srcSystem(), self.heartbeat.get_srcComponent())
         self.types = {}
 
     def info(self):
