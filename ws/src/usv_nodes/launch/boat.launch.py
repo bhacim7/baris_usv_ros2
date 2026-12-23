@@ -4,13 +4,15 @@ The boat's own computer: its nodes, without the simulation.
 The whole boat is not started from here yet: the parts are tried one by one first (phase 7
 step 5), and anything else is refused.
 
-Parts, on the Thor. None of them moves the boat: no navigator, fc_bridge only listens.
+Parts, on the Thor. No navigator, and fc_bridge only listens (but for outputs:=true).
 
     ros2 launch usv_nodes boat.launch.py only:=perception     the ZED and YOLO
     ros2 launch usv_nodes boat.launch.py only:=fc             the Orange Cube and its GPS
     ros2 launch usv_nodes boat.launch.py only:=sensors        both, and the map they make
                                                               (/ws/bags/map_<boat>.json)
 
+    outputs:=true          with only:=fc: fc_bridge drives the motors and the relay, for
+                           /ws/tools/motor_test.py. PROPELLERS REMOVED
     look:=1.0              every second the picture with its boxes in /ws/bags/perception.jpg
                            (open it in VS Code); 0 = never
     declination:=-6.0      the venue's (+6 Istanbul, -6 Sarasota); empty = perception.yaml's
@@ -52,6 +54,9 @@ def setup(context):
     if sim == bool(only) or only not in ('', 'perception', 'fc', 'sensors'):
         raise RuntimeError('give only:=perception, only:=fc, only:=sensors, or sim:=true '
                            '(Gazebo on another computer); the whole boat is to come')
+    outputs = arg('outputs').lower() == 'true'
+    if outputs and only != 'fc':
+        raise RuntimeError('outputs:=true goes with only:=fc (the motor test on land)')
     profile = boat_nodes.load_profile(arg('boat'))
     os.makedirs(BAGS, exist_ok=True)           # not in git: a new computer has none
     if only:
@@ -62,7 +67,7 @@ def setup(context):
             overrides['model_file'] = os.path.join('/models', arg('model'))
         camera = [boat_nodes.heading_node(profile, {}),
                   boat_nodes.perception_node(profile, overrides)]
-        cube = [boat_nodes.fc_node(profile, outputs=False)]
+        cube = [boat_nodes.fc_node(profile, outputs=outputs)]
         the_map = [boat_nodes.mapper_node(
             profile, [{'drift_tau_s': 1.0},           # as the 2027 mission maps
                       {'map_file': os.path.join(BAGS, f'map_{profile.name}.json')}], {})]
@@ -89,6 +94,9 @@ def generate_launch_description():
                               'computer'),
         DeclareLaunchArgument('only', default_value='',
                               description='perception, fc or sensors: that part alone'),
+        DeclareLaunchArgument('outputs', default_value='false',
+                              description='true = only:=fc may drive the motors and the '
+                              'relay (motor_test.py; propellers removed)'),
         DeclareLaunchArgument('look', default_value='1.0',
                               description='perception: seconds between two pictures in '
                               '/ws/bags/perception.jpg; 0 = none'),

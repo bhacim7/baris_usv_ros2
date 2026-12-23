@@ -138,6 +138,7 @@ common frame for two boats.
 | `/usv/perception/fps` | `std_msgs/Float32` | `perception` | telemetry_bridge |
 | `/usv/sensor_fault` | `std_msgs/String` (`gps`, `heading`, `gps+heading`, empty = all well) | `navigator` | telemetry_bridge (wire key `sf`), recorder |
 | `/usv/thrusters/pwm` | `usv_interfaces/ThrusterPwm` | `navigator` | fc_bridge / sim_bridge, telemetry_bridge, perception (HUD) |
+| `/usv/thrusters/actual` | `usv_interfaces/ThrusterPwm` | `fc_bridge` (boat only) | `motor_test.py`: what the Cube really puts out |
 | `/usv/nav_status` | `usv_interfaces/NavStatus` (10 Hz) | `navigator` | telemetry_bridge, recorder, perception (HUD) |
 | `/usv/mission/waypoints` | `usv_interfaces/WaypointArray` *latched* | `navigator` | telemetry_bridge |
 | `/usv/plan` | `nav_msgs/Path` | `navigator` | RViz, recorder |

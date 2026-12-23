@@ -8,6 +8,7 @@ What sim_bridge publishes in simulation, from the real flight controller:
   /usv/speed       std_msgs/Float32 (m/s)  VFR_HUD ground speed
   /usv/heading/fc  std_msgs/Float32 (deg)  GLOBAL_POSITION_INT.hdg: the EKF's, NOT a compass on
                    Azure (EK3_SRC1_YAW 2 wants two GPS, it has one): turns, but not from north
+  /usv/thrusters/actual  usv_interfaces/ThrusterPwm   SERVO_OUTPUT_RAW: what the FC puts out
   /usv/relay_state std_msgs/Int8, 2 Hz     motor power relay from RELAY_STATUS: 0 off, 1 on,
                    -1 not known. The transmitter switches it too (RC7_OPTION 28), so this is
                    always the vehicle's word, not what was last sent
@@ -118,6 +119,7 @@ class FcBridge(Node):
         self.speed_pub = self.create_publisher(Float32, 'speed', 10)
         self.heading_pub = self.create_publisher(Float32, 'heading/fc', 10)
         self.relay_pub = self.create_publisher(Int8, 'relay_state', 10)
+        self.actual_pub = self.create_publisher(ThrusterPwm, 'thrusters/actual', 10)
         self.create_subscription(ThrusterPwm, 'thrusters/pwm', self.on_pwm, 10)
         self.create_service(SetBool, 'set_relay', self.on_set_relay)
         self.create_service(Trigger, 'emergency_stop', self.on_emergency_stop)
@@ -274,6 +276,15 @@ class FcBridge(Node):
         if heading is not None:
             self.heading_pub.publish(Float32(data=heading))
 
+    def got_servo_output_raw(self, msg):
+        if getattr(msg, 'port', 0) != 0:
+            return                            # outputs 17 to 32
+        out = ThrusterPwm()
+        out.header.stamp = self.get_clock().now().to_msg()
+        for name, channel in self.outputs.channels.items():
+            setattr(out, name, getattr(msg, f'servo{channel}_raw', 0))
+        self.actual_pub.publish(out)
+
     def got_statustext(self, msg):
         text = msg.text if isinstance(msg.text, str) else msg.text.decode(errors='replace')
         self.get_logger().info(f'FC says: {text.rstrip(chr(0))}')
@@ -315,6 +326,11 @@ class FcBridge(Node):
         if power is not None and power.voltage_battery not in (0, fc.UNKNOWN_16):
             parts.append(f'{power.voltage_battery / 1000.0:.1f} V')
         parts.append('relay ' + {None: '?', 0: 'off', 1: 'on'}[self.relay_state()])
+        rc = self.last.get('RC_CHANNELS')     # what the receiver says, transmitter on or not
+        if rc is not None:
+            parts.append('RC 1 2 3 7: ' + (' '.join(
+                str(getattr(rc, f'chan{ch}_raw')) for ch in (1, 2, 3, 7))
+                if rc.chancount else 'none'))
         servo = self.last.get('SERVO_OUTPUT_RAW')
         if servo is not None:
             parts.append('outputs ' + ' '.join(

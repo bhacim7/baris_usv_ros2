@@ -944,6 +944,10 @@ başka model, `declination:=-6.0` Sarasota.
 Orange Cube tek başına, yalnız dinler (motor, röle açma, arm yok): `only:=fc`. İkisi birden ve harita:
 `only:=sensors`; harita Ctrl+C'de `/ws/bags/map_azure.json`.
 
+Motor denemesi, karada, **PERVANELER SÖKÜLÜ**: bir terminalde `boat.launch.py only:=fc outputs:=true`,
+ötekinde `python3 /ws/tools/motor_test.py --no-motors` (röle kapalı, yalnız kanallar), sonra seçeneksiz
+(röle açılır, motorlar tek tek 1560/1440). `q`, Ctrl+C ya da kumandadan röle kapatmak durdurur.
+
 Orange Cube parametreleri, Mission Planner olmadan (container içinde, `boat.launch.py` kapalıyken):
 `python3 /ws/tools/fc_params.py info | save | compare | load DOSYA.param`. `load` önce farkı gösterir, sorar ve
 eskiyi `/ws/bags`'e yedekler; öbür Cube'un sensör kalibrasyonunu kopyalamaz. "Nothing to change" diyene kadar
