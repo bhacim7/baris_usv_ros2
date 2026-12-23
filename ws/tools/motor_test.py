@@ -147,6 +147,7 @@ def run(boat, step, motors, fields=FIELDS, seconds=6.0, relay_wait=12.0):
             print('!!! THE RELAY IS NOT KNOWN TO BE OFF: switch it off with the transmitter, '
                   'unplug the motor battery')
             code = 1
+        boat.close()
     return code
 
 
@@ -155,6 +156,7 @@ class Boat:
 
     def __init__(self, namespace):
         import rclpy
+        from rclpy.executors import SingleThreadedExecutor
         from rclpy.signals import SignalHandlerOptions
         from std_msgs.msg import Int8
         from std_srvs.srv import SetBool, Trigger
@@ -164,6 +166,9 @@ class Boat:
         # Ctrl+C is ours: ROS must still be alive to switch the relay off
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
         self.node = rclpy.create_node('motor_test', namespace=namespace)
+        self.executor = SingleThreadedExecutor()
+        self.executor.add_node(self.node)
+        self.thread = threading.Thread(target=self.executor.spin, daemon=True)
         self.wanted = dict.fromkeys(FIELDS, NEUTRAL)
         self.have = self.have_time = self.relay_now = None
         self.relay_time = 0.0
@@ -174,7 +179,6 @@ class Boat:
         self.stop_client = self.node.create_client(Trigger, 'emergency_stop')
 
     def connect(self):
-        self.thread = threading.Thread(target=self.rclpy.spin, args=(self.node,), daemon=True)
         self.thread.start()
         if not self.relay_client.wait_for_service(timeout_sec=5):
             raise Stop('fc_bridge is not running (boat.launch.py only:=fc outputs:=true)')
@@ -220,6 +224,15 @@ class Boat:
     def safe(self):
         self.wanted = dict.fromkeys(FIELDS, NEUTRAL)
         self.stop_client.call_async(self.Trigger.Request())
+
+    def close(self):
+        """End the ROS thread before Python ends (else: "terminate called", core dumped)."""
+        time.sleep(0.3)                        # the last messages go out
+        self.executor.shutdown(timeout_sec=2.0)
+        if self.thread.is_alive():
+            self.thread.join(timeout=2.0)
+        self.node.destroy_node()
+        self.rclpy.shutdown()
 
 
 def main():

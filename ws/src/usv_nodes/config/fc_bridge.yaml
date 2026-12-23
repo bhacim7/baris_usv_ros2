@@ -9,11 +9,13 @@
     # false = listen only: no thruster, no relay on, no mode change. boat.launch.py sets it
     outputs: false
 
-    # Output channel (SERVOn) of each ThrusterPwm field
+    # Output channel (SERVOn) of each ThrusterPwm field. As the motors turned on Azure
+    # (motor_test.py, 2026-12-23): the two on the right are the other way round than in the
+    # 2026 config.py. Marine: not tested yet, run motor_test.py there too
     channel_rear_left: 6         # SOL_MOTOR
-    channel_rear_right: 3        # SAG_MOTOR
+    channel_rear_right: 2        # 2026: SAG_MOTOR = 3
     channel_front_left: 5        # FRONT_SOL_MOTOR
-    channel_front_right: 2       # FRONT_SAG_MOTOR
+    channel_front_right: 3       # 2026: FRONT_SAG_MOTOR = 2
     channel_steer: 7             # FRONT_STEER_SERVO
 
     command_timeout_s: 0.5       # no ThrusterPwm for this long: all to 1500
