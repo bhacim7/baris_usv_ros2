@@ -111,7 +111,7 @@ class Perception(Node):
         self.count = self.boxes = 0
         self.last_attitude = self.last_snapshot = 0.0
         self.last_report = time.monotonic()
-        self.compass_state = None
+        self.compass_good = None
         self.create_timer(1.0, self.publish_fps)
         self.stopping = threading.Event()
         self.failure = None
@@ -202,10 +202,12 @@ class Perception(Node):
     def publish_sensors(self, stamp):
         sl = self.sl
         compass = self.sensors.get_magnetometer_data()
-        state = str(compass.magnetic_heading_state)
-        if state != self.compass_state:
-            self.compass_state = state
-            self.get_logger().info(f'ZED compass: {state}')
+        state = compass.magnetic_heading_state
+        good = state in (sl.HEADING_STATE.GOOD, sl.HEADING_STATE.OK)      # they alternate
+        if good != self.compass_good:
+            self.compass_good = good
+            say = self.get_logger().info if good else self.get_logger().warn
+            say(f'ZED compass: {state}')
         if math.isfinite(compass.magnetic_heading):
             self.heading_pub.publish(Float32(data=float(zed_heading(
                 self.filter, compass.magnetic_heading, self.declination))))

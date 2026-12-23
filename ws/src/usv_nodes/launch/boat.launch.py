@@ -1,12 +1,15 @@
 """
 The boat's own computer: its nodes, without the simulation.
 
-fc_bridge (the Orange Cube) is not written yet, so there is no whole boat to start; it does
-one of two things, and refuses anything else.
+The whole boat is not started from here yet: the parts are tried one by one first (phase 7
+step 5), and anything else is refused.
 
-The camera on its own (phase 7 step 5): perception and heading_source, no thruster command:
+Parts, on the Thor. None of them moves the boat: no navigator, fc_bridge only listens.
 
-    Thor : ros2 launch usv_nodes boat.launch.py only:=perception
+    ros2 launch usv_nodes boat.launch.py only:=perception     the ZED and YOLO
+    ros2 launch usv_nodes boat.launch.py only:=fc             the Orange Cube and its GPS
+    ros2 launch usv_nodes boat.launch.py only:=sensors        both, and the map they make
+                                                              (/ws/bags/map_<boat>.json)
 
     look:=1.0              every second the picture with its boxes in /ws/bags/perception.jpg
                            (open it in VS Code); 0 = never
@@ -46,9 +49,9 @@ def setup(context):
     def arg(name):
         return LaunchConfiguration(name).perform(context).strip()
     sim, only = arg('sim').lower() == 'true', arg('only')
-    if sim == bool(only) or only not in ('', 'perception'):
-        raise RuntimeError('give only:=perception (the camera on its own) or sim:=true '
-                           '(Gazebo on another computer): fc_bridge is not written yet')
+    if sim == bool(only) or only not in ('', 'perception', 'fc', 'sensors'):
+        raise RuntimeError('give only:=perception, only:=fc, only:=sensors, or sim:=true '
+                           '(Gazebo on another computer); the whole boat is to come')
     profile = boat_nodes.load_profile(arg('boat'))
     os.makedirs(BAGS, exist_ok=True)           # not in git: a new computer has none
     if only:
@@ -57,8 +60,13 @@ def setup(context):
             overrides['magnetic_declination_deg'] = float(arg('declination'))
         if arg('model'):
             overrides['model_file'] = os.path.join('/models', arg('model'))
-        return [boat_nodes.heading_node(profile, {}),
-                boat_nodes.perception_node(profile, overrides)]
+        camera = [boat_nodes.heading_node(profile, {}),
+                  boat_nodes.perception_node(profile, overrides)]
+        cube = [boat_nodes.fc_node(profile, outputs=False)]
+        the_map = [boat_nodes.mapper_node(
+            profile, [{'drift_tau_s': 1.0},           # as the 2027 mission maps
+                      {'map_file': os.path.join(BAGS, f'map_{profile.name}.json')}], {})]
+        return {'perception': camera, 'fc': cube, 'sensors': camera + cube + the_map}[only]
     with open(arg('course')) as f:
         course = yaml.safe_load(f)
     try:
@@ -80,15 +88,15 @@ def generate_launch_description():
                               description='true = the sensors come from Gazebo on another '
                               'computer'),
         DeclareLaunchArgument('only', default_value='',
-                              description='perception = the ZED and YOLO on their own'),
+                              description='perception, fc or sensors: that part alone'),
         DeclareLaunchArgument('look', default_value='1.0',
-                              description='only:=perception: seconds between two pictures in '
+                              description='perception: seconds between two pictures in '
                               '/ws/bags/perception.jpg; 0 = none'),
         DeclareLaunchArgument('declination', default_value='',
-                              description="only:=perception: the venue's, deg; empty = "
+                              description="perception: the venue's, deg; empty = "
                               "perception.yaml's"),
         DeclareLaunchArgument('model', default_value='',
-                              description='only:=perception: an .engine in /models; empty = '
+                              description='perception: an .engine in /models; empty = '
                               "perception.yaml's"),
         DeclareLaunchArgument('boat', default_value='azure', description='azure or marine'),
         DeclareLaunchArgument('course', default_value=COURSE,

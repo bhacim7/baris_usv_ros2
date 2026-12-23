@@ -941,6 +941,9 @@ ros2 launch usv_nodes boat.launch.py only:=perception
 `/ws/bags/perception.jpg` yapar (VS Code'da açık dursun). `look:=0` resmi kapatır, `model:=<dosya.engine>`
 başka model, `declination:=-6.0` Sarasota.
 
+Orange Cube tek başına, yalnız dinler (motor, röle açma, arm yok): `only:=fc`. İkisi birden ve harita:
+`only:=sensors`; harita Ctrl+C'de `/ws/bags/map_azure.json`.
+
 Yeni model: `.pt` bilgisayarda ONNX'e (`yolo export ... format=onnx imgsz=736,1280`), `scp` ile Thor'da
 `~/usv_models`, container'da `/usr/src/tensorrt/bin/trtexec --onnx=... --saveEngine=... --fp16`. Sınıflar
 değiştiyse `perception.yaml` `class_names` de değişir.

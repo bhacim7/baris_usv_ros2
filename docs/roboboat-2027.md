@@ -2073,8 +2073,16 @@ su testindeki doğruluk belirler. Çıktı ham (1x28x19320 / 13167: 4 kutu + 24 
 hazırlandı), pusula ve ivme geliyor. **5, `perception` yazıldı** (`usv_core/yolo.py`, `zed_axes.py`,
 `usv_nodes/trt_model.py`, `perception.py`, `config/perception.yaml`): kutulardan sonrası simülasyondaki kodun
 aynısı; kutu çözme Ultralytics'inkiyle karşılaştırıldı (300 yapay kare, 5310 kutu, 3 karede %70 sınırında
-yuvarlama farkı); düğüm sahte kamera ve modelle denendi, gerçek donanımda ilk deneme bekliyor:
-`boat.launch.py only:=perception`. Modelin sınıf listesi 24, `classes.py` 27: liste `perception.yaml`'de.
+yuvarlama farkı); **gerçek donanımda ilk deneme (23 Aralık) çalıştı:** 28-30 fps; kare başına ms: derinlik ve bekleme 18, okuma 1,8,
+hazırlık 3,9, YOLO 8,9, kutular 0,5; laptop ekranındaki `pole_red` tanındı; eğim yerçekimiyle uyuşuyor.
+**Açık: ZED'in USB bağlantısı bir kez 3 s koptu** (kendiliğinden geldi), sebebi bilinmiyor (kablo/hareket?);
+suda tekneyi 3 s durdurur, uzun deneme gerek.
+**`fc_bridge` yazıldı** (`usv_core/fc.py`, `fc_bridge.py/.yaml`; sahte uçuş kontrolcüsüyle denendi, gerçek Orange
+Cube bekliyor): yalnız YENİ GPS_RAW_INT yayınlanır, 0,5 s komutsuz 1500, röle RELAY_STATUS'tan. Varsayılan
+**yalnız dinler** (`outputs: false`), arm etmez. `boat.launch.py only:=fc`, `only:=sensors` (kamera + Cube +
+harita). Bilinen tehlike (eski kodda da vardı): Cube son PWM'i tutar, Thor ya da kablo sürüş sırasında giderse
+tekneyi yalnız kumandanın rölesi durdurur; suya inmeden çözüm seçilecek.
+ Modelin sınıf listesi 24, `classes.py` 27: liste `perception.yaml`'de.
 Sapma ayarı (`magnetic_declination_deg`, İstanbul +6, Sarasota -6) sahada değiştirilir. Simülasyon yavaş aktığı için ağ
 gecikmesi gerçekte olacağından küçük görünür; gerçek teknede bu ağ zaten yok.
 

@@ -1,0 +1,23 @@
+# fc_bridge parameters (usv_nodes/fc_bridge.py): the Orange Cube. Values from the 2026 boat's
+# config.py unless said otherwise.
+/**:
+  ros__parameters:
+    port: ''                     # '' = the Cube in /dev/serial/by-id, else the first ttyACM
+    baud: 57600                  # USB does not care
+    stream_hz: 5                 # all of the FC's streams (legacy)
+
+    # false = listen only: no thruster, no relay on, no mode change. boat.launch.py sets it
+    outputs: false
+
+    # Output channel (SERVOn) of each ThrusterPwm field
+    channel_rear_left: 6         # SOL_MOTOR
+    channel_rear_right: 3        # SAG_MOTOR
+    channel_front_left: 5        # FRONT_SOL_MOTOR
+    channel_front_right: 2       # FRONT_SAG_MOTOR
+    channel_steer: 7             # FRONT_STEER_SERVO
+
+    command_timeout_s: 0.5       # no ThrusterPwm for this long: all to 1500
+    min_pwm_delta_us: 3          # SERVO_MIN_PWM_DELTA
+    servo_refresh_s: 0.5         # SERVO_REFRESH_S
+
+    relay_instance: 0            # RELAY1; MAVLink counts from 0

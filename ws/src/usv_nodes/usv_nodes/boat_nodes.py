@@ -82,6 +82,23 @@ def perception_node(profile, overrides):
                 respawn=True, respawn_delay=2.0)
 
 
+def fc_node(profile, outputs):
+    """Return the Orange Cube's node; outputs False = it only listens."""
+    return Node(package='usv_nodes', executable='fc_bridge', namespace=profile.name,
+                output='screen',
+                parameters=[os.path.join(config_dir(), 'fc_bridge.yaml'),
+                            {'outputs': outputs}],
+                respawn=True, respawn_delay=2.0)
+
+
+def mapper_node(profile, overrides, clock):
+    """Return the world map, from power-on (written to map_file on Ctrl+C)."""
+    return Node(package='usv_nodes', executable='mapper', namespace=profile.name,
+                output='screen',
+                parameters=[os.path.join(config_dir(), 'mapper.yaml'), *overrides, clock],
+                respawn=True, respawn_delay=2.0)
+
+
 def boat_nodes(profile, navigator, mapper, clock):
     """
     Return the boat's nodes: heading_source, mapper and (navigator not None) navigator.
@@ -90,12 +107,7 @@ def boat_nodes(profile, navigator, mapper, clock):
     parameters every node gets ({'use_sim_time': True} on Gazebo's clock).
     """
     config, name = config_dir(), profile.name
-    out = [
-        heading_node(profile, clock),
-        # The world map, from power-on (written to map_file on Ctrl+C)
-        Node(package='usv_nodes', executable='mapper', namespace=name, output='screen',
-             parameters=[os.path.join(config, 'mapper.yaml'), *mapper, clock],
-             respawn=True, respawn_delay=2.0)]
+    out = [heading_node(profile, clock), mapper_node(profile, mapper, clock)]
     if navigator is not None:
         # What this boat can do (its profile): the mission manager refuses other tasks
         out.append(Node(package='usv_nodes', executable='navigator', namespace=name,

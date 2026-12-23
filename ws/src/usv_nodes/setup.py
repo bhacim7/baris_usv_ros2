@@ -24,6 +24,7 @@ setup(
     extras_require={'test': ['pytest']},
     entry_points={
         'console_scripts': [
+            'fc_bridge = usv_nodes.fc_bridge:main',
             'heading_source = usv_nodes.heading_source:main',
             'navigator = usv_nodes.navigator:main',
             'mapper = usv_nodes.mapper:main',

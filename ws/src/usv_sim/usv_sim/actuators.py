@@ -6,7 +6,8 @@ steering servos, so each class here copies one link of that chain:
 
   ServoWriteThinning  USVController.set_servo (legacy MainSystem2.py): a DO_SET_SERVO is
                       only sent when the value moved by SERVO_MIN_PWM_DELTA or
-                      SERVO_REFRESH_S passed; the FC holds (latches) the last value it got.
+                      SERVO_REFRESH_S passed; the FC holds (latches) the last value it got
+                      (usv_core.fc, shared with fc_bridge).
   PwmToThrust         ESC + Degz Utras thruster: PWM (us) -> thrust (N), from a table.
   steer_angle_rad     steering PWM -> front thruster angle (team: 1100 = 45 deg left,
                       1900 = 45 deg right; Gazebo: + = counter-clockwise = left).
@@ -14,6 +15,8 @@ steering servos, so each class here copies one link of that chain:
 """
 
 from bisect import bisect_right
+
+from usv_core.fc import ServoWriteThinning  # noqa: F401  (the boat has the same)
 
 
 class PwmToThrust:
@@ -62,29 +65,3 @@ class SlewLimiter:
         delta = max(-limit, min(limit, target - self.value))
         self.value += delta
         return self.value
-
-
-class ServoWriteThinning:
-    """
-    The value the flight controller actually holds for one output channel.
-
-    Same rule as the legacy USVController.set_servo: an update smaller than min_delta_us is
-    not sent unless refresh_s passed since the last write; force always goes out.
-    """
-
-    def __init__(self, min_delta_us=3, refresh_s=0.5, initial_us=1500):
-        self.min_delta = min_delta_us
-        self.refresh = refresh_s
-        self.requested = None          # last value asked for (legacy self.pwms[channel])
-        self.held = initial_us         # last value written to the FC
-        self.last_tx = None
-
-    def write(self, pwm, now, force=False):
-        prev = self.requested
-        self.requested = pwm
-        if (not force and prev is not None and self.last_tx is not None
-                and abs(pwm - prev) < self.min_delta and (now - self.last_tx) < self.refresh):
-            return self.held
-        self.held = pwm
-        self.last_tx = now
-        return self.held
