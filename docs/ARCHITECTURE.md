@@ -447,7 +447,8 @@ Task 1 Safe Passage (Core, Advanced, Disruptive), the marina Core, Task 5 Core (
 two boats in Gazebo hearing each other (task gates, staggered starts, shared places, avoiding
 and giving way), Mission Badges as we read Task 5 Advanced / Disruptive (speed and thorough).
 All nodes run on Gazebo's clock (`use_sim_time`). Last full two-boat run `thorough_s6`
-(2026-12-23): no contact; the bow stops as near as 0.09 m to the marina's deck (fix pending). Not done: anything on the boat (phase 7, next: the AGX Thor), the turret
+(2026-12-23): no contact; the bow stops as near as 0.09 m to the marina's deck (touching it is fine: Baris).
+Not done: anything on the boat (phase 7, next: the AGX Thor), the turret
 (step 7), two ZEDs on the Orin (step 8), water / ball levels, the pinger, the 2027 handbook's
 answers.
 

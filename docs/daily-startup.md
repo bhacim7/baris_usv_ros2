@@ -579,10 +579,9 @@ sağda Marine paneli; haritada iki tekne.
 python3 /ws/tools/fleet_report.py /ws/bags/<ad>
 ```
 Beklenen: her teknenin görev sırası ve süreleri, iki tekne arası en yakın mesafe (ne zaman, hangi
-görevlerde), iki teknenin parkur nesnelerine temasları (`none` olmalı). "the message" satırı eski
-kurala göre, bakma. Rastgele Task 1 alanıyla koştuysan `--layout <n> --level <seviye>` ekle.
+görevlerde), iki teknenin parkur nesnelerine temasları (`none` olmalı). Rastgele Task 1 alanıyla koştuysan `--layout <n> --level <seviye>` ekle.
 
-Görev görev ayrıntı (iki tekneli kayıtta hangi tekne olduğunu `--boat azure` ya da
+Görev görev ayrıntı (rozetle iki kez yapılan Task 1 ayrı ayrı yazılır; iki tekneli kayıtta hangi tekne olduğunu `--boat azure` ya da
 `--boat marine` ile söyle):
 
 ```bash

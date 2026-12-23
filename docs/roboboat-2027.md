@@ -373,7 +373,7 @@ Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili ad
 
 **Son ölçüm, `thorough_s6` (23 Aralık):** rozet (thorough) 132–176 s arasında; iki marina da 2. (yeşil)
 bölmede, dört Task 1'de yanlış taraf 0, Task 2 sprint 50,3 / 48,5 s; temas yok. Marinada pruva
-iskeleye 0,09 m'ye kadar geliyor: nedeni bulundu, düzeltme bekliyor. Ayrıntı Bekleyenler'den önce.
+iskeleye 0,09 m'ye kadar geliyor; değmesi sorun değil (Barış). Ayrıntı Bekleyenler'den önce.
 
 **Açık kalanlar (kod dışı ya da el kitabını bekleyen):**
 - 2027 el kitabı ve RoboCommand 2027 yok (§9; `baris-yapacaklar.md`): EXIT'in nasıl değiştiği,
@@ -384,8 +384,6 @@ iskeleye 0,09 m'ye kadar geliyor: nedeni bulundu, düzeltme bekliyor. Ayrıntı 
   (`open-items.md` 4f). Evde iki teknenin gövde merkezleri 3,3 m'ye kadar yaklaşabiliyor (plan 5 m).
 - Simülasyonda kameralar öbür tekneyi görmüyor (yalnız telsizle biliniyor); ZED taklidi uzak
   kırmızıyı bazen yakın ölçüyor (hayalet kırmızı).
-- `fleet_report`'un "the message" satırı eski kurala göre (kademeli başlangıçla anlamsız).
-- `thorough_s6`'dan çıkan üç düzeltme (marinada duruş payı, iki rapor kusuru; aşağıda).
 - Hiçbiri teknede denenmedi: Faz 7. Adım 7 (taret), Adım 8 (iki ZED) donanımı bekliyor; su/top
   isteyen seviyeler (Task 3 Advanced/Disruptive, Task 4) Adım 7'den sonra; pinger hidrofon
   kararından sonra.
@@ -2027,13 +2025,15 @@ giriyor, `stop_m` (0,4 m) + 0,05 m kala iticileri kesiyor ve her seferinde **0,3
 süzülmeyi hesaba katmıyor: ölçüm kusursuz olsa bile 0,45 − 0,34 = 0,11 m kalır. Kesme anı ölçüm
 hatasıyla 0,43–0,77 m arasında oynadığı için duruş 0,09–0,43 m; 0,34 m'den geç kesilirse değer.
 
-**Yapılacak düzeltmeler (Barış: "düzenlemelere devam edebiliriz" deyince; kod henüz değişmedi):**
-1. `marina_task.py`: süzülme payını kat (hedef duruş ~0,4 m) ve son metrede yavaşla; kayıtla ve
-   benzetimle dene. Gerçek teknenin süzülmesi farklıdır, iskelede ölçülecek.
-2. `safe_passage_report.py`: kayıtta iki Task 1 varsa ikisini tek koşu sanıyor; aradaki turları geçiş
-   sayıp "WRONG" yazıyor (s5: 4 ve 5, s6: 4 ve 4). Her Task 1 ayrı okunmalı. Ayrı okununca s6'da 0;
-   s5'te Azure'un ilk EXIT turu ölçüde 356° (öbürleri 374° ve üstü).
-3. `fleet_report.py`: "the message" satırı kalkmalı.
+**Düzeltmeler:**
+1. Marinadaki duruş: **yapılmıyor. Karar (Barış, 23 Aralık): teknenin marinaya değmesi sorun değil.**
+   Gerekirse yol belli: süzülme payını kat, son metrede yavaşla.
+2. `safe_passage_report.py` (yapıldı): iki Task 1'i tek koşu sanıp aradaki turları "WRONG" sayıyordu.
+   Artık her Task 1 ayrı okunur (kesilip sürdürülen, ör. rally, tek sayılır); EXIT turunun derecesi
+   yazılır, 358°'nin altında "NOT WHOLE". `--svg` iki Task 1'de `_1`, `_2` diye iki dosya yazar.
+   Eski ve yeni sürüm 14 kayıtta (24 tekne koşusu) karşılaştırıldı: thorough_s4, s5 ve s6'daki bütün "WRONG"lar sahteymiş
+   (25 → 0); tek Task 1'li kayıtlarda yalnız derece eklendi. s5'te Azure'un ilk EXIT turu 356°.
+3. `fleet_report.py` (yapıldı): "the message" bölümü kalktı.
 
 ### Bekleyenler
 - Gerçek tekne (Faz 7; Proof of Readiness videosu Ocak'ta; yedek eski kod). 21 Aralık: Barış

@@ -22,8 +22,7 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   `perception` (ZED + YOLO), `boat.launch.py`, iskele testleri, Proof of Readiness videosu Ocak
   2027). Hedefler `docs/roboboat-2027.md` §8 "Karar (Barış, 14 Kasım)" ve ARCHITECTURE §15.
 - Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşu `thorough_s6`,
-  23 Aralık: temas yok). **Önce üç küçük düzeltme bekliyor** (`docs/roboboat-2027.md` "thorough_s6";
-  Barış "düzenlemelere devam edebiliriz" deyince). Ayrıntılı özet `docs/roboboat-2027.md` §8 başında.
+  23 Aralık: temas yok; marinaya değmek sorun değil, Barış'ın kararı). Ayrıntılı özet `docs/roboboat-2027.md` §8 başında.
 - TEKNOFEST kodu donmuş (`teknofest_*`); altın testler koruyor, dokunma. Readiness koşusu
   (`mission:=readiness`) yalnız Primer s. 11'deki iki kapı: gir, geç, dur (23 Aralık).
 - Adımlar ve commit'ler (kısaca): 1 isim alanları `bb16137`; 2 tekne profilleri `4cf5496`;

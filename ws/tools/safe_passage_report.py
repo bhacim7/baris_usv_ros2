@@ -12,7 +12,10 @@ buoy counts when it is the closest on that side, and the 7 m rule on top); the c
 hull came to each buoy; what the boat's map had at the end.
 
 The laps: the ENTRY's ends when the boat has gone once round it clockwise within LAP_M; the
-EXIT's began where the last full turn round it, counted back from the task's end, starts.
+EXIT's began where the whole turns round it, counted back from the task's end, start (its
+degrees are given; under 358 it says NOT WHOLE).
+A Task 1 done twice in one bag (a badge asks for it again) is reported twice, times from
+each one's start; one put aside and resumed (a rally) is one. --svg then writes run_1.svg, ...
 Runs without ROS too (bags are read by tools/dev/bag_read.py), in the container or not.
 """
 
@@ -36,6 +39,7 @@ from usv_core.world_map import enu  # noqa: E402
 from usv_sim import course as course_mod  # noqa: E402
 
 LAP_M = 7.0                             # ring 4 m, and the GPS drift
+TURN_TOL_DEG = 20.0                     # a turn this much short of whole is still the lap
 HALF_LENGTH, HALF_WIDTH = 0.85, 0.39
 FLOAT_M = 0.26                          # RoboBuoy: half its float frame
 ANTENNA_BEHIND_M = 0.46
@@ -157,61 +161,77 @@ def svg(path, buoys, parts, landmarks, wrong):
     print(f'\nplot: {path}')
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('bag')
-    ap.add_argument('--course', default='roboboat_2027')
-    ap.add_argument('--layout', default='')
-    ap.add_argument('--level', default='')
-    ap.add_argument('--boat', default=None)
-    ap.add_argument('--svg', default='')
-    args = ap.parse_args()
+def exit_laps(run, centre):
+    """
+    Return (index the turning round the EXIT that ends the run began at, degrees turned).
 
-    course = load_course(args.course, args.layout, args.level)
-    names = [b[0] for b in course.buoys]
-    targets = [t for t in course.targets if getattr(t, 'light', None) is not None
-               and course.class_names[t.class_id].startswith('beacon')]
-    places = {b[0]: (b[3], b[4]) for b in course.buoys}
-    label = {}
-    for k, t in enumerate(targets):
-        label[k] = next((n for n in names if n.startswith('task1')
-                         and math.dist(places[n], (t.x, t.y)) < 0.1), f'beacon {k}')
-    truth, tasks, landmarks = read(bag_file(args.bag), args.boat, course.origin)
-    # Task 1 may be put aside (a rally) and resumed: every stretch of it, in order
-    spans = [(t, tasks[k + 1][0] if k + 1 < len(tasks) else truth[-1][0])
-             for k, (t, name) in enumerate(tasks) if name == 'task1']
-    if not spans or not truth:
-        sys.exit('no task1 (or no ground truth) in the bag')
-    start, end = spans[0][0], spans[-1][1]
-    run = [p for p in truth if any(a <= p[0] <= b for a, b in spans)]
-    gaps = {k for k in range(1, len(run))
-            if not any(a <= run[k - 1][0] and run[k][0] <= b for a, b in spans)}
-    after = next((n for t, n in tasks if t >= end), 'nothing (stopped in task1)')
-    took = sum(b - a for a, b in spans)
-    print(f'== {args.bag}: task1 {took:.0f} s by the bag clock (Gazebo time since 2026-12-08)'
-          + (f' in {len(spans)} stretches (put aside between)' if len(spans) > 1 else '')
-          + f'; after it: {after}')
+    Every whole turn of it, counted back from the end; nearly whole (TURN_TOL_DEG) is
+    one: the boat counts by its GPS. thorough_s4 / s5: of two turns only the last was taken,
+    of 356 degrees none, and the buoys passed in them counted as on the wrong side.
+    """
+    swept, last, seen = 0.0, None, []
+    for k, (_, x, y, _) in enumerate(reversed(run)):
+        if math.dist((x, y), centre) > LAP_M:
+            break
+        a = math.degrees(math.atan2(y - centre[1], x - centre[0]))
+        if last is not None:
+            swept -= wrap(a - last)
+        last = a
+        seen.append((swept, len(run) - 1 - k))
+    most = max((deg for deg, _ in seen), default=0.0)
+    turns = int((most + TURN_TOL_DEG) // 360.0)
+    if turns < 1:
+        return None, most
+    goal = min(turns * 360.0 - 2.0, most)
+    return next(k for deg, k in seen if deg >= goal), most
 
-    # What every light was at each pose (it may change as the boat comes near)
-    roles = []
-    for p in run:
-        for t in targets:
-            t.light.state(p[0] - start, p[1:3])
-        roles.append([role_now(t.light) for t in targets])
+
+def laps(run, roles, xy):
+    """Return (index the ENTRY's lap ended at, index the EXIT's began at, its degrees)."""
     entry = next((k for k, r in enumerate(roles[0]) if r == 'entry'), None)
     way_out = next((k for k, r in enumerate(roles[-1]) if r == 'exit'), None)
-    xy = [(t.x, t.y) for t in targets]
+    k1 = lap_end(run, xy[entry], True) if entry is not None else None
+    k2, turned = exit_laps(run, xy[way_out]) if way_out is not None else (None, 0.0)
+    return k1, k2, turned
+
+
+def whole_runs(parts, roles, xy):
+    """
+    Return the stretches (their numbers) of each Task 1 of the bag, one list per Task 1.
+
+    A stretch goes on with the one before unless that one had finished (its lap round the
+    EXIT), or both went round the ENTRY: then the task began again. Read as one run
+    (thorough_s5 / s6, 2026-12-23), the laps between counted as passes on the wrong side.
+    """
+    runs, entered, finished = [], False, False
+    for k, (part, now) in enumerate(zip(parts, roles)):
+        k1, k2, _ = laps(part, now, xy)
+        if not runs or finished or (entered and k1 is not None):
+            runs.append([])
+            entered = False
+        runs[-1].append(k)
+        entered, finished = entered or k1 is not None, k2 is not None
+    return runs
+
+
+def report_run(parts, part_roles, xy, label, landmarks, svg_path):
+    """Print the laps, the passes and the closest of one Task 1 (its stretches, in order)."""
+    run = [p for part in parts for p in part]
+    roles = [r for part in part_roles for r in part]
+    gaps, n = set(), 0
+    for part in parts[:-1]:
+        n += len(part)
+        gaps.add(n)
+    start = run[0][0]
 
     def stamp(k):
         return f'{run[k][0] - start:.0f} s'
     print('\n-- laps (true hull centre, true buoy)')
-    k1 = lap_end(run, xy[entry], True) if entry is not None else None
+    k1, k2, turned = laps(run, roles, xy)
     print('   ENTRY clockwise: ' + (f'done at {stamp(k1)}' if k1 is not None else 'NO'))
-    back = lap_end(run[::-1], xy[way_out], True) if way_out is not None else None
-    k2 = len(run) - 1 - back if back is not None else None
     print('   EXIT counter-clockwise: '
-          + (f'begun at {stamp(k2)}' if k2 is not None else 'NO'))
+          + (f'begun at {stamp(k2)}, {turned:.0f} deg' if k2 is not None else 'NO')
+          + ('  NOT WHOLE' if k2 is not None and turned < 358.0 else ''))
 
     a, b = (k1 if k1 is not None else 0), (k2 if k2 is not None else len(run))
     referee, seen = Referee(), 0
@@ -240,6 +260,72 @@ def main():
     for (g, t), name in rows[:6]:
         print(f'   {name:<14} {g:5.2f} m at {t:.0f} s{"  CONTACT" if g <= 0 else ""}')
 
+    if svg_path:
+        svg(svg_path, [(roles[-1][k], c) for k, c in enumerate(xy)],
+            [('find, ENTRY', run[:a + 1], '#888'), ('transit', run[a:b], '#e80'),
+             ('EXIT', run[max(0, b - 1):], '#a3c')], landmarks, referee.wrong)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('bag')
+    ap.add_argument('--course', default='roboboat_2027')
+    ap.add_argument('--layout', default='')
+    ap.add_argument('--level', default='')
+    ap.add_argument('--boat', default=None)
+    ap.add_argument('--svg', default='')
+    args = ap.parse_args()
+
+    course = load_course(args.course, args.layout, args.level)
+    names = [b[0] for b in course.buoys]
+    targets = [t for t in course.targets if getattr(t, 'light', None) is not None
+               and course.class_names[t.class_id].startswith('beacon')]
+    places = {b[0]: (b[3], b[4]) for b in course.buoys}
+    label = {}
+    for k, t in enumerate(targets):
+        label[k] = next((n for n in names if n.startswith('task1')
+                         and math.dist(places[n], (t.x, t.y)) < 0.1), f'beacon {k}')
+    truth, tasks, landmarks = read(bag_file(args.bag), args.boat, course.origin)
+    # Every stretch of Task 1, in order: put aside (a rally) and resumed, or done again
+    # (a badge asks for it from the beginning)
+    spans = [(t, tasks[k + 1][0] if k + 1 < len(tasks) else truth[-1][0])
+             for k, (t, name) in enumerate(tasks) if name == 'task1']
+    if not spans or not truth:
+        sys.exit('no task1 (or no ground truth) in the bag')
+    begin = spans[0][0]
+    parts = [[p for p in truth if a <= p[0] <= b] for a, b in spans]
+    spans = [s for s, part in zip(spans, parts) if part]
+    parts = [part for part in parts if part]
+
+    # What every light was at each pose (it may change as the boat comes near)
+    roles = []
+    for part in parts:
+        roles.append([])
+        for p in part:
+            for t in targets:
+                t.light.state(p[0] - begin, p[1:3])
+            roles[-1].append([role_now(t.light) for t in targets])
+    xy = [(t.x, t.y) for t in targets]
+
+    runs = whole_runs(parts, roles, xy)
+    for n, ks in enumerate(runs, start=1):
+        after = next((name for t, name in tasks if t >= spans[ks[-1]][1]),
+                     'nothing (stopped in task1)')
+        took = sum(spans[k][1] - spans[k][0] for k in ks)
+        print(('\n' if n > 1 else '') + f'== {args.bag}: task1 '
+              + (f'no {n} of {len(runs)}, begun at {spans[ks[0]][0] - tasks[0][0]:.0f} s, '
+                 if len(runs) > 1 else '')
+              + f'{took:.0f} s by the bag clock (Gazebo time since 2026-12-08)'
+              + (f' in {len(ks)} stretches (put aside between)' if len(ks) > 1 else '')
+              + f'; after it: {after}')
+        svg_path = args.svg
+        if svg_path and len(runs) > 1:
+            root, ext = os.path.splitext(svg_path)
+            svg_path = f'{root}_{n}{ext}'
+        report_run([parts[k] for k in ks], [roles[k] for k in ks], xy, label, landmarks,
+                   svg_path)
+
     print("\n-- the boat's map at the end (beacons, confirmed)")
     used = set()
     for k, c in enumerate(xy):
@@ -248,17 +334,12 @@ def main():
         used.update(lm['id'] for lm in near)
         text = ', '.join(f"{lm['color'] or '?'} ({math.dist((lm['east'], lm['north']), c):.1f}"
                          f" m off, x{lm['sightings']})" for lm in near) or 'not mapped'
-        print(f'   {label[k]:<14} {roles[-1][k]:<6} {text}')
+        print(f'   {label[k]:<14} {roles[-1][-1][k]:<6} {text}')
     extra = [lm for lm in landmarks if lm['kind'] == 'beacon' and lm['confirmed']
              and lm['id'] not in used]
     for lm in extra:
         print(f"   nothing there:  {lm['color'] or '?'} at ({lm['east']:.1f}, "
               f"{lm['north']:.1f}) x{lm['sightings']}")
-
-    if args.svg:
-        svg(args.svg, [(roles[-1][k], c) for k, c in enumerate(xy)],
-            [('find, ENTRY', run[:a + 1], '#888'), ('transit', run[a:b], '#e80'),
-             ('EXIT', run[max(0, b - 1):], '#a3c')], landmarks, referee.wrong)
 
 
 if __name__ == '__main__':

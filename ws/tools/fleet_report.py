@@ -5,14 +5,12 @@ Report on a two-boat run (RoboBoat 2027 step 11b), against Gazebo's truth.
                                          # the Task 1 field as given to sim.launch.py
 
 What it says: each boat's tasks in order with their times (from its nav_status; WAIT_PEER =
-waiting for the other boat); when the first boat left task1 for good and when the second
-started (the delay is the boat-to-boat message: telemetry kd, then the navigator's next
-cycle); how close the two hulls' centres came once the first boat had left the start (side
-by side there), when and doing what; and every touch of a course object by either boat,
-the whole run long, with the task it was doing (fleet_s1: Marine's rally ran into a Task 1
-beacon, which the Task 1 report, looking at Task 1 only, did not show). Each task's own
-report: safe_passage_report.py / marina_report.py / rally_report.py with --boat. Runs
-without ROS too.
+waiting for the other boat); how close the two hulls' centres came once the first boat had
+left the start (side by side there), when and doing what; and every touch of a course object
+by either boat, the whole run long, with the task it was doing (fleet_s1: Marine's rally ran
+into a Task 1 beacon, which the Task 1 report, looking at Task 1 only, did not show). Each
+task's own report: safe_passage_report.py / marina_report.py / rally_report.py with --boat.
+Runs without ROS too.
 """
 
 import argparse
@@ -110,22 +108,6 @@ def main():
     if len(boats) >= 2:
         first, second = boats[0], boats[1]
         ftasks, stasks = runs[first][1], runs[second][1]
-        left = [ftasks[k + 1][0] for k in range(len(ftasks) - 1)
-                if ftasks[k][1] == 'task1' and ftasks[k + 1][1] != 'rally']
-        waited = [stasks[k + 1] for k in range(len(stasks) - 1)
-                  if stasks[k][1] == 'WAIT_PEER']
-        print('== the message')
-        if not left:
-            print(f'  {first} never finished task1')
-        else:
-            print(f'  {first} left task1 at {left[-1] - t0:.1f} s')
-        if not waited:
-            print(f'  {second} never left WAIT_PEER (or did not wait)')
-        else:
-            t, name = waited[0]
-            delay = f' ({t - left[-1]:.1f} s later)' if left else ''
-            print(f'  {second} started {name} at {t - t0:.1f} s{delay}')
-
         print('== how close the boats came (hull centres)')
         a, b = runs[first][0], runs[second][0]
         home = a[0][1:3]
