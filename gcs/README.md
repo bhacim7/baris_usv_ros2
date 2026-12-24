@@ -20,7 +20,7 @@
 - İHA kutusu gizli (silinmedi; başka yarışmalarda gerekebilir).
 - Görseller `resources/` altında.
 
-ROS gerekmez. Gerekenler: Python 3, PySide6, numpy, pyserial.
+ROS gerekmez. Gerekenler: Python 3, PySide6, pyserial; RoboCommand için protobuf.
 
 ## Çalıştırma (ana makinede, ROS'suz)
 
@@ -36,7 +36,7 @@ python3 -m venv ~/gcs-venv
 ```
 
 ```bash
-~/gcs-venv/bin/pip install PySide6 numpy pyserial
+~/gcs-venv/bin/pip install PySide6 pyserial protobuf
 ```
 
 Her seferinde:
@@ -44,6 +44,20 @@ Her seferinde:
 ```bash
 ~/gcs-venv/bin/python ~/usv_ros2/gcs/gcs.py
 ```
+
+## Gerçek teknelerle
+
+Ubiquiti işaretli, **Field (profiles)** (adresler tekne profillerinden); RFD işaretli, port `/dev/ttyUSB0`
+(Windows'ta `COM..`), hız **115200**; **CONNECT**. GCS'ye takılan radyo 2 numara: ana radyo o, kapalıysa
+tekneler radyodan birbirini de duyamaz. Ubuntu'da bir kez: `sudo usermod -aG dialout $USER`, sonra
+oturumu kapatıp aç. Radyonun kablosu çıkarsa takınca kendiliğinden devam eder.
+
+**CSV** işaretliyse gelen her paket `gcs/logs/gcs_<tarih>_<saat>.csv` dosyasına yazılır: saat, hangi hattan
+geldiği, paket numarası (`q`), konum, görev, röle ve paketin tamamı. İki hattan gelen paketin iki satırı
+olur; bir hattın kaybı `q`'daki atlamalardan okunur. Git'e girmez.
+
+Windows'ta aynı üç paket (`pip install PySide6 pyserial protobuf`) ve depo yeter; ROS ve Docker
+gerekmez. (25 Aralık'a kadar Windows'ta hiç açılmıyordu; düzeltildi ama gerçek Windows'ta denenmedi.)
 
 ## Simülasyonla
 
@@ -84,6 +98,6 @@ yalnız kodlayıcı eklenir (`robocommand/__init__.py`).
 ~/gcs-venv/bin/python ~/usv_ros2/gcs/robocommand/fake_server.py
 ```
 
-GCS'de adres 127.0.0.1, Connect. Gereken: `~/gcs-venv/bin/pip install protobuf`.
+GCS'de adres 127.0.0.1, Connect.
 
 Testler (GCS bilgisayarında): `~/gcs-venv/bin/python -m pytest ~/usv_ros2/gcs/test -v`

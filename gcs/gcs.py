@@ -2,14 +2,13 @@
 """
 DHO GOKMAVI ground control station (GCS), RoboBoat 2027: two boats, Azure and Marine.
 
-Plain Python, no ROS. Needs PySide6, numpy, pyserial (and protobuf for RoboCommand); see
+Plain Python, no ROS. Needs PySide6, pyserial (and protobuf for RoboCommand); see
 gcs/README.md. Everything on the screen is English: the judges see it. Some code comments
 still date from the 2026 Turkish version.
 """
 from __future__ import annotations
 import sys, os, json, csv, time, math
-from collections import deque
-from typing import Optional, Dict, Any
+from typing import Dict, Any
 
 from PySide6 import QtCore, QtWidgets, QtGui
 from PySide6.QtCore import Qt, Signal, QThread
@@ -25,10 +24,6 @@ from usv_core import gcs_link  # noqa: E402
 from usv_core.allocation import allocate, BADGES, BoatState, share_badge  # noqa: E402
 from PySide6.QtGui import QImageReader
 from collections import OrderedDict
-from datetime import datetime
-import numpy as np
-import socket
-import struct
 
 def res_path(name: str) -> str:
     # Images live in gcs/resources (PyInstaller onefile: _MEIPASS)
@@ -254,134 +249,7 @@ class HugeImageItem(QtWidgets.QGraphicsItem):
                 pm = self._load_tile(tx, ty)
                 painter.drawPixmap(tx * ts, ty * ts, pm)
 
-def normalize_gps_dict(gps_raw):
-    """
-    Accepted formats, for example:
-      {"GPS1":{"lat":..,"lon":..}, ...}
-      {"GPS1_enlem":..,"GPS1_boylam":.., ...}
-      {"GPS1":[lat,lon], ...}  or {"GPS1":"lat,lon"}
-      {"points":[{"name":"GPS1","lat":..,"lon":..}, ...]}
-    Returns: {"GPS1":{"lat":float,"lon":float}, ...}
-    """
-    if not isinstance(gps_raw, dict):
-        return None
-
-    out = {}
-    # 1) Already a nested dict
-    ok_nested = True
-    for i in range(1, 6):
-        k = f"GPS{i}"
-        v = gps_raw.get(k)
-        if not (isinstance(v, dict) and "lat" in v and "lon" in v):
-            ok_nested = False
-            break
-    if ok_nested:
-        # convert them all to float
-        for i in range(1, 6):
-            k = f"GPS{i}"
-            v = gps_raw.get(k)
-            if v is None:
-                continue
-            try:
-                out[k] = {"lat": float(v["lat"]), "lon": float(v["lon"])}
-            except Exception:
-                pass
-        return out if out else None
-
-    # 2) GPS1_enlem / GPS1_boylam
-    any_found = False
-    for i in range(1, 6):
-        ke = f"GPS{i}_enlem"
-        kb = f"GPS{i}_boylam"
-        if ke in gps_raw and kb in gps_raw:
-            try:
-                out[f"GPS{i}"] = {"lat": float(gps_raw[ke]), "lon": float(gps_raw[kb])}
-                any_found = True
-            except Exception:
-                pass
-    if any_found:
-        return out
-
-    # 3) GPS1: [lat,lon]  ya da "lat,lon"
-    any_found = False
-    for i in range(1, 6):
-        k = f"GPS{i}"
-        if k in gps_raw:
-            v = gps_raw[k]
-            try:
-                if isinstance(v, (list, tuple)) and len(v) == 2:
-                    lat, lon = float(v[0]), float(v[1])
-                elif isinstance(v, str) and "," in v:
-                    a, b = v.split(",", 1)
-                    lat, lon = float(a), float(b)
-                else:
-                    continue
-                out[k] = {"lat": lat, "lon": lon}
-                any_found = True
-            except Exception:
-                pass
-    if any_found:
-        return out
-
-    # 4) {"points":[{"name":"GPS1","lat":..,"lon":..}, ...]}
-    pts = gps_raw.get("points")
-    if isinstance(pts, list):
-        for p in pts:
-            try:
-                name = str(p.get("name"))
-                if name.upper().startswith("GPS"):
-                    out[name.upper()] = {"lat": float(p["lat"]), "lon": float(p["lon"])}
-            except Exception:
-                pass
-        if out:
-            return out
-
-    return None
-
-
 # -------------------- Serial Worker (fixed and faster) --------------------
-def _parse_or_recover(line: str):
-    """
-    Parse a received line. Returns (obj_or_None, leftover_prefix).
-
-    Two different things corrupt a line on this link, and they need different answers.
-
-    The radio runs with Mavlink framing OFF, so it treats the serial stream as opaque bytes
-    and cuts wherever its per-frame buffer fills. A packet larger than one frame therefore
-    goes out in pieces - and with three nodes sharing the channel, another node's turn can
-    fall BETWEEN those pieces. Its bytes land inside our JSON:
-
-        {"i":1,"t":"23:05:16","a":16{"id":3,"drone_color":"KIRMIZI"}
-        77,"b":1722,...,"ts":1}
-
-    Note this is not a collision: nobody transmitted at the same time. It is ordinary TDMA
-    doing exactly what it should, on a message it was never told the boundaries of. It is
-    also why commands kept getting through while telemetry did not - at 38-76 B a command
-    never spans two frames, so there is no seam to cut across.
-
-    Both halves are intact, so both are recoverable. The complete object at the END is
-    returned; the incomplete PREFIX is handed back so the caller can glue it to the next
-    line, which carries the rest of the interrupted packet.
-
-    Recovery looks for a packet START, not merely a later '{'. Every packet on this link
-    begins with {"i" (telemetry) or {"id" (drone). A blind search for '{' would happily
-    accept a nested object and hand the UI something that is not a packet at all.
-    """
-    try:
-        return json.loads(line), ""
-    except json.JSONDecodeError:
-        pass
-
-    for marker in ('{"i"', '{"id"'):
-        start = line.find(marker, 1)
-        while start != -1:
-            try:
-                return json.loads(line[start:]), line[:start]
-            except json.JSONDecodeError:
-                start = line.find(marker, start + 1)
-    return None, ""
-
-
 # Wire keys are short to keep a packet inside one radio frame; they are expanded back to
 # the long names here, the moment the line is parsed, so on_packet() and everything below
 # it still reads 'pwm_L', 'position' and friends exactly as before.
@@ -406,34 +274,102 @@ COLOR_EN_TO_TR = {v: k for k, v in COLOR_TR_TO_EN.items()}
 
 
 class PySerialLink:
-    """The RFD over pyserial: for Windows, where gcs_link.SerialLink (termios) does not run."""
+    """
+    The RFD over pyserial: for Windows, where gcs_link.SerialLink (termios) does not run.
+
+    As there: a radio pulled out while in use is opened again when it is back (`lost`).
+    """
 
     name = "rfd"
 
     def __init__(self, port, baud):
-        self.ser = serial.Serial(port, baud, timeout=0, write_timeout=0.5)
-        self.ser.reset_input_buffer()
+        self.port, self.baud = port, baud
         self.limit = int(baud / 10.0 * 0.5)
         self.rx_bytes = self.tx_bytes = self.dropped = 0
+        self.ser, self.lost, self.retry_at = None, "", 0.0
+        self._open()
+
+    def _open(self):
+        self.ser = serial.Serial(self.port, self.baud, timeout=0, write_timeout=0.5)
+        self.ser.reset_input_buffer()
+        self.lost = ""
+
+    def _gone(self, why):
+        if self.ser is not None:
+            self.ser.close()
+            self.ser = None
+        self.lost = str(why)
+        self.retry_at = time.monotonic() + gcs_link.REOPEN_S
+
+    def _ready(self):
+        if self.ser is None and time.monotonic() >= self.retry_at:
+            try:
+                self._open()
+            except (serial.SerialException, OSError) as e:
+                self._gone(e)
+        return self.ser is not None
 
     def send(self, data):
-        if len(data) > self.limit:
+        if not self._ready() or len(data) > self.limit:
             self.dropped += 1
             return
         try:
             self.ser.write(data)
             self.tx_bytes += len(data)
-        except (serial.SerialException, OSError):
+        except serial.SerialTimeoutException:
             self.dropped += 1
+        except (serial.SerialException, OSError) as e:
+            self.dropped += 1
+            self._gone(e)
 
     def read(self):
-        n = self.ser.in_waiting
-        data = self.ser.read(n) if n else b""
+        if not self._ready():
+            return b""
+        try:
+            n = self.ser.in_waiting
+            data = self.ser.read(n) if n else b""
+        except (serial.SerialException, OSError) as e:
+            self._gone(e)
+            return b""
         self.rx_bytes += len(data)
         return data
 
     def close(self):
-        self.ser.close()
+        if self.ser is not None:
+            self.ser.close()
+            self.ser = None
+        self.retry_at = math.inf
+
+
+class PacketLog:
+    """
+    The CSV box: every packet as it arrives, over each link, with the time (2026-12-25).
+
+    A packet that came over both links has two rows (`new` 0 = the later copy), and `q` counts
+    each boat's packets, so what a link lost can be read from the file. `packet` is all of it.
+    The 2026 box opened a file and wrote nothing; this one's box did not even open it.
+    """
+
+    COLUMNS = ("time", "link", "boat", "q", "new", "task", "manual", "lat", "lon", "speed_mps",
+               "heading_deg", "relay", "fps", "aq", "packet")
+    KEYS = ("k", "m", "la", "lo", "v", "h", "r", "f", "aq")
+
+    def __init__(self, folder):
+        os.makedirs(folder, exist_ok=True)
+        self.path = os.path.join(folder, time.strftime("gcs_%Y%m%d_%H%M%S.csv"))
+        self.file = open(self.path, "a", newline="", encoding="utf-8", buffering=1)
+        self.rows = csv.writer(self.file)
+        self.rows.writerow(self.COLUMNS)
+
+    def write(self, link, pkt, new):
+        t = time.time()
+        stamp = time.strftime("%H:%M:%S", time.localtime(t)) + f".{int(t % 1 * 1000):03d}"
+        self.rows.writerow([stamp, link, pkt.get("i", ""), pkt.get("q", ""), int(new),
+                            *(pkt.get(k, "") for k in self.KEYS),
+                            json.dumps(pkt, separators=(",", ":"), ensure_ascii=False)])
+
+    def close(self):
+        self.file.close()
 
 
 class LinkWorker(QThread):
@@ -443,7 +379,8 @@ class LinkWorker(QThread):
     Replaces the 2026 SerialWorker (RoboBoat 2027 step 5b). Every command goes out on every
     link; telemetry arrives on both and only the newest packet of each boat is passed on
     (gcs_link.NewestFilter), with the link that brought it as '_link'. The drone's packets
-    (RFD) pass through as before. A link that cannot be opened is retried every second.
+    (RFD) pass through as before. A link that cannot be opened, or goes away, is retried every
+    second. log_dir: every packet also goes to a CSV file there (PacketLog); None = no file.
     """
 
     packet = Signal(dict)
@@ -451,12 +388,12 @@ class LinkWorker(QThread):
     link = Signal(bool)
     links_state = Signal(dict)        # {"udp": seconds since heard (None = never), "rfd": ...}
 
-    def __init__(self, udp_peers, rfd_port, baud, csv_path=None):
+    def __init__(self, udp_peers, rfd_port, baud, log_dir=None):
         super().__init__()
         self.udp_peers = udp_peers    # [(host, port)] of the boats; [] = no network link
         self.rfd_port = rfd_port      # '' = no radio
         self.baud = baud
-        self.csv_path = csv_path
+        self.log_dir = log_dir
         self._stop = False
         self._tx_queue = []
         self._newest = gcs_link.NewestFilter()
@@ -549,6 +486,13 @@ class LinkWorker(QThread):
         heard_any = False
         state_t = 0.0
         self._links = gcs_link.Links([])
+        lost, log = {}, None
+        if self.log_dir:
+            try:
+                log = PacketLog(self.log_dir)
+                self.status.emit(f"CSV: {log.path}")
+            except OSError as e:
+                self.status.emit(f"NO CSV: {e}")
         while not self._stop:
             now = time.monotonic()
             if len(opened) < len(wanted) and now >= retry_t:
@@ -566,7 +510,10 @@ class LinkWorker(QThread):
                 while self._tx_queue:
                     self._links.send(self._tx_queue.pop(0))
                 for name, obj in self._links.read(now):
-                    if "i" in obj and not self._newest.is_new(obj["i"], obj.get("q"), now):
+                    new = "i" not in obj or self._newest.is_new(obj["i"], obj.get("q"), now)
+                    if log is not None:
+                        log.write(name, obj, new)
+                    if not new:
                         continue          # the same packet over the other link, or older
                     d = self._expand(obj)
                     d["_link"] = name
@@ -576,6 +523,12 @@ class LinkWorker(QThread):
                         self.link.emit(True)
             except Exception as e:  # noqa: B902 (the link thread must keep running)
                 self.status.emit(f"Link error: {e}")
+            for kind, lk in opened.items():
+                why = getattr(lk, "lost", "")
+                if bool(why) != bool(lost.get(kind)):
+                    self.status.emit(f"{kind.upper()} LOST: {why} (retrying every second)"
+                                     if why else f"{kind.upper()} is back")
+                lost[kind] = why
             if now - state_t >= 0.5:
                 state_t = now
                 self.links_state.emit({k: (now - self._links.heard[k]
@@ -583,6 +536,8 @@ class LinkWorker(QThread):
                                        for k in opened})
             time.sleep(0.01)
         self._links.close()
+        if log is not None:
+            log.close()
 
     def stop(self):
         self._stop = True
@@ -1187,11 +1142,6 @@ class MapPanel(QtWidgets.QWidget):
             txt.setPos(center_pt.x() - br.width() / 2, center_pt.y() - r_px - br.height())
             self.ring_group.addToGroup(txt)
 
-    def clear_ghost_trail(self):
-        """Hayalet izi tamamen siler."""
-        self.ghost_path = QtGui.QPainterPath()
-        self.ghost_item.setPath(self.ghost_path)
-
     def start_defining_course(self, course_name):
         """Turn on the corner picking mode."""
         self._course_mode = course_name
@@ -1504,14 +1454,6 @@ class MapPanel(QtWidgets.QWidget):
             self.ruler_bg.setRect(br)
             self.ruler_bg.setPos(self.ruler_text.pos())
 
-    def _ascend_to_label_group(self, item: QtWidgets.QGraphicsItem | None):
-        it = item
-        while it is not None:
-            if isinstance(it, QtWidgets.QGraphicsItemGroup) and it.data(0) == "click_label":
-                return it
-            it = it.parentItem()
-        return None
-
     def _relayout_click_labels(self, *_):
         scale = max(1e-9, self.view.transform().m11())
         ofs_scene = QtCore.QPointF(self._label_offset.x() / scale, self._label_offset.y() / scale)
@@ -1527,87 +1469,6 @@ class MapPanel(QtWidgets.QWidget):
             # work out the line start in the scene again
             start_scene = grp.pos() + QtCore.QPointF(bg_rect.left() / scale, bg_rect.top() / scale)
             line.setLine(QtCore.QLineF(start_scene, scene_pt))
-
-    def _add_click_label(self, scene_pt: QtCore.QPointF, lat: float, lon: float):
-        # --- TEXT ---
-        txt = QtWidgets.QGraphicsTextItem(f"{lat:.6f}, {lon:.6f}")
-        f = txt.font()
-        f.setPointSizeF(8.5)
-        f.setBold(True)
-        txt.setFont(f)
-        txt.setDefaultTextColor(QtGui.QColor("#ffffff"))
-        txt.setAcceptedMouseButtons(Qt.NoButton)
-
-        # --- BACKGROUND ---
-        br = txt.boundingRect()
-        bg_rect = QtCore.QRectF(-4, -2, br.width() + 8, br.height() + 4)
-
-        class _BgRect(QtWidgets.QGraphicsRectItem):
-            def __init__(self, rect, closer):
-                super().__init__(rect)
-                self._closer = closer
-
-            def mousePressEvent(self, e):
-                if e.button() == Qt.LeftButton:
-                    self._closer()
-                else:
-                    super().mousePressEvent(e)
-
-        # --- GROUP (label of fixed pixel size) ---
-        grp = QtWidgets.QGraphicsItemGroup()
-        grp.setOpacity(0.30)
-        grp.setZValue(600)
-        grp.setFlag(QtWidgets.QGraphicsItem.ItemIgnoresTransformations, True)
-
-        bg = _BgRect(bg_rect, closer=lambda: None)
-        bg.setBrush(QtGui.QBrush(QtGui.QColor(0, 0, 0)))
-        bg.setPen(QtGui.QPen(QtGui.QColor(0, 0, 0)))
-
-        grp.addToGroup(bg)
-        grp.addToGroup(txt)
-
-        # --- POSITION: normalise the offset by the scale ---
-        scale = max(1e-9, self.view.transform().m11())
-        ofs_scene = QtCore.QPointF(self._label_offset.x() / scale, self._label_offset.y() / scale)
-        grp.setPos(scene_pt + ofs_scene)
-        self.scene.addItem(grp)
-
-        # --- RED LINE: from the top LEFT corner to the pixel ---
-        start_scene = grp.pos() + QtCore.QPointF(bg_rect.left() / scale, bg_rect.top() / scale)
-        line = self.scene.addLine(QtCore.QLineF(start_scene, scene_pt),
-                                  QtGui.QPen(QtGui.QColor("#ff1744"), KIRMIZI_CIZGI_KALINLIK))
-        line.setZValue(599)
-
-        # --- CLOSING ---
-        def _close():
-            # remove from the scene
-            try:
-                self.scene.removeItem(line)
-            except Exception:
-                pass
-            try:
-                self.scene.removeItem(grp)
-            except Exception:
-                pass
-            # drop from the list
-            self._click_labels[:] = [it for it in self._click_labels if it.get("grp") is not grp]
-
-        bg._closer = _close  # closes at once when the label is clicked
-
-        # --- removed by itself after 10 s ---
-        timer = QtCore.QTimer(self)
-        timer.setSingleShot(True)
-        timer.timeout.connect(_close)
-        timer.start(10_000)  # ms
-
-        # keep it in the list (to lay it out again on zoom)
-        self._click_labels.append({
-            "grp": grp,
-            "bg_rect": QtCore.QRectF(bg_rect),
-            "scene_pt": QtCore.QPointF(scene_pt),
-            "line": line,
-            "timer": timer,
-        })
 
     @QtCore.Slot(QtCore.QPointF, QtCore.QPoint)
     def _on_map_click(self, scene_pt: QtCore.QPointF, global_pos: QtCore.QPoint):
@@ -1823,20 +1684,6 @@ class MapPanel(QtWidgets.QWidget):
             self._targ_line.setVisible(False)
 
     # ---- Public setters ----
-    def set_real_heading(self, hdg_deg: float | None):
-        try:
-            self._real_hdg_deg = float(hdg_deg) if hdg_deg is not None else None
-        except Exception:
-            self._real_hdg_deg = None
-        self._update_heading_items()
-
-    def set_target_heading(self, hdg_deg: float | None):
-        try:
-            self._targ_hdg_deg = float(hdg_deg) if hdg_deg is not None else None
-        except Exception:
-            self._targ_hdg_deg = None
-        self._update_heading_items()
-
     def _prune_and_redraw_trail(self, boat_id):
         """Limit the track to 500 m and draw the map again."""
         trail = self.trail_points_1 if boat_id == 1 else self.trail_points_2
@@ -2114,79 +1961,6 @@ class MapPanel(QtWidgets.QWidget):
             line = QtWidgets.QGraphicsLineItem(p.x(), p.y(), txt_x, txt_y + br.height() / 2)
             line.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 100), 1))
             grp.addToGroup(line)
-
-    def set_waypoints(self, gps_dict: dict):
-        """gps_dict expected format: {"GPS1":{"lat":..,"lon":..}, ...}"""
-        if not isinstance(gps_dict, dict):
-            return
-
-        # Clear the old items
-        try:
-            for item in list(self.wp_group.childItems()):
-                self.scene.removeItem(item)
-            # Make the group again (in some Qt versions a group misbehaves once its childItems are cleared)
-            self.scene.removeItem(self.wp_group)
-        except Exception:
-            pass
-
-        self.wp_group = QtWidgets.QGraphicsItemGroup()
-        self.wp_group.setZValue(15)
-        self.scene.addItem(self.wp_group)
-
-        # Sizes / constants (defaults if missing)
-        r_px = globals().get("WP_RADIUS_PX", 4.0)
-        font_pt = globals().get("WP_FONT_PT", 8.5)
-        keep_px = globals().get("KEEP_PIXEL_SIZE", True)
-
-        # Draw GPS1..GPS5 in order
-        for i in range(1, 6):
-            key = f"GPS{i}"
-            entry = gps_dict.get(key)
-            if not isinstance(entry, dict):
-                continue
-            try:
-                lat = float(entry.get("lat"))
-                lon = float(entry.get("lon"))
-            except Exception:
-                continue
-            if lat is None or lon is None:
-                continue
-
-            p = self._scene_pos_from_latlon(lat, lon)
-            if p is None:
-                continue
-
-            # --- Circle marker ---
-            circ = QtWidgets.QGraphicsEllipseItem(-r_px, -r_px, 2 * r_px, 2 * r_px)
-            circ.setBrush(QtGui.QBrush(QtGui.QColor("#1e88e5")))
-            circ.setPen(QtGui.QPen(QtGui.QColor("#ffffff"), 1.0))
-            circ.setPos(p)
-            circ.setZValue(16)
-            if keep_px:
-                circ.setFlag(QtWidgets.QGraphicsItem.ItemIgnoresTransformations, True)
-            self.wp_group.addToGroup(circ)
-
-            # --- Label ---
-            label = QtWidgets.QGraphicsTextItem(key)
-            # Font and style
-            f = label.font()
-            f.setPointSizeF(font_pt)
-            f.setBold(True)
-            label.setFont(f)
-
-            # Colour: turquoise
-            label.setDefaultTextColor(QtGui.QColor("#90EE90")) #000000 #30d5c8
-
-            # Put the text at the CENTRE OF THE CIRCLE
-            br = label.boundingRect()  # measure after the font is set
-            label.setPos(p - QtCore.QPointF(br.width() / 2.0, br.height() / 2.0))
-
-            label.setZValue(17)
-            if keep_px:
-                label.setFlag(QtWidgets.QGraphicsItem.ItemIgnoresTransformations, True)
-
-            self.wp_group.addToGroup(label)
-
 
 # -------------------- Main Window --------------------
 # -------------------- Main Window --------------------
@@ -3666,11 +3440,6 @@ class MainWindow(QtWidgets.QMainWindow):
                         # 3. Audible warning (optional)
                         QtWidgets.QApplication.beep()
 
-    def _mk_btn(self, t, b, l, r):
-        btn = QtWidgets.QPushButton(t)
-        btn.clicked.connect(lambda: self._send_manual_pwm(b, l, r))
-        return btn
-
     def _tx(self, obj):
         """Put one command line on every link (the senders' output)."""
         if self.worker_1:
@@ -4009,7 +3778,8 @@ class MainWindow(QtWidgets.QMainWindow):
             # --- CONNECTING ---
             port1 = self.cmb_port_1.currentText().strip() if self.chk_rfd.isChecked() else ""
             baud = int(self.cmb_baud.currentText())
-            csv_path = "telemetry_log.csv" if self.chk_csv.isChecked() else None
+            log_dir = (os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+                       if self.chk_csv.isChecked() else None)
             peers = []
             if self.chk_udp.isChecked():
                 sim = self.cmb_net.currentIndex() == 1
@@ -4024,29 +3794,17 @@ class MainWindow(QtWidgets.QMainWindow):
                 return
 
             # One worker, both links
-            self.worker_1 = LinkWorker(peers, port1, baud, csv_path)
+            self.worker_1 = LinkWorker(peers, port1, baud, log_dir)
             self.worker_1.packet.connect(self.on_packet)
             self.worker_1.status.connect(self.on_status)
             self.worker_1.link.connect(self.on_link)
             self.worker_1.links_state.connect(self._on_links_state)
             self.worker_1.start()
 
-            # POLLING
-            # 100 ms (10 Hz) asked the boat for a full telemetry packet faster than a
-            # 57600 baud radio link can carry one, so the serial buffers backed up and
-            # the shared command channel (emergency stop included) got slower and slower.
-            # 500 ms fixed that, but once the packet was trimmed (objects dropped, waypoints
-            # sent only on change, floats rounded) it became the only thing limiting the
-            # display: measured on the 2026-08-12 run the panel refreshed at 2.3 Hz with a
-            # single gap over 2 s in 88 s, i.e. the link was healthy and simply idle between
-            # polls. At ~332 B a packet, 5 Hz is about 29% of a 57600 baud link.
+            # Nothing is asked of the boats: they send on their own clock (broadcast_s). The
+            # timer refreshes the link readout and resends commands still without an ack
             self._polling_timer = QtCore.QTimer(self)
             self._polling_timer.timeout.connect(self._perform_polling)
-            # 300 ms, not 200. Three radios share one channel and SiK's TDMA is built for
-            # two, so every extra boat transmission is another chance to clobber the
-            # drone's - and the drone's packets are the rare ones. Going 5 Hz -> 3.3 Hz
-            # takes the link from ~34% to ~24% occupied even after tripling the drone's
-            # heartbeat, and a 300 ms panel refresh is indistinguishable from 200 ms.
             self._polling_timer.start(300)
 
             self._connected = True
@@ -4319,14 +4077,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.map.courses[n].update({"rows": ui["sp_row"].value(), "cols": ui["sp_col"].value()})
         self.map.render_course_grid(n)
 
-    def _save_courses(self):
-        p, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Save", "courses.json")
-        if p:
-            with open(p, "w") as f:
-                d = {k: {"corners": v["corners"], "rows": v["rows"], "cols": v["cols"]} for k, v in
-                     self.map.courses.items()}
-                json.dump(d, f)
-
     def _save_single_course(self, name):
         """Save only the selected course (A, B or C)."""
         data = self.map.courses.get(name)
@@ -4387,18 +4137,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.on_status(f"Course {name} deleted.")
 
-    def _load_courses(self):
-        p, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Load")
-        if p:
-            with open(p, "r") as f:
-                d = json.load(f)
-                for k, v in d.items():
-                    if k in self.map.courses:
-                        self.map.courses[k].update(v)
-                        self.course_ui[k]["sp_row"].setValue(v["rows"]);
-                        self.course_ui[k]["sp_col"].setValue(v["cols"])
-                        self.map.render_course_grid(k)
-
     @staticmethod
     def _stamp():
         return time.strftime("%H:%M:%S")
@@ -4443,12 +4181,6 @@ class MainWindow(QtWidgets.QMainWindow):
             self.worker_1.stop()
             self.worker_1.wait(1000)
         e.accept()
-
-    def _fmt_float(self, v):
-        try:
-            return f"{float(v):.1f}"
-        except:
-            return "-"
 
 
 def main():

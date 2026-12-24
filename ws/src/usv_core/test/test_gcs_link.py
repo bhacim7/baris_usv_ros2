@@ -8,6 +8,8 @@ import json
 import math
 import os
 import pty
+import subprocess
+import sys
 import tty
 
 import pytest
@@ -196,6 +198,48 @@ def test_serial_link_over_a_pseudo_terminal():
     links.close()
     os.close(master)
     os.close(slave)
+
+
+def test_a_radio_that_goes_away_is_opened_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(gcs_link, 'REOPEN_S', 0.0)
+    port = tmp_path / 'radio'                        # as /dev/serial/by-id: the same name
+    link = gcs_link.SerialLink(str(port), must_open=False)      # not plugged in yet
+    assert link.lost and link.read() == b''
+    link.send(b'{}\n')
+    assert link.dropped == 1
+
+    def plug_in():
+        master, slave = pty.openpty()
+        tty.setraw(slave)
+        if port.is_symlink():
+            port.unlink()
+        port.symlink_to(os.ttyname(slave))
+        return master, slave
+    for _ in range(2):                               # plugged in, pulled out, and again
+        master, slave = plug_in()
+        assert link.read() == b'' and link.lost == ''
+        os.write(master, b'{"i":2}\n')
+        assert link.read() == b'{"i":2}\n'
+        os.close(slave)
+        os.close(master)
+        link.send(b'{}\n')
+        assert link.lost and link.fd is None
+    link.close()
+    plug_in()
+    assert link.read() == b'' and link.fd is None    # closed is closed
+    with pytest.raises(OSError):
+        gcs_link.SerialLink(str(tmp_path / 'nothing'))
+    with pytest.raises(ValueError, match='baud'):
+        gcs_link.SerialLink(str(port), 12345)
+
+
+def test_windows_has_no_termios():
+    """Check that the GCS can import the link there (2026-12-25: it could not)."""
+    code = ('import sys; sys.modules["termios"] = sys.modules["fcntl"] = None; '
+            'from usv_core import gcs_link; assert gcs_link.termios is None; '
+            'gcs_link.UdpLink(0, [], host="127.0.0.1").close()')
+    subprocess.run([sys.executable, '-c', code], check=True,
+                   env={**os.environ, 'PYTHONPATH': os.pathsep.join(sys.path)})
 
 
 def test_a_second_program_cannot_take_the_same_link():

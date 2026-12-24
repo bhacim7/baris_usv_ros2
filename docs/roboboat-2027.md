@@ -306,10 +306,8 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
   - Tekneler arası mesajlar (IVC) da bu ağdan geçebilir.
 - RFD teknede **Jetson'a** bağlı (Barış): teknedeki bağlantı düğümü RFD'yi seri porttan,
   Ubiquiti'yi ağdan dinler.
-- GCS yazılımı: 2026'nın `GCSv1000.py`'si (PySide6). Bugün tek seri port (RFD, 57600), JSON
-  satırları, sıra numaralı güvenilir komut kanalı (`cq` / `aq`). İçinde iki tekne için yer
-  kısmen var (IDA 1 / IDA 2 görev tabloları, iz, tekne kimliği `i`), ama ekranda yalnız
-  IDA 1 paneli var.
+- GCS yazılımı: 2026'nın `GCSv1000.py`'sinden `gcs/gcs.py` (Adım 5b): iki tekne paneli, iki hat,
+  RoboCommand; sıra numaralı komut kanalı (`cq` / `aq`) aynı.
 
 ---
 
@@ -332,10 +330,11 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 
 **Zaman çizelgesi:** teslimler (Proof of Readiness videosu) Ocak 2027 → yarışma 18 Şubat 2027.
 
-### Güncel durum (23 Aralık 2026)
+### Güncel durum (25 Aralık 2026)
 
 **Şu anki iş: Faz 7, gerçek tekne (23 Aralık'ta başladı).** Plan ve durum aşağıda, "Faz 7: AGX
-Thor". Simülasyon tarafında son durum:
+Thor": Thor'da bütün tekne karada çalıştı, üç radyo tek ağda. Sırada radyolardan kendi mesajlarımız,
+dışarıda GPS / pusula / harita, dümen servoları. Simülasyon tarafında son durum:
 
 Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili adımda:
 - **Görev yöneticisi** (`usv_core/mission.py`, Adım 6): plan `task1, marina, task2`
@@ -380,10 +379,10 @@ iskeleye 0,09 m'ye kadar geliyor; değmesi sorun değil (Barış). Ayrıntı Bek
   bir görevin son bacağında gelirse (şimdi görev bırakılıp sonra baştan yapılıyor), Task 2'nin hedef
   rengi / tur yönü / çıkışı, çadırda RTK.
 - GPS: simülasyonun kayması ±2,5 m, dakikada 2 m'ye kadar; gerçek alıcı ölçülmedi
-  (`open-items.md` 4f). Evde iki teknenin gövde merkezleri 3,3 m'ye kadar yaklaşabiliyor (plan 5 m).
+  (`baris-yapacaklar.md` §1). Evde iki teknenin gövde merkezleri 3,3 m'ye kadar yaklaşabiliyor (plan 5 m).
 - Simülasyonda kameralar öbür tekneyi görmüyor (yalnız telsizle biliniyor); ZED taklidi uzak
   kırmızıyı bazen yakın ölçüyor (hayalet kırmızı).
-- Hiçbiri teknede denenmedi: Faz 7. Adım 7 (taret), Adım 8 (iki ZED) donanımı bekliyor; su/top
+- Görevlerin hiçbiri suda denenmedi: Faz 7. Adım 7 (taret), Adım 8 (iki ZED) donanımı bekliyor; su/top
   isteyen seviyeler (Task 3 Advanced/Disruptive, Task 4) Adım 7'den sonra; pinger hidrofon
   kararından sonra.
 
@@ -775,7 +774,7 @@ GPS kayması 1 sigma, 40 s; Core):
 
 Advanced ve Disruptive (84'er koşu, 0,5 m) bitiyor; sayılan yanlış 3 ve 7, temas 3 ve 5 (9e).
 Gazebo %68 hızda çalıştığı, kayma duvar saatiyle yürüdüğü için oradaki kayma ayrıca ~1,5 kat
-hızlı. Gerçek GPS'in kayması ölçülmedi (open-items 4f).
+hızlı. Gerçek GPS'in kayması ölçülmedi (`baris-yapacaklar.md` §1).
 
 **9d yazıldı (1 Aralık): `ws/tools/safe_passage_report.py`.** Kayıttan, Gazebo'nun gerçek
 konumuyla: turlar, turlar arasındaki her geçiş (doğru/yanlış), gövdenin şamandıralara en yakın
@@ -2037,7 +2036,7 @@ hatasıyla 0,43–0,77 m arasında oynadığı için duruş 0,09–0,43 m; 0,34 
 ### Faz 7: AGX Thor (23 Aralık'ta başladı)
 **Thor'da olan:** L4T 38.4 (JetPack 7.1), Ubuntu 24.04.3, CUDA 13.0, TensorRT 10.13.3.9, Docker
 29.4.1, ana makinede ZED SDK 5.2.3, 837 GB boş. Kullanıcı `arge`, VS Code SSH ile. ZED, Orange Cube
-ve GPS henüz bağlı değil.
+ve GPS 23 Aralık'ta bağlandı.
 
 **Kararlar:**
 - **JetPack 7.1'de kalınıyor:** ZED SDK 5.6 destekliyor, çalışan sistem yarışma öncesi bozulmuyor.
@@ -2099,12 +2098,30 @@ Modelin sınıf listesi 24, `classes.py` 27: liste `perception.yaml`'de.
 Sapma ayarı (`magnetic_declination_deg`, İstanbul +6, Sarasota -6) sahada değiştirilir. Simülasyon yavaş aktığı için ağ
 gecikmesi gerçekte olacağından küçük görünür; gerçek teknede bu ağ zaten yok.
 
+**24 Aralık gecesi: radyolar (Barış, Windows'ta).** Üç RFD900x V2 multipoint 3.00MP yazılımıyla tek ağda:
+2 = GCS (ana), 7 = Azure, 6 = Marine; hava 125, seri 115200, 922–928 MHz, 20 dBm. Yakında, 30 ve 40 m'de
+ikisi de ağda kaldı; alım hatası kabaca %4–9, tekneler kapalıyken de gürültü yüksek (büyük olasılıkla
+baz istasyonları). Tablo ve kurallar `tekne-bilgisayari-kurulumu.md` §4.1.
+
+**25 Aralık: depo baştan sona gözden geçirildi.** Bulunan ve düzeltilen:
+1. Teknede radyonun USB'si bir kez çıkarsa `telemetry_bridge` onu bir daha açmıyordu; artık saniyede bir
+   deniyor (GCS'de de). Ubiquiti yokken bu, teknenin acil durdurmayı da duymaması demekti.
+2. GCS Windows'ta hiç açılmıyordu (`termios`); düzeltildi, gerçek Windows'ta denenmedi.
+3. GCS'nin CSV kutusu hiçbir şey yazmıyordu (2026'da da yalnız başlık yazıyordu); artık gelen her paket,
+   hattı ve saatiyle `gcs/logs/`'a yazılıyor.
+4. Simülasyon kayıtlarında hakem istekleri ve günlük yoktu; eklendi, `bag_log.py` okuyor.
+5. `radio_test.py`: üç radyo tek bilgisayarda, gerçek mesajlarla kayıp ve gecikme (taklit radyolarla
+   denendi, gerçekleriyle daha değil). Radyonun havadaki paketi en çok 380 bayt; telemetrimiz ~290,
+   koşunun sonunda ~410 olabiliyor ve o zaman ikiye bölünüyor. Kısaltmak gerekip gerekmediğini bu ölçüm
+   söyleyecek.
+6. `gcs.py`'den kullanılmayan 12 fonksiyon çıkarıldı; `open-items.md` `baris-yapacaklar.md`'de birleşti.
+
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).
 - Teknenin kamerasının öbür tekneyi görmesi (iki tekne birbirini engel olarak görmeli).
 - 3D LiDAR (Azure), hidrofon.
 - 2027 el kitabı ve RoboCommand 2027.
-- 2027 veri seti ve YOLO modeli (Barış ve takım).
+- 2027 veri setinin devamı: suda çekilecek görüntüler (Barış ve takım).
 
 ### Mission Readiness (takım işi, kod dışı)
 - 6 sayfalık TDR, site, "Engineering in Action", poster, mülakat, sistem değerlendirmesi.

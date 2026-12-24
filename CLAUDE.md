@@ -7,28 +7,29 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 
 ## Önce oku
 - Bu dosyanın "Durum" ve "Çalışma şekli" bölümleri.
-- `docs/roboboat-2027.md`: güncel iş. §8 başındaki **"Güncel durum (23 Aralık)"** özeti, sonra
+- `docs/roboboat-2027.md`: güncel iş. §8 başındaki **"Güncel durum"** özeti, sonra
   adım adım kararlar, koşular ve bulgular (Adım 1–13); §9 el kitabı soruları.
-- `docs/baris-yapacaklar.md`: Barış'tan beklenenler (veri seti adları, ölçümler, donanım,
-  el kitabı soruları).
-- `docs/tekne-bilgisayari-kurulumu.md`: Thor'un kurulumu baştan sona, teknede bulunanlar, AGX
-  Orin'de (Marine) izlenecek yol.
+- `docs/baris-yapacaklar.md`: Barış'tan beklenenlerin tek listesi (sıradaki işler, readiness öncesi,
+  takvim, donanım, veri seti, el kitabı soruları).
+- `docs/tekne-bilgisayari-kurulumu.md`: Thor'un kurulumu baştan sona, teknede bulunanlar, radyolar,
+  AGX Orin'de (Marine) izlenecek yol.
 - `docs/daily-startup.md`: günlük komutlar (ana makine / container), iki tekneli koşu, raporlar.
 - `docs/ARCHITECTURE.md` (İngilizce): mimari, konular, servisler, kararlar.
-- `docs/sistem-raporu.md`: kodun haritası ve veri akışı (§10: Kasım–Aralık'ta eklenenler).
-- `docs/open-items.md`: 2026 döneminin bekleyenleri (teknede ölçülecekler hâlâ geçerli).
+- `docs/sistem-raporu.md`: kodun haritası ve veri akışı (§9 gerçek tekne, §10 RoboBoat 2027).
 
-## Durum (24 Aralık 2026)
-- **Thor'un ilk günü bitti (23 Aralık):** Azure'da container, YOLO (28–30 fps), ZED, Orange Cube
-  (`fc_bridge`), röle ve dört motor (tek tek, pervanesiz) çalıştı. Sıradaki: dümen servoları ve
-  dışarıda GPS / pusula / harita testi (Barış), radyolar (RFD) Thor'da, sonra AGX Orin. Bütün
-  tekne + kayıt (`boat.launch.py`, `daily-startup.md` §16.1) 24 Aralık'ta Thor'da çalıştı. Ayrıntı `docs/tekne-bilgisayari-kurulumu.md`.
-- **Şu anki iş: Faz 7, gerçek tekne** (23 Aralık'ta başladı). Plan, kararlar ve
-  sıra `docs/roboboat-2027.md` "Faz 7: AGX Thor" (`docker/Dockerfile.boat`, `fc_bridge`,
-  `perception` (ZED + YOLO), `boat.launch.py`, iskele testleri, Proof of Readiness videosu Ocak
-  2027). Hedefler `docs/roboboat-2027.md` §8 "Karar (Barış, 14 Kasım)" ve ARCHITECTURE §15.
+## Durum (25 Aralık 2026)
+- **Şu anki iş: Faz 7, gerçek tekne** (`docs/roboboat-2027.md` "Faz 7: AGX Thor"; hedefler §8 "Karar
+  (Barış, 14 Kasım)" ve ARCHITECTURE §15). Azure'da (Thor) container, YOLO (28–30 fps), ZED, Orange Cube,
+  röle, dört motor (pervanesiz) ve bütün tekne + kayıt (`boat.launch.py`, `daily-startup.md` §16.1)
+  karada çalıştı (23–24 Aralık).
+- **Radyolar (24 Aralık):** üç RFD900x multipoint ağda; 2 = GCS (ana radyo), 7 = Azure, 6 = Marine
+  (`tekne-bilgisayari-kurulumu.md` §4.1). Kendi mesajlarımız henüz gönderilmedi: önce bu bilgisayarda
+  `ws/tools/radio_test.py` (`daily-startup.md` §6.8), sonra Thor'da.
+- **Sıradaki (Barış):** dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı, sonra
+  AGX Orin. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
+  Liste `docs/baris-yapacaklar.md`.
 - Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşu `thorough_s6`,
-  23 Aralık: temas yok; marinaya değmek sorun değil, Barış'ın kararı). Ayrıntılı özet `docs/roboboat-2027.md` §8 başında.
+  23 Aralık: temas yok; marinaya değmek sorun değil, Barış'ın kararı).
 - TEKNOFEST kodu donmuş (`teknofest_*`); altın testler koruyor, dokunma. Readiness koşusu
   (`mission:=readiness`) yalnız Primer s. 11'deki iki kapı: gir, geç, dur (23 Aralık).
 - Adımlar ve commit'ler (kısaca): 1 isim alanları `bb16137`; 2 tekne profilleri `4cf5496`;
@@ -62,7 +63,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   var?" diye sorunca o listeyi özetle.
 - Bir adım ya da koşu incelemesi bitince `docs/roboboat-2027.md`'ye (ilgili adımın altına) ve
   gerekirse buradaki "Durum"a yaz.
-- Kullanıcının e-postası gizli; çıktıyı dosyaya yönlendiren (`>`) komut verme.
+- Kullanıcının e-postası gizli; çıktıyı dosyaya yönlendiren (`>`) komut verme. Depo **herkese açık**:
+  takım üyelerinin adları, e-postalar, radyo şifresi yazılmaz.
 
 ## Ana makinede Claude'un yapabildikleri
 - `~/usv_ros2` içindeki dosyaları okuyup düzenlemek; salt okuma komutları.
@@ -78,14 +80,15 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 - Kayıt analizi (`ws/bags`, ROS'suz): `ws/tools/*_report.py` (`fleet_report`,
   `safe_passage_report`, `marina_report`, `rally_report`), `ws/tools/dev/replay.py`,
   `passage_replay.py` (Task 1), **`task_replay.py`** (marina, Task 2, marina kare renkleri;
-  kullanım dosyanın başında), `bag_read.py` (konuları elle okumak). Kayıtlarda log yok: görevin
-  ne düşündüğü yeniden oynatmayla görülür.
+  kullanım dosyanın başında), `bag_read.py` (konuları elle okumak), `ws/tools/bag_log.py` (düğümlerin
+  günlüğü: tekne kayıtlarında ve 25 Aralık'tan sonraki simülasyon kayıtlarında var; eskilerde
+  görevin ne düşündüğü yeniden oynatmayla görülür).
 - GCS testleri `~/gcs-venv/bin/python -m pytest gcs/test`; GCS'yi pencere açmadan
   `QT_QPA_PLATFORM=offscreen` ile denemek mümkün, ama GUI'yi Barış kullanır.
 
 ## Kısa teknik notlar
 - Kod `ws/src`: `usv_core` (saf mantık, ROS'suz, testli), `usv_nodes` (`navigator`,
-  `heading_source`, `mapper`, `telemetry_bridge`), `usv_sim` (Gazebo, sahte algılama, parkurlar,
+  `heading_source`, `mapper`, `telemetry_bridge`; yalnız teknede `perception`, `fc_bridge`), `usv_sim` (Gazebo, sahte algılama, parkurlar,
   `sim.launch.py`), `usv_interfaces` (mesajlar), `usv_gz_plugins` (gövde kaldırma kuvveti).
   GCS `gcs/` (ROS'suz, PySide6), RoboCommand `gcs/robocommand/`.
 - Konu adları göreli; isim alanı teknenin adı (`/azure/...`, `/marine/...`). Parametre

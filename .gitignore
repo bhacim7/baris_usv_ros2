@@ -4,6 +4,7 @@ ws/log/
 ws/bags/
 ws/videos/
 ws/datasets/
+gcs/logs/
 __pycache__/
 *.pyc
 .vscode/

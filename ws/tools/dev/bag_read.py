@@ -17,6 +17,7 @@ one (/usv/fix), see ../bag_topics.py.
   yaw(data)               sensor_msgs/Imu orientation as the yaw (rad, counter-clockwise from
                           east: /usv/sim/imu is the true one)
   detections(data)        (frame time, [dict]) as usv_nodes.navigator_io.detections_to_dicts
+  log(path)               [(time, level, node, text)]: the nodes' log (../bag_log.py)
   landmarks(data)         ((origin lat, lon), [dict]) as navigator_io.landmark_to_dict
 """
 
@@ -42,11 +43,10 @@ def _string(buf, off):
     return buf[off + 4:off + 4 + n].decode('utf-8', 'replace'), off + 4 + n
 
 
-def read(path, topics, boat=None):
-    """Return [(log time in s, /usv/ topic, CDR bytes)] of the given topics, by time."""
+def _messages(path, wanted):
+    """Return {channel: topic} and [(log time in s, topic, bytes)] of topics wanted(name)."""
     with open(path, 'rb') as f:
         buf = f.read()
-    relative = {t[len(bag_topics.PREFIX):] for t in topics}
     channels, out = {}, []
 
     def handle(op, off, length):
@@ -55,7 +55,7 @@ def read(path, topics, boat=None):
         elif op == 0x05:                                  # Message
             cid, _, log_time, _ = struct.unpack_from('<HIQQ', buf, off)
             name = channels.get(cid, '')
-            if name.lstrip('/').partition('/')[2] in relative:
+            if wanted(name):
                 out.append((log_time * 1e-9, name, buf[off + 22:off + length]))
     for op, off, length in _records(buf, 8, len(buf)):
         if op == 0x06:                                    # Chunk
@@ -67,10 +67,30 @@ def read(path, topics, boat=None):
                 handle(*record)
         else:
             handle(op, off, length)
+    return channels, out
+
+
+def read(path, topics, boat=None):
+    """Return [(log time in s, /usv/ topic, CDR bytes)] of the given topics, by time."""
+    relative = {t[len(bag_topics.PREFIX):] for t in topics}
+    channels, out = _messages(
+        path, lambda name: name.lstrip('/').partition('/')[2] in relative)
     topic_of = bag_topics.names(set(channels.values()), topics, boat)
     out = [(t, topic_of[name], data) for t, name, data in out if name in topic_of]
     out.sort(key=lambda m: m[0])
     return out
+
+
+def log(path):
+    """Return [(time in s, level, node, text)] of what the nodes logged (/rosout)."""
+    out = []
+    for _, _, data in _messages(path, lambda name: name == '/rosout')[1]:
+        c = _Cdr(data)
+        out.append((c.time(), LEVELS.get(c.u8(), '?'), c.string(), c.string()))
+    return sorted(out)
+
+
+LEVELS = {10: 'DEBUG', 20: 'INFO', 30: 'WARN', 40: 'ERROR', 50: 'FATAL'}
 
 
 class _Cdr:

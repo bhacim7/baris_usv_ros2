@@ -518,8 +518,11 @@ class UdpLink:
         self.sock.close()
 
 
-BAUDS = {9600: termios.B9600, 19200: termios.B19200, 38400: termios.B38400,
-         57600: termios.B57600, 115200: termios.B115200}
+# Windows has no termios: the GCS there imports this file and uses pyserial for the radio
+BAUDS = {} if termios is None else {
+    9600: termios.B9600, 19200: termios.B19200, 38400: termios.B38400,
+    57600: termios.B57600, 115200: termios.B115200}
+REOPEN_S = 1.0                    # a radio that has gone is looked for this often
 
 
 class SerialLink:
@@ -528,67 +531,108 @@ class SerialLink:
 
     A line larger than what the port clears in budget_s is not started (2026: a write cut
     by the timeout left half a line that poisoned the next packet too). Linux/macOS only
-    (termios); on Windows the GCS would use pyserial for this one class.
+    (termios); on Windows the GCS uses pyserial for this one class.
+
+    A port that goes away while in use (the USB plug, a power dip) is opened again as soon as
+    it is back, whoever holds the link does nothing: `lost` says why it is gone, '' = open.
+    must_open=False: a port that is not there yet is waited for in the same way.
     """
 
     name = 'rfd'
 
-    def __init__(self, path, baud=57600, budget_s=0.5):
+    def __init__(self, path, baud=115200, budget_s=0.5, must_open=True):
         if termios is None:
             raise OSError('SerialLink needs termios (Linux/macOS); use pyserial on Windows')
         self.path = path
         self.baud = int(baud)
+        if self.baud not in BAUDS:
+            raise ValueError(f'{path}: {baud} baud; one of {sorted(BAUDS)}')
         self.limit = int(self.baud / 10.0 * budget_s)
-        self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        self.rx_bytes = self.tx_bytes = 0
+        self.dropped = 0
+        self.fd, self.lost, self.retry_at = None, '', 0.0
+        try:
+            self._open()
+        except OSError as e:
+            if must_open:
+                raise
+            self._gone(e)
+
+    def _open(self):
+        fd = os.open(self.path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         # One reader per radio: a second program reading the port would take half the bytes
         try:
-            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as e:
-            os.close(self.fd)
-            raise OSError(f'{path} is in use by another program (telemetry_bridge or GCS '
+            os.close(fd)
+            raise OSError(f'{self.path} is in use by another program (telemetry_bridge or GCS '
                           'already running?)') from e
         try:
-            attrs = termios.tcgetattr(self.fd)
+            attrs = termios.tcgetattr(fd)
             attrs[0] = 0                                    # iflag: raw
             attrs[1] = 0                                    # oflag
             attrs[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
             attrs[3] = 0                                    # lflag: no echo, no canon
-            speed = BAUDS.get(self.baud, termios.B57600)
-            attrs[4] = attrs[5] = speed
-            termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
-            termios.tcflush(self.fd, termios.TCIFLUSH)      # what piled up unread is old
+            attrs[4] = attrs[5] = BAUDS[self.baud]
+            # Nothing to read is an error (EAGAIN); reading nothing is a port that has gone
+            attrs[6][termios.VMIN], attrs[6][termios.VTIME] = 1, 0
+            termios.tcsetattr(fd, termios.TCSANOW, attrs)
+            termios.tcflush(fd, termios.TCIFLUSH)           # what piled up unread is old
         except termios.error:
             pass                      # not a tty (a test pipe): bytes still flow
-        self.rx_bytes = self.tx_bytes = 0
-        self.dropped = 0
+        self.fd, self.lost = fd, ''
+
+    def _gone(self, why):
+        if self.fd is not None:
+            os.close(self.fd)         # else the port comes back under another name
+            self.fd = None
+        self.lost = str(why)
+        self.retry_at = time.monotonic() + REOPEN_S
+
+    def _ready(self):
+        """Return whether the port is open, trying to open one that had gone."""
+        if self.fd is None and time.monotonic() >= self.retry_at:
+            try:
+                self._open()
+            except OSError as e:
+                self._gone(e)
+        return self.fd is not None
 
     def send(self, data):
-        if len(data) > self.limit:
+        if not self._ready() or len(data) > self.limit:
             self.dropped += 1
             return
         try:
             os.write(self.fd, data)
             self.tx_bytes += len(data)
-        except (BlockingIOError, OSError):
+        except BlockingIOError:
             self.dropped += 1
+        except OSError as e:
+            self.dropped += 1
+            self._gone(e)
 
     def read(self):
         chunks = []
-        while True:
+        while self._ready():
             try:
                 data = os.read(self.fd, 4096)
             except (BlockingIOError, InterruptedError):
                 break
-            except OSError:
+            except OSError as e:
+                self._gone(e)
                 break
             if not data:
+                self._gone('the port has gone')
                 break
             chunks.append(data)
             self.rx_bytes += len(data)
         return b''.join(chunks)
 
     def close(self):
-        os.close(self.fd)
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+        self.retry_at = math.inf      # closed for good
 
 
 class Links:

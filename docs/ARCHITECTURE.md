@@ -1,8 +1,8 @@
 # USV ROS 2 Architecture
 
 Status: **approved** (2026-10-22). Section 7 shows the first interfaces; section 7a what was
-added for RoboBoat 2027. Progress is tracked in section 15 (last update 2026-12-21: the RoboBoat
-2027 work in simulation, next phase 7 on the AGX Thor); the 2027 steps in detail, in Turkish, in
+added for RoboBoat 2027. Progress is tracked in section 15 (last update 2026-12-25: phase 7, the
+whole boat runs on the AGX Thor on land); the 2027 steps in detail, in Turkish, in
 `roboboat-2027.md` section 8; open requests in `baris-yapacaklar.md`.
 
 ## 1. Purpose and scope
@@ -44,11 +44,10 @@ These are not cleaned up during the port, because the gains were tuned against t
 | Package | Build type | Content |
 |---|---|---|
 | `usv_interfaces` | ament_cmake | Custom messages and services |
-| `usv_core` | ament_python | ROS-free library. Shared: `navigation`, `planner` (A*, Pure Pursuit), `costmap` (the planner's grid), `mixer`, `heading`, `detection`, `classes`, `nav_config`, `commands`, `safety`, `relay`, `nav_base`; TEKNOFEST only (prefix `teknofest_`, renamed 2026-11-01): `teknofest_navigator`, `teknofest_mission`, `teknofest_task3`, `teknofest_object_memory`, `teknofest_guidance`, `teknofest_costmap`; RoboBoat only (prefix `roboboat_`, plus `world_map`): `roboboat_run`, `roboboat_navigator`, `roboboat_course`, `roboboat_drive`, `roboboat_tasks`, `roboboat_avoid`, `world_map`; RoboBoat 2027 (since 2026-11-06): `mission` (mission manager), `mission_tasks` (rally, hold, home), `allocation` (which boat, badges), `boat` (profiles), `gcs_link` (two-link GCS protocol), `safe_passage`, `safe_passage_task`, `side_path` (Task 1), `marina_model`, `marina_task` (Task 3), `sprint_task` (Task 2). Files are split by job, not mirrored between the profiles. Unit and golden tests |
-| `usv_nodes` | ament_python | `navigator`, `heading_source`, `mapper`, `telemetry_bridge`, `perception`, `fc_bridge`; `launch/boat.launch.py` (the boat's computer) |
+| `usv_core` | ament_python | ROS-free library. Shared: `navigation`, `planner` (A*, Pure Pursuit), `costmap` (the planner's grid), `mixer`, `heading`, `detection`, `classes`, `nav_config`, `commands`, `safety`, `relay`, `nav_base`; TEKNOFEST only (prefix `teknofest_`, renamed 2026-11-01): `teknofest_navigator`, `teknofest_mission`, `teknofest_task3`, `teknofest_object_memory`, `teknofest_guidance`, `teknofest_costmap`; RoboBoat only (prefix `roboboat_`, plus `world_map`): `roboboat_run`, `roboboat_navigator`, `roboboat_course`, `roboboat_drive`, `roboboat_tasks`, `roboboat_avoid`, `world_map`; RoboBoat 2027 (since 2026-11-06): `mission` (mission manager), `mission_tasks` (rally, hold, home), `allocation` (which boat, badges), `boat` (profiles), `gcs_link` (two-link GCS protocol), `safe_passage`, `safe_passage_task`, `side_path` (Task 1), `marina_model`, `marina_task` (Task 3), `sprint_task`, `field_places` (Task 2); the boat's hardware (since 2026-12-23): `fc` (what to write to the Orange Cube), `yolo` (boxes from the model's output), `zed_axes`, `recording`. Files are split by job, not mirrored between the profiles. Unit and golden tests |
+| `usv_nodes` | ament_python | `navigator`, `heading_source`, `mapper`, `telemetry_bridge`, and on the boat only `perception` and `fc_bridge`; `launch/boat.launch.py` (the boat's computer); `boat_nodes.py`, the one list of the boat's nodes that both launch files use; `config/` with one YAML per node and `config/boats/` |
 | `usv_sim` | ament_python | `sim_bridge`, `fake_perception`, `survey_drive`, course files (`courses/*.yaml`) and world generator, boat model, `sim.launch.py` |
 | `usv_gz_plugins` | ament_cmake | Gazebo systems (C++): `HullBuoyancy`, buoyancy from the hull mesh. Simulation only; skipped where VRX is absent |
-| `usv_bringup` | ament_python | Boat launch files and per-node YAML parameters (replaces `config.py`). Not created yet: until phase 7 the YAML files live in each package's `config/` and the launch in `usv_sim` |
 | `usv_learn` | ament_python | Tutorial package, not part of the system |
 | `gcs/` (not a ROS package) | plain Python + PySide6 | The ground station (two boat panels, Ubiquiti + RFD) and `gcs/robocommand/` (RoboCommand 2026 protocol, fake server); runs on the GCS computer |
 
@@ -283,9 +282,10 @@ services and the 25 Hz timer.
 | `navigator` stalls or dies | `fc_bridge` neutralises after 0.5 s without `ThrusterPwm`; launch `respawn` restarts a dead node |
 | Node receives SIGTERM | Catches `ExternalShutdownException`; `navigator` publishes neutral before exiting |
 | Manual mode / mission not started | Mission state does not advance; motors neutral (legacy behaviour) |
-| GPS or heading silent (2026-12-22) | No usable fix for `fix_max_age_s` (2 s) or no heading for `heading_max_age_s` (1 s): the navigator pauses the mission as MANUAL does (neutral, task kept) and goes on by itself when it is back. `/usv/sensor_fault` names the sensor; the GCS shows it under SENSORS. `heading_source` publishes nothing when its source is silent for 1 s; the mapper takes nothing in meanwhile. Holds for every rule book, readiness included. `fc_bridge` (phase 7) must publish `/usv/fix` only for a **new** `GPS_RAW_INT` with its fix type in `status`, never repeat the last one, or this check is blind |
+| GPS or heading silent (2026-12-22) | No usable fix for `fix_max_age_s` (2 s) or no heading for `heading_max_age_s` (1 s): the navigator pauses the mission as MANUAL does (neutral, task kept) and goes on by itself when it is back. `/usv/sensor_fault` names the sensor; the GCS shows it under SENSORS. `heading_source` publishes nothing when its source is silent for 1 s; the mapper takes nothing in meanwhile. Holds for every rule book, readiness included. `fc_bridge` publishes `/usv/fix` only for a **new** `GPS_RAW_INT`, with its fix type in `status`: repeating the last one would blind this check |
 | `mapper` dies and is restarted | It maps from a new origin; the navigator puts that map into the frame of its first origin (`usv_core.world_map.MapFrame`), so home and the places found stay. Landmarks seen before are gone until seen again |
 | Command lost, cut or unanswered | An unreadable packet is left out, not acked. The GCS sends an emergency stop at once, past waiting commands (those are dropped and logged), and resends it for a minute |
+| The radio's USB plug comes out or its power dips (2026-12-25) | `gcs_link.SerialLink` opens the port again every second until it is back, on the boat and in the GCS; both say so in their log. Before, the boat never opened it again |
 
 Open: detecting a node that is alive but stuck (legacy heartbeat watchdog). Not covered by
 `respawn`; to be designed.
@@ -363,22 +363,32 @@ Gazebo topics (`gz.msgs.Double`):
 | The boat's run: every topic and the nodes' log (`/ws/bags/<name>`) | `ros2 bag record` from `boat.launch.py`, always with the whole boat; topics in `usv_core/recording.py` |
 | The boat's film: both lenses and the ZED's sensors (`/ws/videos/<name>.svo2`) | `perception` (`svo_file`); mp4 or pictures with `ws/tools/svo_export.py` |
 | Vehicle telemetry CSV, costmap record (TEKNOFEST) | not written |
+| What the GCS heard: every packet, its link and time (`gcs/logs/gcs_<date>_<time>.csv`) | the GCS, with its CSV box ticked |
+| The nodes' log of a recorded run | in the bag (`/rosout`); read with `ws/tools/bag_log.py` |
 | Full run for replay and analysis | `ros2 bag record` (simulation: `sim.launch.py record:=<name>`; reports `ws/tools/run_report.py`, `ws/tools/map_report.py`) |
 | World map (JSON, every landmark) | `mapper`, on shutdown |
 
 ## 12. Parameters
 
-`config.py` becomes one YAML file per node in `usv_bringup/config/`. Values are copied
+`config.py` became one YAML file per node, in `usv_nodes/config/` (the boat's nodes) and
+`usv_sim/config/` (the stand-ins); a separate `usv_bringup` package turned out not to be needed.
+What differs between the two boats is in `usv_nodes/config/boats/<boat>.yaml`. Values are copied
 unchanged from commit `5df3f5b`, including their comments. Waypoints change at runtime
 only through `/usv/set_waypoint`; the live set is published on `/usv/mission/waypoints`,
 so every node sees the same values (the legacy `spawn` copy problem disappears).
 
 ## 13. Communication
 
-- RFD900x link and JSON protocol unchanged (short keys, sequence `q`, ack `aq`, waypoint
-  mini packets, 0.3 s broadcast).
-- Wi-Fi is allowed at RoboBoat. A network GCS or remote ROS 2 tools are possible later;
-  heavy topics stay on the boat.
+- The 2026 JSON protocol (short keys, sequence `q`, ack `aq`, waypoint mini packets, 0.3 s
+  broadcast) over two links at once: Ubiquiti (UDP) and RFD900x (`usv_core/gcs_link.py`).
+- The radios run RFDesign's **multipoint** firmware since 2026-12-24 (3.00MP, 125 kbit/s in the
+  air, 115200 baud on the wire): each radio has its own turn. The 2026 firmware had turns for
+  two and we had three. The GCS's radio is the master: out of its range, or with it off, the
+  boats do not hear each other over the radio either. Its NODEID (1 GCS, 2 Azure, 3 Marine) is
+  the radio's own; our packets carry the boat's number (`i`: 1 Azure, 2 Marine).
+- One packet in the air is at most 380 bytes (S29). Our telemetry is ~290, up to ~410 late in a
+  run with every place found: then it goes in two pieces. Measured with `ws/tools/radio_test.py`.
+- ROS 2 topics never leave the boat (`ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`).
 
 ## 14. Deferred decisions
 
@@ -389,7 +399,7 @@ so every node sees the same values (the legacy `spawn` copy problem disappears).
 | Task 3 waypoints and search inputs | Updated in the field |
 | RoboBoat-specific tasks and reporting | Adaptation phase, from the RoboBoat rules |
 | Stuck-node detection | Before sea trials |
-| ZED SDK and YOLO/TensorRT on Jetson AGX Thor | Phase 6 |
+| Not covered by the golden tests: the TEKNOFEST Task 3 anchor and patrol (GOTO_STANDOFF, PATROL_1/2) | Only if we go to TEKNOFEST again |
 | Legacy issues to fix after parity, each measured in simulation first: ZED depth (distance along the optical axis) used as the range to a buoy, up to ~30 % short at 45 deg; small far boxes: the 5 x 5 depth window spills below the box onto the water, so a buoy ~20 m away is measured at 11-14 m and can even pass the 12 m trust gate; buoys placed from the GNSS antenna instead of the camera (0.9 m); HUD speed (VFR_HUD) reads ~half the GPS speed and feeds the Pure Pursuit lookahead; no guard against a GPS freeze + jump (1.9 s, 8 m in the 2026-10-14 video); late buoy avoidance (three contacts in that run); ZED magnetometer not calibrated on the boat (heading error ~4-8 deg, heading dependent); attitude from the ZED pose probably in the camera's IMAGE frame (CSV roll/pitch may be pitch/yaw) | After parity |
 | Legacy navigator quirks kept for parity (phase 5): pre-flight does not check waypoints or perception (fix status and data age are checked since 2026-12-22, section 9); Task 3 servo assumes the image centre at 640 px; in some Task 3 transition cycles no thruster command is issued (the last one holds for a cycle); the Task 3 anchor accepts unconfirmed far positions | After parity |
 
@@ -437,8 +447,14 @@ adaptation comes first, in simulation; the boat phases follow and then run along
 |---|---|---|
 | 5 | `navigator` (mixer, controller, mission) | Done: Tasks 1, 2, 3 completed in simulation |
 | 6 | RoboBoat in simulation (section 16): course and 13-class perception (R1), persistent map from power-on (R1), competition profile in the navigator (R2), Tasks 1, 2, 3, 6, 5 (R3), RoboCommand reporting (R4), fix-after-parity items measured in simulation (R5) | Qualifying criteria met in simulation: core of two tasks, advanced of two, two in sequence, heartbeat |
-| 7 | Boat image (arm64, Thor), `fc_bridge`, `perception`, `heading_source`, `telemetry_bridge`, `recorder`, audio | Sensors flowing on land and at the pier; GCS connects unchanged |
+| 7 | Boat image (arm64, Thor), `fc_bridge`, `perception`, the launch for the boat, recording, the radios; then the same on the Orin | Sensors flowing on land and at the pier; GCS connects unchanged |
 | 8 | Sea trials, then alongside the simulation | The ROS 2 version completes RoboBoat tasks on the water |
+
+Phase 7 progress (2026-12-25): the AGX Thor is set up; ZED + YOLO at 28-30 fps, the Orange Cube, the
+relay and the four motors one by one, the whole boat with one command and its recording work on
+land; the three radios are one multipoint network (heard at 40 m, our own messages not sent yet).
+Next: our messages over the radios, GPS / compass / map outdoors, the steering servos, the kill
+switch rule, then the water. The AGX Orin (Marine) has not been touched.
 
 Phase 6, RoboBoat 2027 (2026-11-06 to 2026-12-21): the 2027 Primer changed the tasks and
 brought two boats; the work followed `roboboat-2027.md` section 8 (steps 1-13). Done in
@@ -450,7 +466,7 @@ two boats in Gazebo hearing each other (task gates, staggered starts, shared pla
 and giving way), Mission Badges as we read Task 5 Advanced / Disruptive (speed and thorough).
 All nodes run on Gazebo's clock (`use_sim_time`). Last full two-boat run `thorough_s6`
 (2026-12-23): no contact; the bow stops as near as 0.09 m to the marina's deck (touching it is fine: Baris).
-Not done: anything on the boat (phase 7, next: the AGX Thor), the turret
+Not done: the turret
 (step 7), two ZEDs on the Orin (step 8), water / ball levels, the pinger, the 2027 handbook's
 answers.
 
@@ -463,7 +479,8 @@ measurement-chain fixes D2 + D1, then D4, D5, D3.
 ## 16. RoboBoat decisions (2026-11-01)
 
 Source: RoboBoat 2026 Team Handbook (February 2026, Nathan Benderson Park). The 2027 handbook
-is expected around November 2026; differences are adapted when it appears.
+is not out yet (2026-12-25). These are the decisions for the 2026 tasks: what the 2027 Primer
+changed since (tasks, order, requests during the run) is in `roboboat-2027.md` section 8.
 
 | Decision | Why |
 |---|---|
@@ -549,7 +566,7 @@ D6 (`survey1_d6`, every fix on): range error left -0.08 to -0.15 m (poles -0.12,
 flat marks -0.2 to -0.35 m, seen obliquely). Chain map: confirmed seen from <= 6 m **mean
 0.14 m, max 0.30 m**; 3 confirmed duplicates, 3 confirmed ghosts. Absolute map: mean 1.17 m,
 max 2.20 m with the receiver drifting 1.36 m on average. R1 is done: what is left of the map
-error is the GPS receiver, which needs real data first (open-items 4f).
+error is the GPS receiver, which needs real data first (`baris-yapacaklar.md` section 1).
 
 Fixes to the RoboBoat measurement chain (`measure_boxes`, the mapper), each a parameter so the
 report measures it alone; the TEKNOFEST chain and the golden tests are not touched:

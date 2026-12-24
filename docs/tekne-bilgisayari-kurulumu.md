@@ -4,7 +4,7 @@ Bu belge iki iş görür: Azure'un bilgisayarını (AGX Thor) sıfırdan nasıl 
 Marine'in bilgisayarında (AGX Orin) aynısını yaparken izlenecek listedir. Günlük komutlar
 `daily-startup.md` §16'da, kararların gerekçesi `roboboat-2027.md` "Faz 7"de.
 
-Son güncelleme: 24 Aralık 2026 (Thor'un ilk günü, 23 Aralık, bitti; Orin'e daha dokunulmadı).
+Son güncelleme: 25 Aralık 2026 (Thor kuruldu, radyolar kuruldu; Orin'e daha dokunulmadı).
 
 ---
 
@@ -133,10 +133,30 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
       14 ve 31 s sabit tutulan çubuk düşmedi; kabloyla (UDP) GCS'ten AUTO, MANUAL ve acil durdurma çalıştı.
 - Kumandanın sol çubuğu kendiliğinden ortaya gelmez, bırakılan yerde kalır (Barış): röleyi açmadan önce
       1500'e getir (`fc_bridge` satırında `RC 1 2 3 7`'nin üçüncüsü).
-- [ ] Radyolar: GCS 2, Azure 7, Marine 6 (4 numara belirgin zayıf, kullanılmaz). Üç radyolu
-      yazılım (multipoint 3.00MP), hava hızı 125, seri hız 115200, Windows'ta
-      yapılacak; sonra Thor'da `boat.launch.py` ile.
+- [ ] Radyolar Thor'da: 7 numara USB'ye, `boat.launch.py` kendisi bulur (`Radio: /dev/serial/...`). Önce bu
+      bilgisayarda `radio_test.py` (`daily-startup.md` §6.8).
 - [ ] Pervaneler takılı, tekne bağlıyken suda itme yönü; sonra iskele testi; readiness videosu (Ocak).
+
+### 4.1 Radyolar (24 Aralık'ta Windows'ta kuruldu)
+
+| Numara | Kimin | NODEID | |
+|---|---|---|---|
+| 2 | GCS | 1 | **Ana radyo:** sırayı o dağıtır; kapalıysa öbürleri susar |
+| 7 | Azure | 2 | |
+| 6 | Marine | 3 | |
+| 4 | yedek, zayıf | 3 | 6 ile **aynı anda açılmaz** |
+| 1, 3, 5 | dokunulmadı | - | Eski yazılım: bunlarla konuşamaz |
+
+- RFD900x V2, yazılım multipoint 3.00MP; seri hız 115200, hava 125, 922–928 MHz, 20 dBm, hedef 255
+  (herkese), şifre yok. Ayar değişirse hepsinde birlikte değişir.
+- **Anten takılı olmadan güç verilmez.** `AT&F` (fabrika ayarı) gücü 30 dBm yapar: hemen `ATS4=20`.
+- NODEID radyonun kendi numarası; kodumuzdaki tekne numarası (Azure 1, Marine 2) değişmedi.
+- Ölçülen: yakında, 30 ve 40 m'de iki tekne radyosu da ağda kaldı; alım hatası kabaca %4–9. Tekneler
+  kapalıyken de gürültü yüksek, büyük olasılıkla 925 MHz üstündeki baz istasyonları.
+- Denenmeyen: kendi mesajlarımız, 7 ile 6'nın birbirini duyması, 40 m'den uzak, su üstü, tekne beslemesi
+  (5 V, en az 1 A).
+- Bütün ayar ve ölçümler: Barış'ın bilgisayarında `~/Downloads/RFD900x_Windows_sonuclari.pdf` (depoda
+  değil).
 
 ---
 

@@ -120,6 +120,7 @@ from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from usv_core import recording
 from usv_nodes import boat_nodes
 from usv_sim import course as course_mod
 from usv_sim import sky as sky_mod
@@ -134,7 +135,7 @@ CHAIN_SWITCHES = {'true_distance': 'detection_true_distance',
 # What ws/tools/run_report.py reads, plus what is handy to replay (in the boat's namespace)
 RECORD_TOPICS = ('nav_status', 'thrusters/pwm', 'sim/navsat', 'sim/imu', 'fix', 'heading',
                  'buoys', 'detections', 'map', 'speed', 'imu', 'map/markers', 'peers',
-                 'sensor_fault')
+                 'sensor_fault', 'relay_state', 'task_request', 'task_report')
 
 
 # Gazebo's clock for the boat-side nodes (see "Clock" above)
@@ -415,7 +416,8 @@ def setup(context):
             # Stamped with Gazebo's clock, as the nodes' own times (bag time = sim time)
             cmd=['ros2', 'bag', 'record', '--use-sim-time', '-o',
                  os.path.join('/ws/bags', record)]
-            + [f'/{name}/{topic}' for name in names for topic in RECORD_TOPICS],
+            + [f'/{name}/{topic}' for name in names for topic in RECORD_TOPICS]
+            + [recording.LOG_TOPIC],
             output='screen'))
 
     start_rest = RegisterEventHandler(OnProcessExit(

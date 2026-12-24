@@ -25,7 +25,7 @@ alignment, LOS, direct-drive PID), as in legacy; with no target the thrusters we
 commanded here - or, in transition cycles (V_CALC, reaching a pattern waypoint, back at
 T3_MID), not at all, so they hold their last command for one cycle (kept from legacy).
 
-The anchor/patrol branch is not covered by a golden scenario (see docs/open-items.md).
+The anchor/patrol branch is not covered by a golden scenario (ARCHITECTURE.md section 14).
 """
 
 import math

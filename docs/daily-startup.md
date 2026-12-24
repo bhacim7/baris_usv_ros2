@@ -1,16 +1,15 @@
-# bhacim7
-
 # Günlük Çalışma Rehberi
 
 Bilgisayarı açtıktan sonra ortama girmek, simülasyonu açmak, ölçüm almak ve günü kapatmak için
 gereken her şey. Komutları yukarıdan aşağı sırayla çalıştır. Terminale yapıştırma kısayolu:
-`Ctrl + Shift + V`. Son güncelleme: 23 Aralık 2026 (RoboBoat 2027, iki tekne; sıradaki Faz 7).
+`Ctrl + Shift + V`. Son güncelleme: 25 Aralık 2026.
 
 Hızlı yol:
 - Her gün: **1 → 2** (açılış, container).
 - Kod değiştiyse: **3** (derleme ve testler).
-- Sonra yapacağın işe göre: **6.6** iki tekneli RoboBoat 2027 koşusu (GCS ve rapor; en son
-  kullandığımız), **6.1a** tek tekne Task 1, **6.1b** readiness (video), **5** Gölcük (TEKNOFEST,
+- Tekne (Thor): **16**, bütün tekne tek komutla **16.1**. Radyolar bu bilgisayarda: **6.8**.
+- Simülasyon: **6.6** iki tekneli RoboBoat 2027 koşusu (GCS ve rapor),
+  **6.1a** tek tekne Task 1, **6.1b** readiness (video), **5** Gölcük (TEKNOFEST,
   donmuş), **7** kayıt ve analiz.
 
 ---
@@ -30,13 +29,13 @@ Hızlı yol:
 | `~/usv_ros2` | ROS 2 projesi (git deposu, GitHub: `bhacim7/baris_usv_ros2`) |
 | `~/usv_ros2/ws` | Container'da `/ws`. Aynı klasör, iki adres |
 | `~/usv_ros2/ws/src` | Paketler (container'da `/ws/src`) |
-| `~/usv_ros2/ws/tools` | Rapor araçları (7. bölüm): `fleet_report.py` (iki tekne), `safe_passage_report.py`, `marina_report.py`, `rally_report.py`, `roboboat_report.py`, `map_report.py`, `run_report.py`; `dev/` yeniden oynatma |
+| `~/usv_ros2/ws/tools` | Rapor araçları (7. bölüm): `fleet_report.py` (iki tekne), `safe_passage_report.py`, `marina_report.py`, `rally_report.py`, `roboboat_report.py`, `map_report.py`, `run_report.py`; `bag_log.py` (kayıttaki günlük), `radio_test.py` (6.8); teknede kullanılanlar 16'da; `dev/` yeniden oynatma |
 | `~/usv_ros2/ws/bags` | Kayıtlar, rapor resimleri, harita dosyaları. Git'e girmez |
 | `~/usv_ros2/docs/roboboat-2027.md` | Güncel iş: 2027 görevleri, yol haritası, her koşunun bulguları (§8 başı: güncel durum) |
 | `~/usv_ros2/docs/baris-yapacaklar.md` | Senden beklenenler |
 | `~/usv_ros2/docs/sistem-raporu.md` | Bütün sistemin açıklaması: kod, veri akışı, PWM, haritalar, ölçümler, komutlar |
 | `~/usv_ros2/docs/ARCHITECTURE.md` | Onaylanmış mimari, kararlar, yol haritası (İngilizce) |
-| `~/usv_ros2/docs/open-items.md` | 2026 döneminin bekleyenleri (teknede ölçülecekler) |
+| `~/usv_ros2/docs/tekne-bilgisayari-kurulumu.md` | Thor'un kurulumu, teknede bulunanlar, Orin'de izlenecek yol |
 | `~/usv_ros2/gcs` | Yer istasyonu (GCS, ana makinede çalışır; `gcs/README.md`) |
 | `~/usv_legacy` | Eski multiprocess kod. Yalnızca başvuru için; içinde değişiklik yapma |
 
@@ -44,7 +43,7 @@ Hızlı yol:
 |---|---|
 | `usv_interfaces` | Özel mesajlar ve servisler (`ThrusterPwm`, `NavStatus`, `DetectionArray`, `LandmarkArray`, `SetTask`...) |
 | `usv_core` | ROS'suz algoritma kütüphanesi: taşınan eski kod (navigator beyni, tespit, pusula filtresi) + RoboBoat parçaları (`classes`, `world_map`). Altın testler burada |
-| `usv_nodes` | Teknede de çalışacak node'lar: `navigator`, `heading_source`, `mapper`, `telemetry_bridge` |
+| `usv_nodes` | Teknenin node'ları: `navigator`, `heading_source`, `mapper`, `telemetry_bridge` (simülasyonda da aynıları), yalnız teknede `perception` (ZED + YOLO) ve `fc_bridge` (Orange Cube); `boat.launch.py` |
 | `usv_sim` | Simülasyon: `sim_bridge` (Cube tarafı), `fake_perception` (ZED tarafı), `survey_drive`, parkurlar (`courses/*.yaml`), tekne modeli, `sim.launch.py` |
 | `usv_gz_plugins` | Gazebo eklentisi (C++): gövdeden kaldırma kuvveti (`HullBuoyancy`) |
 | `usv_learn` | Öğrenme paketi; sistemin parçası değil |
@@ -314,7 +313,7 @@ Beklenen: görev zaman çizelgesi, her şamandıraya en yakın geçiş (gerçek 
 
 ---
 
-## 6. RoboBoat parkuru (şu anki iş, Faz 6)
+## 6. RoboBoat parkuru (simülasyon)
 
 Nathan Benderson Park'taki parkur (`roboboat_2027`): 2027 parkuru ve video kapıları aynı
 haritada. Varsayılan `start:=competition` + `mission:=roboboat_2027` (2027 görevleri, görev
@@ -327,7 +326,7 @@ Gölcük'ten farkları:
   Readiness koşusu: `WAIT_START → T1_ENTRY → FINISHED`.
   Elle sürmek ya da ölçüm rotası için navigator kapalı olmalı (`navigator:=false`
   ya da `survey:=true`): açıkken manuel modda sürekli 1500 yayınlar.
-- `fake_perception` burada `/azure/buoys` değil `/azure/detections` yayınlar (13 sınıf, her kutu
+- `fake_perception` burada `/azure/buoys` değil `/azure/detections` yayınlar (her kutu
   ölçülmüş haliyle). `mapper` bunlardan kalıcı haritayı (`/azure/map`) kurar.
 - Harita sistem açıldığı anda başlar, manuel sürüşte de çalışır.
 
@@ -338,7 +337,7 @@ ros2 launch usv_sim sim.launch.py course:=roboboat_2027 start:=readiness navigat
 ```
 Beklenen:
 - terminalde `boat start x -189.17 y 947.45 heading 270.0 deg` ve
-  `fake_perception ready: course roboboat_2027 (roboboat, 42 camera targets)`;
+  `fake_perception ready: course roboboat_2027 (roboboat, ... camera targets)`;
 - Gazebo'da park, iki kapının direkleri teknenin önünde;
 - RViz'de yukarıdan bakış.
 
@@ -387,6 +386,13 @@ konumundan rapor:
 ```bash
 python3 /ws/tools/roboboat_report.py /ws/bags/ready_<ad>
 ```
+Rapor: aşamalar ve süreleri; her kapı için geçişler (yön, ortadan sapma, gövdenin tamamı direklerin
+arasından mı); giriş ve çıkış doğru sırada mı; şamandıralara en yakın geçişler ve temas sayısı;
+dümen tablosu (salınım ölçüleri). `--plot /ws/bags/ready_<ad>.png` ile resim: halkalar gerçek
+nesneler (hakemin gözü, parkur dosyasından), dolu noktalar teknenin koşu sonundaki **kendi
+haritası** (gördükleri; soluk = onaylanmamış). Tekne parkur dosyasını hiç okumaz; tek bildiği
+`mission` bölümündeki görev sırası ve ipuçları.
+
 Geri dönüş istenirse parkur dosyasında `roboboat.gates_back: true`. Suda kapıları 3 m geniş, 8–10 m
 arayla kurmak en çok payı bırakır. 2026'nın kanalı ve enkaz alanı 23 Aralık'ta parkurdan çıktı
 (git `19cac26`); o günden eski kayıtların raporuna o commit'teki parkur dosyasını `--course-file`
@@ -407,12 +413,6 @@ arası her saniye: hareket, konum, komut, yakındaki şamandıralar, çizilen yo
 kamera karelerinden, istenen ayarla yeniden kurulup gerçek parkurla karşılaştırılır).
 Açık döngüdür: tekne kayıtta nereye gittiyse oraya gider; kod değiştiyse "yeni kod aynı yerde
 ne karar verirdi"yi gösterir, teknenin sonra nereye gideceğini değil.
-Aşamalar ve süreleri; her kapı için geçişler (yön, ortadan sapma, gövdenin tamamı direklerin
-arasından mı); giriş ve çıkış doğru sırada mı; şamandıralara en yakın geçişler ve temas sayısı;
-dümen tablosu (salınım ölçüleri). `--plot /ws/bags/t1_<ad>.png` ile resim: halkalar gerçek
-nesneler (hakemin gözü, parkur dosyasından), dolu noktalar teknenin koşu sonundaki **kendi
-haritası** (gördükleri; soluk = onaylanmamış). Tekne parkur dosyasını hiç okumaz; tek bildiği
-`mission` bölümündeki görev sırası ve ipuçları.
 
 ### 6.1c Parkur modeli: tekne haritadan parkuru tanıyor mu? (R2.2)
 
@@ -428,10 +428,9 @@ Navigator çalışırken bulduklarını kayda yazar: `Course map: Task 1 gates: 
 ### 6.2 Ölçüm koşusu: sabit rota + harita kalitesi raporu (R1.6)
 
 Haritanın ne kadar doğru olduğunu ölçmenin yolu bu. `survey_drive`, parkur dosyasındaki
-`survey` rotasını Gazebo'nun **gerçek** konumuyla sürer. Rota yaklaşık 130 m: Görev 1
-kapıları, yerinde 360° dönüş, kanal, enkaz alanı ve kanalın doğusundan başa dönüş. (10 Kasım'a
-kadar rota Görev 3 kapısı ve marinadan da geçiyordu, ~155 m; eski ölçümlerle sayılar birebir
-karşılaştırılamaz.)
+`survey` rotasını Gazebo'nun **gerçek** konumuyla sürer. Rota 23 Aralık'tan beri kısa: iki readiness
+kapısı, yerinde 360° dönüş ve kapıların doğusundan başa dönüş, 6 adım. (Önce 2026'nın kanalı,
+enkaz alanı, daha önce marinası da vardı, 130–155 m; eski ölçümlerle sayılar karşılaştırılamaz.)
 GPS ve pusula yönü etkilemediği için her koşu aynı yoldan gider. `seed:=1` ile gürültü de aynı
 olur; böylece bir düzeltmenin öncesi ve sonrası karşılaştırılabilir.
 
@@ -439,9 +438,9 @@ olur; böylece bir düzeltmenin öncesi ve sonrası karşılaştırılabilir.
 ros2 launch usv_sim sim.launch.py course:=roboboat_2027 survey:=true seed:=1 record:=survey_<ad> rviz:=true
 ```
 Beklenen:
-- `survey_drive: 15 steps on roboboat_2027, starting 8 s after the first true pose`;
-- `survey started`, ardından adım adım `step N/19 reached (... m off)`; 3. adımda `turned +36x deg`;
-- yaklaşık 220 saniye sonra `survey done in ... s; holding neutral`.
+- `survey_drive: 6 steps on roboboat_2027, starting 8 s after the first true pose`;
+- `survey started`, ardından adım adım `step N/6 reached (... m off)`; 3. adımda `turned +36x deg`;
+- sonunda `survey done in ... s; holding neutral`.
 
 Bu mesajı görünce `Ctrl + C`. Bir adımda `timed out` yazarsa tekne bir yere takılmıştır; not al.
 
@@ -593,8 +592,14 @@ python3 /ws/tools/marina_report.py /ws/bags/<ad> --boat marine
 ```bash
 python3 /ws/tools/rally_report.py /ws/bags/<ad> --boat azure
 ```
-Kayıtta navigatörün logu yok: tekne bir anda ne düşündü sorusu yeniden oynatmayla cevaplanır
-(Claude ana makinede yapar: `ws/tools/dev/task_replay.py`, `passage_replay.py`).
+Tekne bir anda ne düşündü? 25 Aralık'tan sonraki kayıtlarda düğümlerin günlüğü de var (ana makinede
+ya da container'da):
+
+```bash
+python3 ~/usv_ros2/ws/tools/bag_log.py <ad> --node azure.navigator
+```
+Daha eskilerde ve ayrıntı için yeniden oynatma (Claude yapar: `ws/tools/dev/task_replay.py`,
+`passage_replay.py`).
 
 ## 6.7 ZED'in gözünden video ve ışık (`video:=true`, `sun:=`)
 
@@ -617,11 +622,39 @@ teknenin gerçek hızında oynar. Git'e girmez.
 - Olmayanlar: yağmur ve sis, şamandıranın sudaki yansıması, ışıkların yanıp sönmesi (başladığı
   renkte durur), gerçek kameranın pozlaması.
 
+## 6.8 Radyolar bu bilgisayarda, gerçek mesajlarla (`radio_test.py`)
+
+Thor ve ROS gerekmez. Üç RFD'yi bu bilgisayara tak: her birinde **iki anten takılı**, aralarında bir iki
+metre, mümkünse ayrı USB girişlerine (üçünü birden zayıf bir çoğaltıcıya takma). 4 ile 6 aynı anda
+takılmaz (ikisi de Marine). Tekneler ve GCS kapalı.
+
+Program radyolara ayarlarını sorar (hiçbirini değiştirmez), hangisi GCS, Azure, Marine anlar; sonra üçü
+adına konuşur: teknelerin 0,3 s'lik telemetrisi, GCS'nin komutları, onaylar.
+
+```bash
+~/gcs-venv/bin/python ~/usv_ros2/ws/tools/radio_test.py --ask
+```
+Beklenen: üç satır, `GCS: node 1`, `Azure: node 2`, `Marine: node 3`, hepsi `3.00MP`, `air 125`, `20 dBm`.
+`no permission` derse: `sudo usermod -aG dialout $USER`, sonra oturumu kapatıp aç (bir kez).
+
+```bash
+~/gcs-venv/bin/python ~/usv_ros2/ws/tools/radio_test.py
+```
+Beklenen: bir dakika sonra her yön için gönderilen, gelen, kayıp, gecikme; komutların onay süresi.
+
+| Neye bak | Ne demek |
+|---|---|
+| `lost` | Telemetride %10–20 bile sorun değil: 0,3 s sonra yenisi gelir. `longest silence` 2 s'yi geçmesin |
+| `altered` | Okunan ama değişmiş mesaj. 0 olmalı; değilse mesajlara sağlama toplamı eklenir |
+| `commands ... given up on` | 0 olmalı; `at worst` acil durdurmanın en kötü gecikmesini gösterir |
+
+`--long`: koşunun sonundaki en uzun telemetriyle (radyonun bir paketine sığmaz). `--seconds 300`: uzun.
+
 ## 7. Kayıt ve analiz
 
 Kayıt için launch'ta `record:=<ad>` yeterli. Hangi konuların kaydedildiği `sim.launch.py`
 içindeki `RECORD_TOPICS` listesinde: navigator durumu ve PWM, Gazebo'nun gerçek konumu ve IMU'su
-(`/azure/sim/navsat`, `/azure/sim/imu`), GPS, pruva, hız, tespitler, harita.
+(`/azure/sim/navsat`, `/azure/sim/imu`), GPS, pruva, hız, tespitler, harita; 25 Aralık'tan beri hakem istekleri, raporlar, röle ve düğümlerin günlüğü.
 
 | Araç | Ne için | Örnek |
 |---|---|---|
@@ -632,6 +665,7 @@ içindeki `RECORD_TOPICS` listesinde: navigator durumu ve PWM, Gazebo'nun gerçe
 | `fleet_report.py` | İki tekne: görev sırası, en yakın mesafe, temaslar | 6.6 |
 | `safe_passage_report.py` | 2027 Task 1: turlar, yan kuralı, temas | 6.1a, 6.6 |
 | `marina_report.py` | Marina: hangi bölme, sapma, iskeleye mesafe | 6.6 |
+| `bag_log.py` | Kayıttaki günlük: `--node navigator`, `--bad` (uyarı ve hatalar), `--find <sözcük>` | 6.6, 16.1 |
 | `rally_report.py` | Rally: varış süresi, beklerken noktaya mesafe | 6.6 |
 
 Koşuyu RViz'de tekrar izlemek (teknenin haritası koşu sırasında nasıl büyüdü). Üç ayrı container
@@ -976,12 +1010,15 @@ sürülsün denince sonuna `outputs:=true`. Her zaman **MANUAL** başlar; AUTO y
   kıyıdan bakılıp verilir: `hint_task1:='11,0' hint_marina:='34,-75' hint_task2:='19,-45'` (teknenin
   başladığı yerden ileri, sola metre).
 - `gcs:=<adres>`: GCS bilgisayarı (boş = 192.168.1.10). Radyo kendiliğinden bulunur (Cube olmayan tek seri
-  bağdaştırıcı); iki tane varsa `rfd:=/dev/serial/by-id/...`; radyosuz `rfd:=no`.
+  bağdaştırıcı); iki tane varsa `rfd:=/dev/serial/by-id/...`; radyosuz `rfd:=no`. Program açıkken radyonun
+  USB'si çıkarsa takınca kendiliğinden devam eder (log: `rfd LOST`, `rfd is back`); açılışta takılı
+  değilse sonradan aranmaz.
 - `look:=`, `declination:=`, `model:=` yukarıdaki gibi.
 
 **Kayıt** bütün teknede her zaman açık (`record:=no` kapatır, ad verilmezse `azure_<tarih>_<saat>`);
 `only:=...` ile yalnız `record:=<ad>` denirse:
-- `/ws/bags/<ad>`: bütün konular ve düğümlerin log'u. Bakmak: `ros2 bag info /ws/bags/<ad>`
+- `/ws/bags/<ad>`: bütün konular ve düğümlerin log'u. Bakmak: `ros2 bag info /ws/bags/<ad>`,
+  günlük: `python3 /ws/tools/bag_log.py <ad>`
 - `/ws/videos/<ad>.svo2`: ZED'in filmi (iki mercek + sensörler; içeride, duran sahnede saatte 5 GB, suda daha çok olabilir). Derinlik ve YOLO
   sonradan yeniden koşturulabilir. `video:=false` filmsiz.
 - mp4: `python3 /ws/tools/svo_export.py /ws/videos/<ad>.svo2`; veri seti için saniyede bir resim: `--every 1.0`
@@ -994,6 +1031,9 @@ scp -r arge@192.168.137.228:usv_ros2/ws/bags/<ad> ~/usv_ros2/ws/bags/
 GCS penceresi teknelere profildeki adresten (192.168.1.11) yazar; Thor kabloyla 192.168.137.228'deyken komut
 denemek için (ana makine, `~/usv_ros2`; teknede `gcs:=192.168.137.1`):
 `python3 ws/tools/gcs_cli.py --udp --host 192.168.137.228 watch`, `... send azure set_manual false`.
+
+Radyoyla denemek (2 numara bu bilgisayarda, 7 numara Thor'da): `--udp --host ...` yerine
+`--rfd /dev/ttyUSB0`; GCS penceresinde RFD işaretli, port `/dev/ttyUSB0`, 115200.
 
 ### 16.2 Gazebo bilgisayarda, teknenin düğümleri Thor'da
 

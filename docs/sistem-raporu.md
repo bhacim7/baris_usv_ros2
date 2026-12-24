@@ -1,11 +1,12 @@
 # Sistem Raporu: Ne Yaptık, Nasıl Yaptık, Neden
 
-Son güncelleme: 1 Kasım 2026 (Faz 6, R2 bitti); **§10 eklendi 21 Aralık 2026.**
+Son güncelleme: 25 Aralık 2026 (§1, §3, §8 yenilendi, **§9 gerçek tekne** eklendi).
 
-> **Okurken:** §1–9 sistemin 1 Kasım'daki halini (2026 görevleri, tek tekne) anlatır ve hâlâ
-> doğrudur (veri akışı, harita, karıştırıcı, yol izleyici). Ondan sonra eklenenler (RoboBoat
-> 2027: görev yöneticisi, 2027 görevleri, iki tekne, GCS, RoboCommand) **§10**'da; ayrıntılı
-> geçmiş ve ölçümler `docs/roboboat-2027.md`'de.
+> **Okurken:** §4–6 sistemin 1 Kasım'daki halini (2026 görevleri, tek tekne) anlatır; veri akışı,
+> harita, karıştırıcı ve yol izleyici hâlâ böyledir. RoboBoat 2027 (görev yöneticisi, görevler, iki
+> tekne, GCS, RoboCommand) **§10**'da, gerçek teknenin parçaları **§9**'da; ayrıntılı geçmiş ve
+> ölçümler `docs/roboboat-2027.md`'de. Metindeki `/usv/...` konu adları teknenin adıyla okunur:
+> `/azure/...`, `/marine/...`.
 
 Bu belge projenin bugünkü halini baştan sona anlatır: hangi kod ne iş yapar, veriler
 sensörden itici motorlarına nasıl akar, tekne nasıl karar verir, PWM'ler nasıl hesaplanır,
@@ -20,7 +21,7 @@ Diğer belgelerle ilişkisi:
 | `docs/ARCHITECTURE.md` | Onaylanmış mimari, kararlar, yol haritası (İngilizce) | Bir tasarım kararının sebebini ararken |
 | `docs/roboboat-2027.md` | RoboBoat 2027: görevler, yol haritası, her adımın kararları ve koşuları | Güncel iş |
 | `docs/baris-yapacaklar.md` | Senden beklenenler | Ne kaldı diye bakarken |
-| `docs/open-items.md` | 2026 döneminin bekleyenleri | Teknede ölçülecekler |
+| `docs/tekne-bilgisayari-kurulumu.md` | Thor'un kurulumu, teknede bulunanlar, radyolar, Orin'in yolu | Tekne bilgisayarına dokunurken |
 
 ---
 
@@ -28,8 +29,8 @@ Diğer belgelerle ilişkisi:
 
 **Amaç:** Eski çok süreçli (multiprocess) tekne kodunu (`~/usv_legacy`, commit `5df3f5b`)
 ROS 2 Jazzy'ye taşımak. Önce Docker içinde Gazebo + VRX simülasyonunda, sonra Jetson AGX Thor
-üzerinde gerçek teknede çalıştırmak. Şu an RoboBoat 2026 görevlerini simülasyonda geliştiriyoruz,
-çünkü tekne bir süre suya inemiyor.
+üzerinde gerçek teknede çalıştırmak. Hedef RoboBoat 2027 (18–23 Şubat 2027), iki tekne: Azure ve
+Marine. Görevlerin temel seviyeleri simülasyonda çalışıyor; şimdi gerçek tekne.
 
 **Fazlar:**
 
@@ -38,8 +39,8 @@ ROS 2 Jazzy'ye taşımak. Önce Docker içinde Gazebo + VRX simülasyonunda, son
 | 3 | Mimari belgesi | Bitti |
 | 4 | Mesajlar, ROS'suz çekirdek kütüphane, tekne modeli, simülasyon köprüleri (`sim_bridge`, `fake_perception`) | Bitti (30 Ekim) |
 | 5 | Navigator'ı (eski `nav_worker`) taşımak, eskisiyle döngü döngü aynı olduğunu göstermek | Bitti (1 Kasım) |
-| 6 | RoboBoat simülasyonda: R1 parkur + algılama + harita, R2 navigator'ın RoboBoat beyni, R3 görevler, R4 raporlama, R5 eski kodun düzeltmeleri | R1, R2 bitti; R3 (2026 Görev 2) yazıldı; 6 Kasım'dan beri RoboBoat 2027 adımları (§10) |
-| 7 | Tekne: Thor imajı, `fc_bridge`, gerçek `perception`, telemetri, kayıt, ses | Sıradaki iş (21 Aralık: Thor kurulumu başlıyor) |
+| 6 | RoboBoat simülasyonda: parkur + algılama + harita (R1), RoboBoat beyni (R2), 6 Kasım'dan beri 2027 görevleri, iki tekne, GCS, RoboCommand (§10) | Bitti (23 Aralık, `thorough_s6`); su ve top isteyen seviyeler donanımı bekliyor |
+| 7 | Tekne: Thor imajı, `fc_bridge`, gerçek `perception`, kayıt, radyolar (§9) | Sürüyor: Thor'da bütün tekne karada çalıştı (24 Aralık), radyolar kuruldu; sırada dışarısı, iskele, Orin |
 | 8 | Deniz denemeleri | Bekliyor |
 
 **Temel ilkeler** (bütün kararların arkasındaki):
@@ -91,7 +92,7 @@ test ve rapor komutları container'da; `git` ve `docker` komutları ana makinede
 |---|---|---|
 | `usv_interfaces` | C++ derlemeli | Özel mesaj ve servis tanımları |
 | `usv_core` | Python, ROS'suz | Beyin kütüphanesi: hesap ve karar kodu. ROS'a bağlı olmadığı için testlerle doğrudan denenir, teknede de aynen çalışır |
-| `usv_nodes` | Python, ROS düğümleri | Teknede de çalışacak düğümler: `navigator`, `heading_source`, `mapper` |
+| `usv_nodes` | Python, ROS düğümleri | Teknenin düğümleri: `navigator`, `heading_source`, `mapper`, `telemetry_bridge` (simülasyonda da aynıları); yalnız teknede `perception`, `fc_bridge` |
 | `usv_sim` | Python, ROS düğümleri | Simülasyon: Cube ve ZED'in yerine geçen düğümler, parkurlar, tekne modeli, launch |
 | `usv_gz_plugins` | C++ | Gazebo eklentisi: gövde şeklinden kaldırma kuvveti |
 | `usv_learn` | Python | Öğrenme paketi, sistemin parçası değil |
@@ -99,8 +100,9 @@ test ve rapor komutları container'da; `git` ve `docker` komutları ana makinede
 ### 3.2 Dosya adlandırma kuralı (`usv_core`)
 
 - `teknofest_` ile başlayan: yalnızca TEKNOFEST (donmuş).
-- `roboboat_` ile başlayan (bir de `world_map.py`): yalnızca RoboBoat.
-- Öneki olmayan: ortak.
+- `roboboat_` ile başlayan (bir de `world_map.py`) ve §10.1'deki 2027 dosyaları: yalnızca RoboBoat.
+- §9'daki `fc.py`, `yolo.py`, `zed_axes.py`, `recording.py`: gerçek teknenin donanımı.
+- Öneki olmayan ötekiler: ortak.
 
 Dosyalar işe göre bölünür; her TEKNOFEST dosyasının RoboBoat'ta bir eşi yoktur.
 
@@ -111,7 +113,7 @@ Dosyalar işe göre bölünür; her TEKNOFEST dosyasının RoboBoat'ta bir eşi 
 | `nav_base.py` | İki beynin ortak kısmı: yer istasyonu komut kuyruğu, manuel/otomatik, acil durum kilidi, röle isteği, karıştırıcı | Ortak |
 | `commands.py` | Komut süzgeci: başka araca giden komutu eler, tekrar gönderileni atlar, onay (ack) yönetir | Ortak |
 | `safety.py` | Acil durum kilidi; kalkış kontrolü (GPS enlemi ≠ 0 ve pruva ≠ 0) | Ortak |
-| `relay.py` | Röle komutunu tekrar deneme (teknede `fc_bridge` kullanacak) | Ortak |
+| `relay.py` | Röle komutunu tekrar deneme (teknede `fc_bridge` kullanır) | Ortak |
 | `mixer.py` | "İleri + dön" komutunu dört itici ve dümen PWM'ine çevirir (§4.7) | Ortak |
 | `planner.py` | A* yol bulma, yol düzeltme, pure pursuit hesabı (eski koddan, değiştirilmedi) | Ortak |
 | `costmap.py` | A*'ın çalıştığı ızgara: tekne merkezli 40 × 40 m, 10 cm hücre | Ortak |
@@ -130,7 +132,7 @@ Dosyalar işe göre bölünür; her TEKNOFEST dosyasının RoboBoat'ta bir eşi 
 | `roboboat_course.py` | Haritadan parkuru tanıma (§4.6) | RoboBoat |
 | `roboboat_run.py` | Koşu yöneticisi: aşamalar, süreler, olaylar (§4.8) | RoboBoat |
 | `roboboat_drive.py` | Yol izleyici ve hareketler: git, kapıdan geç, etrafında dön, ara (§4.9) | RoboBoat |
-| `roboboat_tasks.py` | Görev aşamaları; şimdilik Görev 1: giriş, dönüş, çıkış (§4.10) | RoboBoat |
+| `roboboat_tasks.py` | 2026'nın görev aşamaları; bugün yalnız readiness (iki kapıdan geçiş) kullanıyor (§4.10) | RoboBoat |
 | `roboboat_navigator.py` | RoboBoat beyni: ortak taban + parkur modeli + koşu | RoboBoat |
 
 ### 3.4 Diğer paketlerin dosyaları
@@ -148,7 +150,7 @@ Dosyalar işe göre bölünür; her TEKNOFEST dosyasının RoboBoat'ta bir eşi 
 | `usv_sim/survey.py`, `survey_drive.py` | Ölçüm rotasını Gazebo'nun gerçek konumuyla süren pilot (yalnızca ölçüm koşusu) |
 | `usv_sim/launch/sim.launch.py` | Her şeyi tek komutla açar |
 | `usv_sim/scripts/make_course_world.py` | Parkur dosyasından Gazebo dünyası üretir |
-| `usv_sim/courses/*.yaml` | Parkurlar: `golcuk_2026_10_14` (TEKNOFEST), `roboboat_2027` (2026 Görev 1–2 + ileride 2027 parkuru; `start:=`, `mission:=` ile seçilir) |
+| `usv_sim/courses/*.yaml` | Parkurlar: `golcuk_2026_10_14` (TEKNOFEST), `roboboat_2027` (2027 parkuru + readiness'ın iki kapısı; `start:=`, `mission:=` ile seçilir) |
 | `ws/tools/*.py` | Rapor araçları (§5) |
 
 ---
@@ -175,8 +177,8 @@ Dosyalar işe göre bölünür; her TEKNOFEST dosyasının RoboBoat'ta bir eşi 
  sim_bridge: PWM → itki (N) ve dümen açısı ──► Gazebo
 ```
 
-Teknede `sim_bridge`'in yerine `fc_bridge`, `fake_perception`'ın yerine gerçek `perception`
-gelecek. Aradaki her şey (`heading_source`, `mapper`, `navigator`) olduğu gibi kalacak.
+Teknede `sim_bridge`'in yerinde `fc_bridge`, `fake_perception`'ın yerinde gerçek `perception` var
+(§9). Aradaki her şey (`heading_source`, `mapper`, `navigator`) aynı kod.
 
 ### 4.1 Gazebo ve tekne modeli
 
@@ -263,8 +265,8 @@ Her kameranın her tespiti için (`usv_core/world_map.py`):
    uzaktan görülene baskın gelir.
 4. **D4:** hızlı dönüşte pusula geride kaldığı için σ'ya mesafe × tan(0,25 s × dönüş hızı)
    eklenir. 20°/s'den hızlı dönerken yeni iz açılmaz.
-5. **D5:** başka türden, en az 5 kat fazla görülmüş ve hiç aynı karede görülmemiş bir izin 1 m
-   yakınındaki iz onaylanmaz. YOLO'nun yanlış etiketleri böyle bastırılır. Gerçek komşular
+5. **D5:** başka türden, en az 5 kat fazla görülmüş ve aynı karede (en çok bir kez) görülmemiş bir
+   izin 1,5 m yakınındaki iz onaylanmaz. YOLO'nun yanlış etiketleri böyle bastırılır. Gerçek komşular
    (kırmızının 0,65 m yanındaki siyah) aynı karede ayrı kutu olarak göründükleri için korunur.
 6. Bir iz 3 kez görülünce "onaylı" olur.
 
@@ -337,13 +339,14 @@ WAIT_START → T1_ENTRY → task2 → RETURN → T1_EXIT → FINISHED      (2026
 ```
 
 - Görev sırası koşudan önce ayar olarak verilir (`roboboat.task_order`).
-- Bir görev 240 s içinde bitmezse atlanır.
+- Bir görev 360 s içinde bitmezse atlanır.
 - Toplam 900 s dolarsa tekne ne yapıyorsa bırakıp kapılara döner. Çıkış tek başına 300 puan
   (raporuyla), bu yüzden dönüş ve çıkış süre sınırıyla kesilmez.
 - Manuelde koşu duraklar, otomatikte kaldığı yerden devam eder.
 - `/usv/set_task` ile istenen aşamaya atlanır (deneme için).
 - Her aşama değişikliği bir olay listesine yazılır (R4 raporları buradan üretilecek).
-- Henüz yazılmamış görevler (2, 3, 5) "atlandı" deyip geçer.
+- Yazılmamış görevler "atlandı" deyip geçer. (2027 görevleri bu yöneticiyle değil `mission.py` ile
+  koşar, §10.)
 
 ### 4.9 Hareketler ve yol izleyici (`roboboat_drive.py`)
 
@@ -402,9 +405,8 @@ kodla her döngüde görev durumu ve beş PWM birebir karşılaştırılır (16 
 | **Rapor resimleri** | `ws/tools/*_report.py`, koşudan sonra | Halkalar: parkur dosyası (hakem). Dolu noktalar: teknenin haritası. Çizgiler: Gazebo'nun gerçek izi | Hayır, değerlendirme |
 
 **Tekne parkur dosyasını hiç okumaz.** Navigator'a parkur dosyasından giden tek bilgi
-`mission` bölümü: görev sırası ve ipuçları. İpuçları şimdilik hiçbir aşama tarafından
-kullanılmıyor. Kullanılmaya başlayınca, kıyıdan göz kararını taklit etmek için bilerek
-birkaç metre hata eklenecek.
+`mission` bölümü: görev sırası ve ipuçları (görevin kabaca nerede olduğu). Teknede bu ipuçları
+kullanılmaz; kıyıdan bakan kişi verir (`hint_task1:='11,0'`, `daily-startup.md` §16.1).
 
 ---
 
@@ -528,23 +530,42 @@ RViz, ölçüm pilotu, kayıt. Ctrl+C hepsini kapatır (harita JSON'u o anda yaz
 
 | Konu | Durum |
 |---|---|
-| **Haritada kopya izler** | GPS kayması giriş ile çıkış arasında 1,5 m'yi aşınca aynı direk iki kez haritalanıyor. Görev 2 raporundan önce, yeniden görülen işaretlerden GPS kaymasını tahmin ederek çözülecek |
-| **Mutlak harita hatası** | ~1–1,6 m, RTK'sız GPS'ten. Gerçek GPS'in kaymasını ölçmek gerek (open-items 4f) |
-| **İpuçları simülasyonda kusursuz** | Kullanılmaya başlayınca bilerek hata eklenecek |
+| **Haritada kopya izler** | Büyük ölçüde çözüldü: D7 kopyaları birleştirir, D8 GPS kaymasını yeniden görülen işaretlerden düzeltir (yalnız 2027 görevinde) |
+| **Mutlak harita hatası** | ~1–1,6 m, RTK'sız GPS'ten. Gerçek GPS'in kaymasını ölçmek gerek (`baris-yapacaklar.md` §1) |
+| **İpuçları simülasyonda kusursuz** | `hint_error_m:=3` ile kıyıdan göz kararı taklit edilir |
 | **Pusula gecikmesi** | Hızlı dönüşte ~5–9°. Kalıcı çözüm pusula filtresini jiroskopla desteklemek; navigator'ı da etkilediği için ayrı adım |
-| **Kanalda bakış mesafesi** | 4,0 m dar kapılarda (2,5 m) köşe kestirebilir; R3'te ölçülecek |
 | **Simülasyondaki varsayımlar** | Dümen açısı ±45°, yanal direnç, GPS kayması, YOLO hata oranları ölçülmedi. Gerçek veriler gelince değişecek |
-| **Teknede ölçülecekler** | Dümen açısı, ZED pusula doğruluğu, ArduPilot `.param`, GPS kayması (open-items) |
+| **Teknede ölçülecekler** | Dümen açısı, ZED pusula doğruluğu, GPS kayması, ZED'in sudan yüksekliği (`baris-yapacaklar.md`) |
+| **Acil durdurma kuralı** | Kumanda kapanınca röle açılabiliyor: 2026 kuralına uymuyor, readiness'tan önce çözülecek |
 
 ---
 
-## 9. Bu inceleme sırasında belgelerde düzeltilenler
+## 9. Gerçek tekne (Faz 7, 23 Aralık'tan beri)
 
-- `ARCHITECTURE.md` §4 node şeması: `mapper`, `heading_source`, RoboBoat topic'leri ve
-  `competition` anahtarı eklendi; §10'da `fake_perception`'ın RoboBoat çıktıları eklendi.
-- `daily-startup.md`: `usv_nodes` test sayısı 8 → 12.
-- Geri kalanı (günlük rehberin RoboBoat bölümleri, launch seçenekleri, sorun giderme,
-  open-items'taki R1–R3 satırları, ARCHITECTURE §15–16) bu adımlarda zaten güncellenmişti.
+Simülasyondaki iki taklidin yerine gerçekleri geçti; aradaki kod aynı. Kurulum, bulunan tuhaflıklar ve
+radyolar `docs/tekne-bilgisayari-kurulumu.md`'de, komutlar `docs/daily-startup.md` §16'da.
+
+```
+ ZED 2i ──► perception ──► detections, heading/zed, imu ─► heading_source, mapper, navigator
+                └─► /ws/videos/<ad>.svo2 (film)                                    │
+ Orange Cube ◄─► fc_bridge ◄── thrusters/pwm ◄──────────────────────────────────────┘
+   │   └─► fix, speed, relay_state, thrusters/actual
+   └─► röle, 4 motor, dümen          ▲ kumanda (MANUAL'de tekneyi o sürer)
+ RFD + Ubiquiti ◄─► telemetry_bridge ◄─► GCS ve öbür tekne
+```
+
+| Dosya | Ne yapar |
+|---|---|
+| `usv_nodes/launch/boat.launch.py` | Bütün tekne tek komutla: MANUAL başlar, `outputs:=true` denmedikçe motora komut gitmez, her zaman kaydeder |
+| `usv_nodes/boat_nodes.py` | Teknenin düğüm listesi (simülasyon da aynı listeyi kullanır), radyonun portunu bulma, ipuçları |
+| `usv_nodes/fc_bridge.py`, `usv_core/fc.py` | Orange Cube: yalnız yeni GPS konumu, röle, PWM yazma seyreltmesi, komut 0,5 s susarsa 1500, röleden sonra 10 s bekleme, MANUAL'de elini çekip kumandaya bırakma |
+| `usv_nodes/perception.py`, `trt_model.py`, `usv_core/yolo.py`, `zed_axes.py` | ZED + YOLO (TensorRT, 28–30 fps): kutular, derinlik, pusula, jiroskop, film |
+| `usv_core/recording.py` | Ne kaydedilir, adı ne olur, disk dolarsa ne olur |
+| `ws/tools/boat_check.py`, `zed_check.py`, `motor_test.py`, `fc_params.py`, `svo_export.py` | İmaj, kamera, motorlar (pervanesiz), Cube parametreleri, filmden mp4 / resim |
+| `ws/tools/radio_test.py` | Üç radyo tek bilgisayarda, gerçek mesajlarla kayıp ve gecikme |
+
+**Güvenlik, kısaca:** motor gücünü röle keser (kumandadan ya da GCS'den). Cube hep ARMED ve son
+PWM'i tutar; bu yüzden Thor ya da USB sürerken giderse tekneyi yalnız kumandanın rölesi durdurur.
 
 ---
 
@@ -597,7 +618,7 @@ Mesajlar (`usv_interfaces`): `NavStatus`'a `task_queue`, `tasks_done`, `found`; 
    hareketler (roboboat_drive, side_path, roboboat_avoid) → yol izleyici → karıştırıcı
 ```
 
-Teknede değişmeyecek olan: GCS ve RoboCommand kıyıda; teknede `telemetry_bridge` RFD'yi seri
+GCS ve RoboCommand kıyıda; teknede `telemetry_bridge` RFD'yi seri
 porttan, Ubiquiti'yi ağdan dinler. Simülasyonda `link:=true` (UDP bu bilgisayarda, RFD yerine
 `fake_radio.py`). İki tekne birbirini GCS'ye giden telemetrinin kopyasından duyar.
 
@@ -612,5 +633,7 @@ porttan, Ubiquiti'yi ağdan dinler. Simülasyonda `link:=true` (UDP bu bilgisaya
 | `ws/tools/dev/passage_replay.py`, `passage_sim.py` | Task 1'i kayıttan oynatmak; kaba benzetimde yüzlerce koşu |
 | `ws/tools/dev/task_replay.py` | Marina ve Task 2'yi kayıttan oynatmak; marina renklerinin karelerden okunuşu |
 
-Kayıtlarda navigatörün logu yok; tekne bir anda ne düşündü, yeniden oynatmayla görülür.
+| `ws/tools/bag_log.py` | Kayıttaki günlük: düğümlerin ne dediği (tekne kayıtları; simülasyonda 25 Aralık'tan beri) |
 
+25 Aralık'tan eski simülasyon kayıtlarında günlük yok; tekne bir anda ne düşündü, yeniden oynatmayla
+görülür.

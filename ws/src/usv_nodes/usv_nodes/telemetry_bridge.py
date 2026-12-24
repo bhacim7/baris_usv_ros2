@@ -40,9 +40,9 @@ is left out with a warning and not acked, so the GCS resends it; it must not tak
 Subscribes: nav_status, thrusters/pwm, fix, heading, speed, relay_state, perception/fps,
 sensor_fault, mission/waypoints. Publishes: task_request, peers. Links: udp_listen_port /
 gcs_host:gcs_port and the peers' addresses (Ubiquiti; off when there is neither) and
-serial_port at serial_baud (RFD; empty = off). peers: 'name=number[@host:port],...', every
-boat of the fleet (this one is left out by its number), e.g.
-azure=1@192.168.1.11:15601,marine=2@192.168.1.12:15602.
+serial_port at serial_baud (RFD; empty = off; unplugged, it is opened again when it is back).
+peers: 'name=number[@host:port],...', every boat of the fleet (this one is left out by its
+number), e.g. azure=1@192.168.1.11:15601,marine=2@192.168.1.12:15602.
 """
 
 import math
@@ -95,11 +95,14 @@ class TelemetryBridge(Node):
                 self.get_logger().error(f'Ubiquiti link: {e}; going on without it')
         serial_port = p('serial_port', '').value
         if serial_port:
+            # Not there, or gone while the boat runs: the link itself opens it when it is back
             try:
-                links.append(gcs_link.SerialLink(serial_port, p('serial_baud', 57600).value))
-            except OSError as e:
-                self.get_logger().error(f'RFD {serial_port}: {e}; going on without it')
+                links.append(gcs_link.SerialLink(
+                    serial_port, p('serial_baud', 115200).value, must_open=False))
+            except ValueError as e:   # a speed there is not
+                self.get_logger().error(f'RFD {e}; going on without it')
         self.links = gcs_link.Links(links)
+        self.lost = {}                # link name -> why it is gone, as last logged
         self.filter = gcs_link.CommandFilter()
         self.in_flight = None         # cq whose service call has not answered yet ...
         self.in_flight_t = 0.0        # ... and since when
@@ -194,8 +197,21 @@ class TelemetryBridge(Node):
         self.peer_pub.publish(msg)
 
     # ------------------------------------------------------------------ commands
+    def say_lost(self):
+        for link in self.links.links:
+            lost = getattr(link, 'lost', '')
+            if bool(lost) != bool(self.lost.get(link.name, '')):
+                if lost:
+                    self.get_logger().error(f'{link.name} LOST: {lost}; it is opened again '
+                                            'when it is back')
+                else:
+                    self.get_logger().info(f'{link.name} is back')
+            self.lost[link.name] = lost
+
     def poll(self):
-        for link, obj in self.links.read():
+        got = self.links.read()
+        self.say_lost()
+        for link, obj in got:
             try:
                 self.take(link, obj)
             except Exception as e:     # noqa: B902 (whatever the radio made of it)
@@ -204,7 +220,7 @@ class TelemetryBridge(Node):
 
     def take(self, link, obj):
         if 'cmd' not in obj:
-            self.on_peer(link, obj)   # another boat's telemetry; else the drone, an echo
+            self.on_peer(link, obj)   # another boat's telemetry; else an echo
             return
         target = obj.get('target_id')
         if target is not None and int(target) != self.boat:
