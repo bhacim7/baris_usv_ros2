@@ -131,10 +131,11 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 - [x] Bütün tekneyi açan `boat.launch.py` ve teknede kayıt (`daily-startup.md` §16.1): **24 Aralık'ta Thor'da
       denendi** (`deneme_1`, `deneme_3`; içeride, itici bataryası yok). Film yazılırken 29-30 fps; MANUAL'de
       14 ve 31 s sabit tutulan çubuk düşmedi; kabloyla (UDP) GCS'ten AUTO, MANUAL ve acil durdurma çalıştı.
-- [ ] Sol çubuk bırakılınca kanal 3 1528'de kaldı (sağdaki 1500'e döndü): kumandada bakılacak; röle
-      açıkken MANUAL'de sol motorlar yavaş dönebilir.
-- [ ] Radyolar: GCS 2, Azure 7, Marine 6 (4 numara belirgin zayıf, kullanılmaz). Hava hızı 64 → 224 ve
-      üç radyolu yazılım (multipoint) konuşulacak.
+- Kumandanın sol çubuğu kendiliğinden ortaya gelmez, bırakılan yerde kalır (Barış): röleyi açmadan önce
+      1500'e getir (`fc_bridge` satırında `RC 1 2 3 7`'nin üçüncüsü).
+- [ ] Radyolar: GCS 2, Azure 7, Marine 6 (4 numara belirgin zayıf, kullanılmaz). Üç radyolu
+      yazılım (multipoint 3.00MP), hava hızı 125, seri hız 115200, Windows'ta
+      yapılacak; sonra Thor'da `boat.launch.py` ile.
 - [ ] Pervaneler takılı, tekne bağlıyken suda itme yönü; sonra iskele testi; readiness videosu (Ocak).
 
 ---

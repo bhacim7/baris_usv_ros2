@@ -79,7 +79,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[1])
     ap.add_argument('--udp', action='store_true', help='use the network link')
     ap.add_argument('--rfd', default='', help='serial port of the RFD (sim: /tmp/usv_rfd_gcs)')
-    ap.add_argument('--baud', type=int, default=57600)
+    ap.add_argument('--baud', type=int, default=115200,
+                    help="the RFD's serial speed (S1 of the radios)")
     ap.add_argument('--host', default='127.0.0.1',
                     help="boats' address for UDP; '' = each profile's ip")
     sub = ap.add_subparsers(dest='what', required=True)

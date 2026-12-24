@@ -2422,7 +2422,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.cmb_baud = QtWidgets.QComboBox();
         self.cmb_baud.addItems(["57600", "115200"]);
-        self.cmb_baud.setCurrentText("57600")
+        self.cmb_baud.setCurrentText("115200")   # the radios' S1 (2026: 57600)
         top_lay.addWidget(self.cmb_baud)
         self.chk_csv = QtWidgets.QCheckBox("CSV");
         top_lay.addWidget(self.chk_csv)
