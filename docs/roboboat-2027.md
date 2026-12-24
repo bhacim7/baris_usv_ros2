@@ -2088,7 +2088,7 @@ Bulunanlar: sağ ön / sağ arka kanalı tersti (düzeltildi: 3 / 2), motorlar r
 (`relay_settle_s`), teknenin ZED'inin pusulası `NOT_GOOD`, Cube'un yönü kuzeye göre değil (tek GPS), röle
 kendiliğinden açılabiliyor (karar: şimdilik böyle). Hepsi ve kalanlar `tekne-bilgisayari-kurulumu.md` §3-4.
 Güvenlik betiği (Thor giderse Cube motorları durdursun) ertelendi (Barış); suya inmeden hatırlatılacak.
-**24 Aralık: bütün tekne ve kayıt yazıldı** (Thor'da denenecek; `daily-startup.md` §16.1). `boat.launch.py`
+**24 Aralık: bütün tekne ve kayıt yazıldı ve Thor'da denendi** (içeride, bataryasız; `daily-startup.md` §16.1). `boat.launch.py`
 yalın hâliyle altı düğümü ve kaydı açar; MANUAL başlar, `outputs:=true` denmedikçe motora komut gitmez,
 simülasyonun ipuçları kullanılmaz. Ayrı bir `recorder` düğümü yok: kayıt = rosbag (`usv_core/recording.py`
 konu listesi) + ZED'in `.svo2` filmi (`perception`), mp4 / resim `ws/tools/svo_export.py`. 2026'nın CSV ve

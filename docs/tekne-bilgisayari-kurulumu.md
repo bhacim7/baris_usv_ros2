@@ -128,8 +128,11 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
       oynama bile dümeni Thor'dan kumandaya geri alır (ArduPilot kodu, 24 Aralık).
 - [ ] Dışarıda: GPS uydu ve hız, ZED pusulasının dört yönde telefonla karşılaştırılması, `only:=sensors`
       haritası, 10 dakika duran teknede GPS kaydı.
-- [ ] Bütün tekneyi açan `boat.launch.py` ve teknede kayıt: **yazıldı (24 Aralık), Thor'da denenecek**
-      (`daily-startup.md` §16.1): ZED filmi (`.svo2`) ile fps, MANUAL'de kumandayla sürüş, GCS bağlantısı.
+- [x] Bütün tekneyi açan `boat.launch.py` ve teknede kayıt (`daily-startup.md` §16.1): **24 Aralık'ta Thor'da
+      denendi** (`deneme_1`, `deneme_3`; içeride, itici bataryası yok). Film yazılırken 29-30 fps; MANUAL'de
+      14 ve 31 s sabit tutulan çubuk düşmedi; kabloyla (UDP) GCS'ten AUTO, MANUAL ve acil durdurma çalıştı.
+- [ ] Sol çubuk bırakılınca kanal 3 1528'de kaldı (sağdaki 1500'e döndü): kumandada bakılacak; röle
+      açıkken MANUAL'de sol motorlar yavaş dönebilir.
 - [ ] Radyolar: GCS 2, Azure 7, Marine 6 (4 numara belirgin zayıf, kullanılmaz). Hava hızı 64 → 224 ve
       üç radyolu yazılım (multipoint) konuşulacak.
 - [ ] Pervaneler takılı, tekne bağlıyken suda itme yönü; sonra iskele testi; readiness videosu (Ocak).

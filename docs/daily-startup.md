@@ -982,7 +982,7 @@ sürülsün denince sonuna `outputs:=true`. Her zaman **MANUAL** başlar; AUTO y
 **Kayıt** bütün teknede her zaman açık (`record:=no` kapatır, ad verilmezse `azure_<tarih>_<saat>`);
 `only:=...` ile yalnız `record:=<ad>` denirse:
 - `/ws/bags/<ad>`: bütün konular ve düğümlerin log'u. Bakmak: `ros2 bag info /ws/bags/<ad>`
-- `/ws/videos/<ad>.svo2`: ZED'in filmi (iki mercek + sensörler; saatte yaklaşık 8 GB, ölçülecek). Derinlik ve YOLO
+- `/ws/videos/<ad>.svo2`: ZED'in filmi (iki mercek + sensörler; içeride, duran sahnede saatte 5 GB, suda daha çok olabilir). Derinlik ve YOLO
   sonradan yeniden koşturulabilir. `video:=false` filmsiz.
 - mp4: `python3 /ws/tools/svo_export.py /ws/videos/<ad>.svo2`; veri seti için saniyede bir resim: `--every 1.0`
 

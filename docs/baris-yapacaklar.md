@@ -59,8 +59,8 @@ Son güncelleme: 24 Aralık 2026.
 - Programı Ctrl+C ile kapatmak PWM'leri 1500 yapar, **röleyi kapatmaz** (karar: yeterli).
 - [ ] Dümen servolarını takınca `motor_test.py --only steer`; AUTO'dan önce Mission Planner'da `RC2_DZ`
       0 → 30 (yoksa kumandanın en küçük oynaması dümeni geri alır).
-- [ ] Thor'da `boat.launch.py`'nin tamamı ve kayıt: önce itici bataryası takılı değilken
-      (`daily-startup.md` §16.1).
+- [x] Thor'da `boat.launch.py`'nin tamamı ve kayıt (24 Aralık, içeride, bataryasız).
+- [ ] Kumandanın sol çubuğu bırakılınca 1528'de kalıyor (1500 olmalı): yayı ya da trim ayarı?
 - [ ] **Dışarıda (Azure):** GPS, pusula, harita, 10 dakikalık duran GPS kaydı.
 - [ ] **AGX Orin:** `tekne-bilgisayari-kurulumu.md` §5.1'deki komutların çıktısı (en önemlisi
       `cat /etc/nv_tegra_release`). Hocaya sor: hangi JetPack ile flash etti, sistem dahili diskte mi

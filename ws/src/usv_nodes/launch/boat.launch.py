@@ -20,7 +20,7 @@ nowhere (they are recorded).
 Recording, with the whole boat always (record:=no: none), else with record:=<name> or yes:
 
     /ws/bags/<name>            every topic and the nodes' log (ros2 bag info /ws/bags/<name>)
-    /ws/videos/<name>.svo2     what the ZED saw, about 8 GB an hour; video:=false = without
+    /ws/videos/<name>.svo2     what the ZED saw, 5 GB an hour or more; video:=false = without
                                (/ws/tools/svo_export.py makes an mp4 or pictures of it)
     record:=pier_1             the name; else azure_<date>_<time>
 
@@ -141,7 +141,8 @@ def record(arg, profile, has_camera, always):
     return name, film, [
         LogInfo(msg=f'Recording {bag}' + (f' and {film}' if film else ', no film')
                 + f' ({free:.0f} GB free)'),
-        ExecuteProcess(cmd=['ros2', 'bag', 'record', '-o', bag] + topics, output='screen')]
+        ExecuteProcess(cmd=['ros2', 'bag', 'record', '-o', bag, '--topics'] + topics,
+                       output='screen')]
 
 
 def mission_of(arg):
