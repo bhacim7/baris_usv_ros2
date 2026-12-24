@@ -52,3 +52,26 @@ def test_the_model_classes_are_ours_and_as_many_as_the_model_has():
         perception.check_classes(names, (1, 31, 19320))
     with pytest.raises(RuntimeError, match='bouy_red'):
         perception.check_classes(['bouy_red'], (1, 5, 19320))
+
+
+def test_the_simulations_hints_do_not_go_to_the_water():
+    out = boat_nodes.navigator_overrides(boat_nodes.choose_mission(course()))
+    assert out['roboboat.marina.hint'] == '34,-75'
+    boat_nodes.set_hints(out, {'task1': ' 12, -3.5', 'marina': '', 'task2': ''})
+    assert out['roboboat.safe_passage.entry_hint'] == '12,-3.5'
+    assert out['roboboat.marina.hint'] == out['roboboat.sprint.hint'] == ''
+    with pytest.raises(ValueError, match='hint_marina:=5'):
+        boat_nodes.set_hints(out, {'marina': '5'})
+
+
+def test_the_radio_is_the_adapter_that_is_not_the_cube():
+    cube = '/dev/serial/by-id/usb-Hex_ProfiCNC_CubeOrange_1-if00'
+    ftdi = '/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A1-if00-port0'
+    assert boat_nodes.find_rfd([cube, ftdi]) == ftdi
+    assert boat_nodes.find_rfd([cube]) == ''
+    with pytest.raises(RuntimeError, match='rfd:='):
+        boat_nodes.find_rfd([ftdi, ftdi + 'b', cube])
+
+
+def test_the_fleet_is_every_profile():
+    assert [p.name for p in boat_nodes.fleet()] == ['azure', 'marine']

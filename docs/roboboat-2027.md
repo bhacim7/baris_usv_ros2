@@ -2059,7 +2059,7 @@ karada, iskelede test · 7 readiness videosu (Ocak).
 **Durum (23 Aralık):** 1 ve 2 bitti: imaj kuruldu, `boat_check.py` temiz (GPU, TensorRT 10.13.3.9, ZED SDK
 5.6.1), usv_core 972 test 156 s (dizüstünde 163 s), usv_nodes 22. 2b yazıldı: teknenin düğüm listesi
 `usv_nodes/boat_nodes.py`'de, simülasyon ve `boat.launch.py` aynı listeyi kullanır;
-`sim.launch.py boat_nodes:=false` (`daily-startup.md` §16.1). İlk koşu `thor_s1` (readiness, düğümler
+`sim.launch.py boat_nodes:=false` (`daily-startup.md` §16.2). İlk koşu `thor_s1` (readiness, düğümler
 Thor'da) `ready_s2` ile aynı: 18,5 s, kapı ortasından -7/-4 cm, temas 0, en uzun komut arası 0,04 s,
 sensör kesintisi yok, RTF 0,57. Tam 2027 koşusu `thor_s2` de temiz: Task 1 88 s (0 yanlış geçiş, EXIT 403°),
 marina bölme 2 (güverteye 0,15 m), Task 2 sprint 51,1 s (tur 389°), temas 0, en uzun komut arası
@@ -2088,6 +2088,13 @@ Bulunanlar: sağ ön / sağ arka kanalı tersti (düzeltildi: 3 / 2), motorlar r
 (`relay_settle_s`), teknenin ZED'inin pusulası `NOT_GOOD`, Cube'un yönü kuzeye göre değil (tek GPS), röle
 kendiliğinden açılabiliyor (karar: şimdilik böyle). Hepsi ve kalanlar `tekne-bilgisayari-kurulumu.md` §3-4.
 Güvenlik betiği (Thor giderse Cube motorları durdursun) ertelendi (Barış); suya inmeden hatırlatılacak.
+**24 Aralık: bütün tekne ve kayıt yazıldı** (Thor'da denenecek; `daily-startup.md` §16.1). `boat.launch.py`
+yalın hâliyle altı düğümü ve kaydı açar; MANUAL başlar, `outputs:=true` denmedikçe motora komut gitmez,
+simülasyonun ipuçları kullanılmaz. Ayrı bir `recorder` düğümü yok: kayıt = rosbag (`usv_core/recording.py`
+konu listesi) + ZED'in `.svo2` filmi (`perception`), mp4 / resim `ws/tools/svo_export.py`. 2026'nın CSV ve
+costmap çıktıları TEKNOFEST teslimiydi, yapılmadı. ArduPilot kodundan bulundu: `DO_SET_SERVO`'dan sonra
+çubuk oynayana kadar Thor'un değeri kalır; `fc_bridge` MANUAL'de de 1500 yazdığı için kumandayla
+sürülemezdi. Artık MANUAL'de 1 s 1500, sonra yazmıyor (`transmitter_in_manual`).
 Modelin sınıf listesi 24, `classes.py` 27: liste `perception.yaml`'de.
 Sapma ayarı (`magnetic_declination_deg`, İstanbul +6, Sarasota -6) sahada değiştirilir. Simülasyon yavaş aktığı için ağ
 gecikmesi gerçekte olacağından küçük görünür; gerçek teknede bu ağ zaten yok.

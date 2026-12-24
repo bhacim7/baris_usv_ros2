@@ -8,6 +8,11 @@ The flight controller's side of the boat, without the link itself (usv_nodes.fc_
   gps_status, position, heading_deg, relay_state    MAVLink fields -> ours
 
 DO_SET_SERVO latches: the FC holds the last value it got, also when this computer is gone.
+
+Our channels are RC pass-through (SERVOn_FUNCTION RCINx). After a DO_SET_SERVO the FC keeps
+our value until the transmitter's stick has MOVED by more than its dead zone (ArduPilot,
+SRV_Channel::output_ch); a stick held still loses to every new write. So who drives by the
+transmitter must not be written over: Outputs, release_s.
 """
 
 import math
@@ -62,10 +67,14 @@ class Outputs:
     The motors have no power without the relay and their drivers need some seconds of 1500
     after it (Azure, 2026-12-23): told the relay's state (relay()), command() keeps everything
     but `steer` at 1500 for settle_s after it came on, and, wait_for_relay, while it is off.
+
+    release_s: with nobody driving from here - the navigator in MANUAL (manual()) or silent -
+    1500 goes out for that long and then nothing more: the transmitter has the channels. The
+    motors still wait for the relay and its settling. None = 1500 for ever.
     """
 
     def __init__(self, channels, timeout_s=0.5, min_delta_us=3, refresh_s=0.5,
-                 settle_s=0.0, wait_for_relay=False):
+                 settle_s=0.0, wait_for_relay=False, release_s=None):
         if len(set(channels.values())) != len(channels):
             raise ValueError(f'two outputs on one channel: {channels}')
         self.channels = dict(channels)
@@ -76,6 +85,10 @@ class Outputs:
         self.settle_s, self.wait_for_relay = settle_s, wait_for_relay
         self.relay_on = None          # the last known state
         self.settled = -math.inf      # when the motors may turn after the relay came on
+        self.release_s = release_s
+        self.in_manual = False        # the navigator's word
+        self.idle_since = None        # nobody drives from here since then
+        self.released = False         # the transmitter has the channels
 
     def _write(self, values, now, force):
         return [(self.channels[n], int(v)) for n, v in values.items()
@@ -96,6 +109,10 @@ class Outputs:
         self.relay_on = bool(state)
         return came_on
 
+    def manual(self, state):
+        """Take the navigator's word on MANUAL; only with release_s does it change anything."""
+        self.in_manual = bool(state) and self.release_s is not None
+
     def held(self, now):
         return (self.wait_for_relay and self.relay_on is False) or now < self.settled
 
@@ -105,6 +122,11 @@ class Outputs:
         if bad:
             raise ValueError(f'not a PWM: {bad}')
         self.heard, self.silent = now, False
+        if self.in_manual:
+            return self._idle(now)
+        # Taking the channels back from the transmitter: all of them, now
+        force = force or self.released
+        self.idle_since, self.released = None, False
         if self.held(now):
             values = {n: v if n == 'steer' else NEUTRAL for n, v in values.items()}
         return self._write(values, now, force)
@@ -116,7 +138,21 @@ class Outputs:
         if self.heard is not None and now - self.heard <= self.timeout_s:
             return []
         first, self.silent = not self.silent, True
+        if self.release_s is not None:
+            return self._idle(now)
         return self.neutral(now, force=first)
+
+    def _idle(self, now):
+        """Return 1500, and after release_s nothing: nobody drives from here."""
+        first = self.idle_since is None
+        if first:
+            self.idle_since = now
+        self.released = now - self.idle_since >= self.release_s
+        if not self.released:
+            return self.neutral(now, force=first)
+        if self.held(now):
+            return self._write({n: NEUTRAL for n in self.channels if n != 'steer'}, now, False)
+        return []
 
 
 def gps_status(fix_type):

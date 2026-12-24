@@ -27,4 +27,10 @@
     motors_wait_for_relay: true  # relay off: the motors get 1500 whatever is asked (the motor
                                  # test on land sets false: it checks the channels that way)
 
+    # true (boat.launch.py, the whole boat): with the navigator in MANUAL or silent, 1500 for
+    # release_s and then nothing: the transmitter drives. Else 1500 is written every
+    # servo_refresh_s, and the FC drops a stick that is held still at every write
+    transmitter_in_manual: false
+    release_s: 1.0
+
     relay_instance: 0            # RELAY1; MAVLink counts from 0

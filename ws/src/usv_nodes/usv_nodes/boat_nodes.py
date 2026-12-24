@@ -5,6 +5,7 @@ One list for both: usv_sim's sim.launch.py (everything on one computer) and boat
 (the boat's computer alone), so what is tried in simulation is what the boat starts.
 """
 
+import glob
 import os
 
 from ament_index_python.packages import get_package_share_directory
@@ -82,13 +83,18 @@ def perception_node(profile, overrides):
                 respawn=True, respawn_delay=2.0)
 
 
-def fc_node(profile, outputs, motors_wait_for_relay=True):
-    """Return the Orange Cube's node; outputs False = it only listens."""
+def fc_node(profile, outputs, motors_wait_for_relay=True, transmitter_in_manual=False):
+    """
+    Return the Orange Cube's node; outputs False = it only listens.
+
+    transmitter_in_manual: in MANUAL nothing is written, the transmitter drives.
+    """
     return Node(package='usv_nodes', executable='fc_bridge', namespace=profile.name,
                 output='screen',
                 parameters=[os.path.join(config_dir(), 'fc_bridge.yaml'),
                             {'outputs': outputs,
-                             'motors_wait_for_relay': motors_wait_for_relay}],
+                             'motors_wait_for_relay': motors_wait_for_relay,
+                             'transmitter_in_manual': transmitter_in_manual}],
                 respawn=True, respawn_delay=2.0)
 
 
@@ -98,6 +104,76 @@ def mapper_node(profile, overrides, clock):
                 output='screen',
                 parameters=[os.path.join(config_dir(), 'mapper.yaml'), *overrides, clock],
                 respawn=True, respawn_delay=2.0)
+
+
+def fleet():
+    """Return the profile of every boat there is (config/boats/*.yaml), by number."""
+    names = [os.path.splitext(os.path.basename(f))[0]
+             for f in glob.glob(os.path.join(config_dir(), 'boats', '*.yaml'))]
+    return sorted((load_profile(n) for n in names), key=lambda p: p.number)
+
+
+def telemetry_node(profile, boats, serial_port, gcs_host=None, boat_host=None):
+    """
+    Return the GCS link's node.
+
+    boats: the profiles of the whole fleet (step 12: they hear each other); gcs_host: None =
+    telemetry_bridge.yaml's; boat_host: one address for every boat (the simulation), None =
+    each profile's.
+    """
+    own = {'boat_number': profile.number, 'udp_listen_port': profile.udp_port,
+           'serial_port': serial_port,
+           'peers': ','.join(f'{p.name}={p.number}@{boat_host or p.ip}:{p.udp_port}'
+                             for p in boats)}
+    if gcs_host is not None:
+        own['gcs_host'] = gcs_host
+    return Node(package='usv_nodes', executable='telemetry_bridge', namespace=profile.name,
+                output='screen',
+                parameters=[os.path.join(config_dir(), 'telemetry_bridge.yaml'), own],
+                respawn=True, respawn_delay=2.0)
+
+
+def find_rfd(ports=None):
+    """
+    Return the RFD900x radio's port: the one serial adapter that is not the Orange Cube.
+
+    '' = none plugged in; more than one is an error (say which: rfd:=/dev/serial/by-id/...).
+    """
+    if ports is None:
+        ports = glob.glob('/dev/serial/by-id/*')
+    ports = sorted(p for p in ports
+                   if not any(n in p.lower() for n in ('cube', 'ardupilot', 'hex')))
+    if len(ports) > 1:
+        raise RuntimeError('more than one serial adapter, say which is the radio (rfd:=...): '
+                           + ', '.join(ports))
+    return ports[0] if ports else ''
+
+
+# The course file's hints say where things are in the simulation's course
+HINTS = {'task1': 'roboboat.safe_passage.entry_hint', 'marina': 'roboboat.marina.hint',
+         'task2': 'roboboat.sprint.hint'}
+
+
+def set_hints(navigator, given):
+    """
+    Take the course file's hints out of the navigator's parameters and put in those given.
+
+    given: {task of HINTS: 'ahead_m,left_m' from where the boat starts, '' = none}: what a
+    team member on the shore says of the real course.
+    """
+    for key in navigator:
+        if key.startswith('roboboat.hint.') or key in HINTS.values():
+            navigator[key] = ''
+    for task, text in given.items():
+        if not text:
+            continue
+        try:
+            ahead, left = (float(v) for v in text.split(','))
+        except ValueError:
+            raise ValueError(f"hint_{task}:={text}: ahead,left in metres, e.g. "
+                             f"hint_{task}:='11,0'") from None
+        navigator[HINTS[task]] = f'{ahead:g},{left:g}'
+    return navigator
 
 
 def boat_nodes(profile, navigator, mapper, clock):

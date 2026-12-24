@@ -71,7 +71,7 @@ Aşağıdakileri Barış kendisi çalıştırdı. Komutların yanındaki "nerede
 ### 2.5 Simülasyon PC'de, teknenin programı Thor'da
 Gazebo PC'de koştu, navigator Thor'da: `thor_s1` (readiness) ve `thor_s2` (bütün 2027 koşusu)
 temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılıyken yapılmaz**
-(`daily-startup.md` §16.1).
+(`daily-startup.md` §16.2).
 
 ### 2.6 YOLO modeli
 1. PC: `.pt` → ONNX (`yolo export ... format=onnx imgsz=736,1280`).
@@ -116,16 +116,20 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 | Kumanda kapanınca Cube fark etmiyor | Alıcı kayıtlı değerleri gönderiyor: çubuklar ortada, kanal 7 = 2011 | "RC satırında sayı var" kumandanın açık olduğunu **göstermez** |
 | **Röle kendiliğinden açılabiliyor** | Röle anahtardan kapalıyken kumanda kapanırsa 988 → 2011 "anahtar açıldı" sayılır | Şimdilik böyle (Barış). Röle kapalıyken kumandayı kapatma; tekneye dokunmadan önce itici bataryasını çıkar |
 | Thor ya da USB giderse motorlar son komutta kalır | Cube son PWM'i tutar | Röleyi kumandadan kapat. Çözüm önerisi (Cube'da küçük betik) ertelendi |
+| Program açıkken kumandayla sürülemezdi (denenmeden, koddan bulundu) | Cube, Thor'un her yazışından sonra çubuk **oynayana** kadar Thor'un değerini tutar; Thor MANUAL'de de yarım saniyede bir 1500 yazıyordu | Bütün teknede `fc_bridge` MANUAL'de 1 s 1500 yazıp elini çeker |
 | Ctrl+C röleyi kapatmaz | Yalnız PWM'ler 1500 olur | Böyle kalıyor (Barış) |
 
 ---
 
 ## 4. Thor'da kalanlar
 
-- [ ] Dümen servoları takılınca `motor_test.py --only steer`; titrerse `RC2_DZ` 0 → 30.
+- [ ] Dümen servoları takılınca `motor_test.py --only steer`.
+- [ ] `RC2_DZ` 0 → 30 (Mission Planner), **AUTO'dan önce**: 0 iken kumandanın dümen kanalındaki 1 µs'lik
+      oynama bile dümeni Thor'dan kumandaya geri alır (ArduPilot kodu, 24 Aralık).
 - [ ] Dışarıda: GPS uydu ve hız, ZED pusulasının dört yönde telefonla karşılaştırılması, `only:=sensors`
       haritası, 10 dakika duran teknede GPS kaydı.
-- [ ] Teknede kayıt (`recorder`) ve bütün tekneyi açan `boat.launch.py` (navigator + GCS). Yazılmadı.
+- [ ] Bütün tekneyi açan `boat.launch.py` ve teknede kayıt: **yazıldı (24 Aralık), Thor'da denenecek**
+      (`daily-startup.md` §16.1): ZED filmi (`.svo2`) ile fps, MANUAL'de kumandayla sürüş, GCS bağlantısı.
 - [ ] Radyolar: GCS 2, Azure 7, Marine 6 (4 numara belirgin zayıf, kullanılmaz). Hava hızı 64 → 224 ve
       üç radyolu yazılım (multipoint) konuşulacak.
 - [ ] Pervaneler takılı, tekne bağlıyken suda itme yönü; sonra iskele testi; readiness videosu (Ocak).

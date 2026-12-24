@@ -23,14 +23,18 @@ where the time went. A camera silent for GRAB_TIMEOUT_S ends the node; the launc
 again. snapshot_s: that often the picture with its boxes goes to snapshot_file (to look at it
 over SSH in VS Code; 0 = never).
 
-Not here: /usv/buoys (TEKNOFEST), the video and the .svo recording (recorder, to come), the
-second camera.
+svo_file: the ZED's own film (both lenses and its sensors, H.265 by the Jetson's encoder) of
+every frame grabbed; a name that is taken gets _2. If it cannot be written, or the disk is
+nearly full, the log says so and the camera goes on without it.
+
+Not here: /usv/buoys (TEKNOFEST), the second camera.
 
 Topic names are relative to the boat's namespace: /usv/... above is /azure/... on Azure.
 """
 
 import math
 import os
+import signal
 import threading
 import time
 
@@ -42,7 +46,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import Imu, NavSatFix
 from std_msgs.msg import Float32
-from usv_core import zed_axes
+from usv_core import recording, zed_axes
 from usv_core.classes import ROBOBOAT
 from usv_core.detection import measure_boxes
 from usv_core.heading import HeadingFilter, LEGACY_DECLINATION_DEG, zed_heading
@@ -81,6 +85,7 @@ class Perception(Node):
         self.depth_mode = p('depth_mode', 'NEURAL_LIGHT').value
         self.snapshot_s = p('snapshot_s', 0.0).value
         self.snapshot_file = p('snapshot_file', '/ws/bags/perception.jpg').value
+        self.svo_file = p('svo_file', '').value
         model_file = p('model_file', '').value
 
         self.heading = None           # /usv/heading
@@ -137,6 +142,39 @@ class Perception(Node):
         left = conf.calibration_parameters.left_cam       # the factory's, as legacy
         self.fx, self.cx = float(left.fx), float(left.cx)
         self.image, self.depth, self.sensors = sl.Mat(), sl.Mat(), sl.SensorsData()
+        self.filming = ''             # the .svo2 being written
+        if self.svo_file:
+            self.start_film()
+
+    def start_film(self):
+        sl = self.sl
+        try:
+            os.makedirs(os.path.dirname(self.svo_file), exist_ok=True)
+            path = recording.free_path(self.svo_file)
+            err = self.zed.enable_recording(
+                sl.RecordingParameters(path, sl.SVO_COMPRESSION_MODE.H265))
+        except Exception as e:                # no film is no reason to have no camera
+            err = repr(e)
+        if err == sl.ERROR_CODE.SUCCESS:
+            self.filming = path
+            self.get_logger().info(f'filming to {path}')
+        else:
+            self.get_logger().error(f'NO FILM ({self.svo_file}): {err}')
+
+    def check_film(self):
+        """Return how the film is doing, for the log; end it before the disk is full."""
+        if not self.filming:
+            return '; NO FILM' if self.svo_file else ''
+        free = recording.free_gb(os.path.dirname(self.filming))
+        if free < recording.STOP_FREE_GB:
+            self.zed.disable_recording()
+            self.filming = ''
+            self.get_logger().error(f'the disk is nearly full ({free:.1f} GB): film stopped')
+            return '; NO FILM'
+        try:
+            return f'; film {os.path.getsize(self.filming) / 1e6:.0f} MB'
+        except OSError:
+            return '; film: no file'
 
     def run(self):
         try:
@@ -157,6 +195,8 @@ class Perception(Node):
             if not self.stopping.is_set():                # not our own shutdown
                 self.failure = e
         finally:
+            if self.filming:
+                self.zed.disable_recording()              # closes the file
             self.zed.close()
 
     def add(self, stage, seconds):
@@ -280,7 +320,8 @@ class Perception(Node):
         took = now - self.last_report
         stages = ', '.join(f'{k} {1000 * v / self.count:.1f}' for k, v in self.spent.items())
         self.get_logger().info(f'{self.count / took:.1f} fps, {self.boxes / self.count:.1f} '
-                               f'boxes a frame; {self.compass}; ms a frame: {stages}')
+                               f'boxes a frame; {self.compass}; ms a frame: {stages}'
+                               + self.check_film())
         self.last_report, self.count, self.boxes, self.spent = now, 0, 0, {}
 
     # ------------------------------------------------------------------ ROS side
@@ -311,6 +352,8 @@ def main(args=None):
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        # Ctrl+C comes twice (terminal and launch): the second must not cut the film short
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         node.stop()
         node.destroy_node()
         rclpy.try_shutdown()

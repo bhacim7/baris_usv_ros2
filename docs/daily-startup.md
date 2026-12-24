@@ -959,7 +959,43 @@ Yeni model: `.pt` bilgisayarda ONNX'e (`yolo export ... format=onnx imgsz=736,12
 `~/usv_models`, container'da `/usr/src/tensorrt/bin/trtexec --onnx=... --saveEngine=... --fp16`. Sınıflar
 değiştiyse `perception.yaml` `class_names` de değişir.
 
-### 16.1 Gazebo bilgisayarda, teknenin düğümleri Thor'da
+### 16.1 Bütün tekne, tek komut
+
+Kamera, Orange Cube, harita, navigator, GCS bağlantısı ve kayıt birlikte. Container içinde:
+```bash
+ros2 launch usv_nodes boat.launch.py mission:=readiness record:=<ad>
+```
+Bu **kuru deneme**: `fc_bridge` yalnız dinler, navigator'ın komutları motora gitmez, kaydedilir. Motorlar da
+sürülsün denince sonuna `outputs:=true`. Her zaman **MANUAL** başlar; AUTO yalnız GCS'ten (ya da
+`ros2 service call /azure/set_manual std_srvs/srv/SetBool "{data: false}"`).
+
+- `outputs:=true` ile MANUAL'de tekneyi **kumanda** sürer: Thor 1 s 1500 yazar, sonra elini çeker (log:
+  `the transmitter drives`). AUTO'da navigator (`the navigator drives`). Navigator susarsa yine kumanda.
+  Röle kapalıyken ve açıldıktan 10 s sonrasına kadar motorlar 1500'de.
+- `mission:=` boş = 2027 koşusu. Parkur dosyasındaki ipuçları simülasyonundur, teknede **kullanılmaz**;
+  kıyıdan bakılıp verilir: `hint_task1:='11,0' hint_marina:='34,-75' hint_task2:='19,-45'` (teknenin
+  başladığı yerden ileri, sola metre).
+- `gcs:=<adres>`: GCS bilgisayarı (boş = 192.168.1.10). Radyo kendiliğinden bulunur (Cube olmayan tek seri
+  bağdaştırıcı); iki tane varsa `rfd:=/dev/serial/by-id/...`; radyosuz `rfd:=no`.
+- `look:=`, `declination:=`, `model:=` yukarıdaki gibi.
+
+**Kayıt** bütün teknede her zaman açık (`record:=no` kapatır, ad verilmezse `azure_<tarih>_<saat>`);
+`only:=...` ile yalnız `record:=<ad>` denirse:
+- `/ws/bags/<ad>`: bütün konular ve düğümlerin log'u. Bakmak: `ros2 bag info /ws/bags/<ad>`
+- `/ws/videos/<ad>.svo2`: ZED'in filmi (iki mercek + sensörler; saatte yaklaşık 8 GB, ölçülecek). Derinlik ve YOLO
+  sonradan yeniden koşturulabilir. `video:=false` filmsiz.
+- mp4: `python3 /ws/tools/svo_export.py /ws/videos/<ad>.svo2`; veri seti için saniyede bir resim: `--every 1.0`
+
+Ctrl+C ile kapat, dosyalar düzgün kapansın. Bu bilgisayara almak (ana makine):
+```bash
+scp -r arge@192.168.137.228:usv_ros2/ws/bags/<ad> ~/usv_ros2/ws/bags/
+```
+
+GCS penceresi teknelere profildeki adresten (192.168.1.11) yazar; Thor kabloyla 192.168.137.228'deyken komut
+denemek için (ana makine, `~/usv_ros2`; teknede `gcs:=192.168.137.1`):
+`python3 ws/tools/gcs_cli.py --udp --host 192.168.137.228 watch`, `... send azure set_manual false`.
+
+### 16.2 Gazebo bilgisayarda, teknenin düğümleri Thor'da
 
 Simülasyon bu bilgisayarda; `heading_source`, `mapper`, `navigator` Thor'da. **Orange Cube Thor'a
 bağlıyken yapma:** konu adları gerçek tekneninkiyle aynı. İki container normalde birbirini duymaz (domain

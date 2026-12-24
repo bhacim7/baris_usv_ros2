@@ -45,7 +45,7 @@ These are not cleaned up during the port, because the gains were tuned against t
 |---|---|---|
 | `usv_interfaces` | ament_cmake | Custom messages and services |
 | `usv_core` | ament_python | ROS-free library. Shared: `navigation`, `planner` (A*, Pure Pursuit), `costmap` (the planner's grid), `mixer`, `heading`, `detection`, `classes`, `nav_config`, `commands`, `safety`, `relay`, `nav_base`; TEKNOFEST only (prefix `teknofest_`, renamed 2026-11-01): `teknofest_navigator`, `teknofest_mission`, `teknofest_task3`, `teknofest_object_memory`, `teknofest_guidance`, `teknofest_costmap`; RoboBoat only (prefix `roboboat_`, plus `world_map`): `roboboat_run`, `roboboat_navigator`, `roboboat_course`, `roboboat_drive`, `roboboat_tasks`, `roboboat_avoid`, `world_map`; RoboBoat 2027 (since 2026-11-06): `mission` (mission manager), `mission_tasks` (rally, hold, home), `allocation` (which boat, badges), `boat` (profiles), `gcs_link` (two-link GCS protocol), `safe_passage`, `safe_passage_task`, `side_path` (Task 1), `marina_model`, `marina_task` (Task 3), `sprint_task` (Task 2). Files are split by job, not mirrored between the profiles. Unit and golden tests |
-| `usv_nodes` | ament_python | `navigator`, `heading_source`, `mapper`, `telemetry_bridge`, `perception`, `fc_bridge` (written); `recorder` (phase 7) |
+| `usv_nodes` | ament_python | `navigator`, `heading_source`, `mapper`, `telemetry_bridge`, `perception`, `fc_bridge`; `launch/boat.launch.py` (the boat's computer) |
 | `usv_sim` | ament_python | `sim_bridge`, `fake_perception`, `survey_drive`, course files (`courses/*.yaml`) and world generator, boat model, `sim.launch.py` |
 | `usv_gz_plugins` | ament_cmake | Gazebo systems (C++): `HullBuoyancy`, buoyancy from the hull mesh. Simulation only; skipped where VRX is absent |
 | `usv_bringup` | ament_python | Boat launch files and per-node YAML parameters (replaces `config.py`). Not created yet: until phase 7 the YAML files live in each package's `config/` and the launch in `usv_sim` |
@@ -68,17 +68,17 @@ These are not cleaned up during the port, because the gains were tuned against t
  │ /usv/thrusters/pwm   /usv/nav_status   /usv/plan            │
  └─────────────────────────────────────────────────────────────┘
        ▲ services                          │
- telemetry_bridge (RFD900x <-> GCS)     recorder (CSV, costmap)
+ telemetry_bridge (RFD900x <-> GCS)     ros2 bag record (boat.launch.py)
 ```
 
 | Node | Legacy origin | Responsibility |
 |---|---|---|
-| `fc_bridge` | `USVController` | Wraps the existing pymavlink class. Publishes position, speed, FC heading and relay state. Applies `ThrusterPwm` with the legacy write thinning. Neutralises thrusters if no command arrives for 0.5 s. Handles relay and emergency stop |
+| `fc_bridge` | `USVController` | Wraps the existing pymavlink class. Publishes position, speed, FC heading and relay state. Applies `ThrusterPwm` with the legacy write thinning. Neutralises thrusters if no command arrives for 0.5 s. In MANUAL, or with a silent navigator, it writes 1500 for 1 s and then nothing, so that the transmitter drives (whole boat, 2026-12-24: the FC drops a stick held still at every `DO_SET_SERVO`). Handles relay and emergency stop |
 | `perception` | `camera_process` | ZED (pyzed) + YOLO + object memory in one process. Publishes buoys, ZED heading, attitude and FPS. Writes the HUD video (frames never leave the process) |
 | `heading_source` | heading selection in `nav_process` | Selects ZED, FC or fused heading (`HEADING_SOURCE`) and publishes `/usv/heading`; nothing when the source is silent (section 9) |
 | `navigator` | `nav_process` | 25 Hz timer: mission state machine, local costmap, A*, Task 2 corridor, LOS/PID and Pure Pursuit, mixer. Publishes `ThrusterPwm` and `NavStatus`. Parameter `competition` picks the rule book: `teknofest` (legacy, GPS points, `/usv/buoys`) or `roboboat` (the run from `/usv/map` and `/usv/detections`); GCS services, modes and the emergency latch are shared (`usv_core.nav_base`) |
 | `telemetry_bridge` | `telem_process`, `utils/telem.py` | 2026 JSON protocol unchanged, over two links at once (2027: Ubiquiti UDP + RFD900x, `usv_core/gcs_link.py`); a command is done once whichever link brings it, `aq` echoed after its service answered. Written 2026-11-10 (step 5a) |
-| `recorder` | CSV + `CostmapRecorder` | Competition deliverables: vehicle CSV (2 Hz, legacy header) and costmap record |
+| `recorder` | CSV + `CostmapRecorder` | Not written (2026-12-24): the CSV and the costmap were TEKNOFEST deliverables. The boat records with `ros2 bag record` and the ZED's film (section 11); where a table below says `recorder`, the bag has it |
 | `sim_bridge` | new | Stands in for `fc_bridge`: commands to Gazebo, FC-side sensors back, with the real hardware's rates and errors (section 10) |
 | `fake_perception` | new | Stands in for `perception`: buoys from ground truth within camera FOV and range, ZED heading and attitude, all with ZED-like errors |
 | `mapper` | new (RoboBoat) | Persistent world map from power-on, also in MANUAL: fuses `/usv/detections` into landmarks (`usv_core.world_map`), publishes `/usv/map`, writes the map to JSON on shutdown |
@@ -360,8 +360,9 @@ Gazebo topics (`gz.msgs.Double`):
 | Output | Producer |
 |---|---|
 | Processed camera video with HUD | `perception` |
-| Vehicle telemetry CSV (2 Hz, legacy header) | `recorder` |
-| Costmap record | `recorder` |
+| The boat's run: every topic and the nodes' log (`/ws/bags/<name>`) | `ros2 bag record` from `boat.launch.py`, always with the whole boat; topics in `usv_core/recording.py` |
+| The boat's film: both lenses and the ZED's sensors (`/ws/videos/<name>.svo2`) | `perception` (`svo_file`); mp4 or pictures with `ws/tools/svo_export.py` |
+| Vehicle telemetry CSV, costmap record (TEKNOFEST) | not written |
 | Full run for replay and analysis | `ros2 bag record` (simulation: `sim.launch.py record:=<name>`; reports `ws/tools/run_report.py`, `ws/tools/map_report.py`) |
 | World map (JSON, every landmark) | `mapper`, on shutdown |
 

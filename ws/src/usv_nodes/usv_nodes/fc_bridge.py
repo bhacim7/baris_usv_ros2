@@ -17,6 +17,9 @@ What sim_bridge publishes in simulation, from the real flight controller:
                        fc_bridge.yaml, with the legacy write thinning (usv_core.fc). Nothing
                        heard for command_timeout_s: all to 1500. The motors also stay at
                        1500 with the relay off and for relay_settle_s after it came on
+  /usv/nav_status      usv_interfaces/NavStatus: with transmitter_in_manual, MANUAL (and a
+                       silent navigator) means 1500 for release_s and then no more writes:
+                       the transmitter drives (usv_core.fc.Outputs). AUTO takes it back
   /usv/set_relay       std_srvs/SetBool; sent again until RELAY_STATUS agrees (usv_core.relay)
   /usv/emergency_stop  std_srvs/Trigger: 1500 at once and relay off; the FC is not disarmed
 
@@ -51,7 +54,7 @@ from std_msgs.msg import Float32, Int8  # noqa: E402
 from std_srvs.srv import SetBool, Trigger  # noqa: E402
 from usv_core import fc  # noqa: E402
 from usv_core.relay import RelayRetry  # noqa: E402
-from usv_interfaces.msg import ThrusterPwm  # noqa: E402
+from usv_interfaces.msg import NavStatus, ThrusterPwm  # noqa: E402
 
 FIELDS = ('rear_left', 'rear_right', 'front_left', 'front_right', 'steer')
 RELAY_STATUS_ID = 376
@@ -89,13 +92,16 @@ class FcBridge(Node):
         stream_hz = p('stream_hz', 5).value
         self.outputs_on = p('outputs', False).value
         self.relay_instance = p('relay_instance', 0).value
+        hand_over = p('transmitter_in_manual', False).value
+        release_s = p('release_s', 1.0).value
         self.outputs = fc.Outputs(
             {n: p(f'channel_{n}', 0).value for n in FIELDS},
             timeout_s=p('command_timeout_s', 0.5).value,
             min_delta_us=p('min_pwm_delta_us', 3).value,
             refresh_s=p('servo_refresh_s', 0.5).value,
             settle_s=p('relay_settle_s', 10.0).value,
-            wait_for_relay=p('motors_wait_for_relay', True).value)
+            wait_for_relay=p('motors_wait_for_relay', True).value,
+            release_s=release_s if hand_over else None)
         if min(self.outputs.channels.values()) < 1:
             raise RuntimeError(f'output channels not set: {self.outputs.channels}')
         self.relay = RelayRetry(log=lambda m: self.get_logger().info(m))
@@ -124,6 +130,7 @@ class FcBridge(Node):
         self.fixes = 0
         self.last_report = time.monotonic()
         self.state = None                     # (mode, armed) last logged
+        self.transmitter_drives = False       # as last logged
         self.failure = None
 
         self.fix_pub = self.create_publisher(NavSatFix, 'fix', 10)
@@ -132,6 +139,7 @@ class FcBridge(Node):
         self.relay_pub = self.create_publisher(Int8, 'relay_state', 10)
         self.actual_pub = self.create_publisher(ThrusterPwm, 'thrusters/actual', 10)
         self.create_subscription(ThrusterPwm, 'thrusters/pwm', self.on_pwm, 10)
+        self.create_subscription(NavStatus, 'nav_status', self.on_nav_status, 10)
         self.create_service(SetBool, 'set_relay', self.on_set_relay)
         self.create_service(Trigger, 'emergency_stop', self.on_emergency_stop)
 
@@ -188,6 +196,9 @@ class FcBridge(Node):
         except ValueError as e:
             self.get_logger().error(f'ThrusterPwm left out, {e}', throttle_duration_sec=1.0)
 
+    def on_nav_status(self, msg):
+        self.outputs.manual(msg.manual)
+
     def tick(self):
         if self.failure is not None:
             raise self.failure                # ends the node; launch starts it again
@@ -204,6 +215,11 @@ class FcBridge(Node):
             if self.outputs.silent and not was:
                 self.get_logger().warn(f'no ThrusterPwm for {self.outputs.timeout_s} s: '
                                        f'outputs to {fc.NEUTRAL}')
+            if self.outputs.released != self.transmitter_drives:
+                self.transmitter_drives = self.outputs.released
+                self.get_logger().info(
+                    'the transmitter drives: nothing is written to the motors'
+                    if self.transmitter_drives else 'the navigator drives')
         want = self.relay.update(self.relay_state(), now)
         if want is not None:
             self.command(mavutil.mavlink.MAV_CMD_DO_SET_RELAY, self.relay_instance, want)

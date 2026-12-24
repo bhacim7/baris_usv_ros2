@@ -84,3 +84,44 @@ def test_motors_wait_for_the_relay_and_its_settling():
     o.relay(0, 0.0)
     assert o.command(ask, 0.0, force=True) == free
     assert o.relay(1, 1.0) and o.command(ask, 2.0, force=True) == held
+
+
+def test_in_manual_the_transmitter_gets_the_channels():
+    neutral = [(6, 1500), (3, 1500), (7, 1500)]
+    o = fc.Outputs(CHANNELS, settle_s=10.0, wait_for_relay=True, release_s=1.0)
+    o.relay(1, 0.0)
+    assert (6, 1700) in o.command(values(1700), 0.0)
+    o.manual(True)
+    assert o.command(values(1700), 0.04) == neutral               # at once, whatever is asked
+    assert o.command(values(1500), 0.60) == neutral               # and once more
+    assert not o.released
+    assert o.command(values(1500), 1.10) == [] and o.released     # hands off
+    assert o.command(values(1500), 9.0) == [] and o.tick(9.02) == []
+    o.manual(False)
+    assert o.command(values(1501), 9.1) == [(6, 1501), (3, 1500), (7, 1500)]
+    assert not o.released                                         # AUTO takes them all back
+
+
+def test_in_manual_the_motors_still_wait_for_the_relay():
+    motors = [(6, 1500), (3, 1500)]
+    o = fc.Outputs(CHANNELS, settle_s=10.0, wait_for_relay=True, release_s=1.0)
+    o.manual(True)
+    o.relay(0, 0.0)
+    o.command(values(1500), 0.0)
+    assert o.command(values(1500), 1.5) == motors                 # off: 1500, not the steering
+    assert o.relay(1, 2.0)
+    assert o.command(values(1500), 11.9) == motors                # settling
+    assert o.command(values(1500), 12.5) == [] and o.released
+
+
+def test_a_silent_navigator_leaves_the_boat_to_the_transmitter():
+    o = fc.Outputs(CHANNELS, release_s=1.0)
+    o.command(values(1700), 0.0)
+    assert o.tick(0.4) == []
+    assert len(o.tick(0.6)) == 3 and not o.released               # 1500 first
+    assert o.tick(1.7) == [] and o.released
+    o = fc.Outputs(CHANNELS)                                      # not asked for: as before
+    o.manual(True)
+    assert (6, 1700) in o.command(values(1700), 0.0)
+    o.tick(0.6)
+    assert len(o.tick(5.0)) == 3 and not o.released

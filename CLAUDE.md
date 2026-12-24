@@ -21,8 +21,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 ## Durum (24 Aralık 2026)
 - **Thor'un ilk günü bitti (23 Aralık):** Azure'da container, YOLO (28–30 fps), ZED, Orange Cube
   (`fc_bridge`), röle ve dört motor (tek tek, pervanesiz) çalıştı. Sıradaki: dümen servoları ve
-  dışarıda GPS / pusula / harita testi (Barış), bütün tekneyi açan `boat.launch.py` ve `recorder`
-  (yazılmadı), sonra AGX Orin. Ayrıntı `docs/tekne-bilgisayari-kurulumu.md`.
+  dışarıda GPS / pusula / harita testi (Barış), 24 Aralık'ta yazılan bütün tekne + kayıt
+  (`boat.launch.py`, `daily-startup.md` §16.1) Thor'da denenecek, sonra AGX Orin. Ayrıntı `docs/tekne-bilgisayari-kurulumu.md`.
 - **Şu anki iş: Faz 7, gerçek tekne** (23 Aralık'ta başladı). Plan, kararlar ve
   sıra `docs/roboboat-2027.md` "Faz 7: AGX Thor" (`docker/Dockerfile.boat`, `fc_bridge`,
   `perception` (ZED + YOLO), `boat.launch.py`, iskele testleri, Proof of Readiness videosu Ocak

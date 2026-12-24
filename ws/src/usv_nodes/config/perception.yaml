@@ -26,3 +26,4 @@
     depth_mode: NEURAL_LIGHT    # as in 2026
     snapshot_s: 0.0             # > 0: that often the picture with its boxes, to look at
     snapshot_file: /ws/bags/perception.jpg
+    svo_file: ''                # the ZED's film, .svo2; '' = none. boat.launch.py sets it
