@@ -9,9 +9,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
 
-- [ ] **Radyolar, bu bilgisayarda (Thor gerekmez):** üç radyoyu tak, `ws/tools/radio_test.py`
-      (`daily-startup.md` §6.8). Gerçek mesajlarla kayıp ve gecikme, teknelerin birbirini duyması. Bir
-      kerelik önce: `sudo usermod -aG dialout $USER`, sonra oturumu kapatıp aç.
+- [ ] **Radyo mesajları:** ilk ölçüm yapıldı (25 Aralık). Karar: sağlama toplamı ve karışan parçaları
+      ayırma yazılsın mı (`roboboat-2027.md` "Radyo mesajları")? Yazılınca `radio_test.py` tekrar.
 - [ ] **Radyo Thor'da:** 7 numara Thor'a, 2 numara bu bilgisayara; `boat.launch.py` radyoyu kendisi
       bulmalı, GCS'den komut (`daily-startup.md` §16.1). Önce Thor'da `git pull`.
 - [ ] **Dışarıda (Azure), kayıt açık:**

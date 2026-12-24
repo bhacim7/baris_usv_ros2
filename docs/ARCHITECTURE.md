@@ -452,8 +452,8 @@ adaptation comes first, in simulation; the boat phases follow and then run along
 
 Phase 7 progress (2026-12-25): the AGX Thor is set up; ZED + YOLO at 28-30 fps, the Orange Cube, the
 relay and the four motors one by one, the whole boat with one command and its recording work on
-land; the three radios are one multipoint network (heard at 40 m, our own messages not sent yet).
-Next: our messages over the radios, GPS / compass / map outdoors, the steering servos, the kill
+land; the three radios are one multipoint network, tried with our own messages indoors (commands and
+boat to boat fine, 4-6 % lost at the GCS). Next: a checksum on the radio's lines, GPS / compass / map outdoors, the steering servos, the kill
 switch rule, then the water. The AGX Orin (Marine) has not been touched.
 
 Phase 6, RoboBoat 2027 (2026-11-06 to 2026-12-21): the 2027 Primer changed the tasks and

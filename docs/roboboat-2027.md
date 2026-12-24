@@ -333,8 +333,8 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 ### Güncel durum (25 Aralık 2026)
 
 **Şu anki iş: Faz 7, gerçek tekne (23 Aralık'ta başladı).** Plan ve durum aşağıda, "Faz 7: AGX
-Thor": Thor'da bütün tekne karada çalıştı, üç radyo tek ağda. Sırada radyolardan kendi mesajlarımız,
-dışarıda GPS / pusula / harita, dümen servoları. Simülasyon tarafında son durum:
+Thor": Thor'da bütün tekne karada çalıştı, üç radyo tek ağda. Radyolar kendi mesajlarımızla da
+denendi (GCS'nin alışı düzeltilecek). Sırada o, dışarıda GPS / pusula / harita, dümen servoları. Simülasyon tarafında son durum:
 
 Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili adımda:
 - **Görev yöneticisi** (`usv_core/mission.py`, Adım 6): plan `task1, marina, task2`
@@ -2115,6 +2115,26 @@ baz istasyonları). Tablo ve kurallar `tekne-bilgisayari-kurulumu.md` §4.1.
    koşunun sonunda ~410 olabiliyor ve o zaman ikiye bölünüyor. Kısaltmak gerekip gerekmediğini bu ölçüm
    söyleyecek.
 6. `gcs.py`'den kullanılmayan 12 fonksiyon çıkarıldı; `open-items.md` `baris-yapacaklar.md`'de birleşti.
+
+**Radyo mesajları (25 Aralık, `radio_test.py`; üç gerçek radyo bir bilgisayarda, kapalı alan, 60 s).**
+
+| Yön | Normal, 294 bayt | `--long`, 398 bayt |
+|---|---|---|
+| GCS → tekneler | 61'de 1 kayıp, 0 bozuk | 60'ta 0 kayıp, 0 bozuk |
+| Azure → Marine / Marine → Azure | %0 / %0,4 | %0 / %2,2 |
+| Azure → GCS / Marine → GCS | %4,3 / %4,3, 2 bozuk | %6,1 / %6,5, 3 bozuk |
+
+Telemetri gecikmesi ortanca 0,11–0,15 s, en kötü 0,38 s; komut tekneye 0,06–0,08 s'de, en kötü 0,16 s.
+120 komutun hepsi onaylandı, onay en kötü 0,99 s.
+- **Kayıp yalnız GCS'de, aynı mesajları tekneler duyuyor:** büyük olasılıkla hava değil, `LineReader`. GCS
+  iki tekneyi dinliyor; radyo satırı sıranın bittiği yerde kesiyor, araya öbür teknenin parçası giriyor.
+  Hava kaybı olmayan bir benzetim aynı deseni verdi (tekneler %0, yalnız GCS). Ham veriyle doğrulanmadı.
+- **Test GCS için iyimser:** iki tekne hep 0,13 s arayla gönderdi. Gerçekte aralık kayar; ikisi aynı anda
+  gönderince benzetimde kayıp, radyonun sıra süresine göre %0–90.
+- **Yapılacak (Barış'a önerildi, onayı bekleniyor; kod yazılmadı):** 1 `radio_test.py`'ye aynı anda gönderme
+  seçeneği ve ham kayıt, önce bugünkü kodla ölçüm; 2 her satırın sonuna sağlama toplamı; 3 `LineReader`
+  karışan parçaları onunla ayırsın; 4 gönderim anını biraz oynatmak. Mesaj içeriği ve numaralar aynı kalır;
+  Thor ve GCS birlikte güncellenir.
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).

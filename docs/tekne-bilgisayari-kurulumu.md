@@ -153,8 +153,11 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 - NODEID radyonun kendi numarası; kodumuzdaki tekne numarası (Azure 1, Marine 2) değişmedi.
 - Ölçülen: yakında, 30 ve 40 m'de iki tekne radyosu da ağda kaldı; alım hatası kabaca %4–9. Tekneler
   kapalıyken de gürültü yüksek, büyük olasılıkla 925 MHz üstündeki baz istasyonları.
-- Denenmeyen: kendi mesajlarımız, 7 ile 6'nın birbirini duyması, 40 m'den uzak, su üstü, tekne beslemesi
-  (5 V, en az 1 A).
+- **Kendi mesajlarımızla (25 Aralık, `radio_test.py`, üçü bir bilgisayarda, 60 s):** 120 komutun hepsi
+  onaylandı (en kötü 1 s); tekneler birbirini duyuyor (kayıp %0–2); **GCS'nin alışında %4–6 kayıp ve
+  birkaç bozuk mesaj** var. Sebep ve plan: `roboboat-2027.md` "Radyo mesajları".
+- `rxe` sayacı mesaj kaybı değil: iki test arasında ~1400 arttı, eksik mesaj 30 kadardı.
+- Denenmeyen: kendi mesajlarımızla uzak mesafe, su üstü, Thor'a takılı, tekne beslemesi (5 V, en az 1 A).
 - Bütün ayar ve ölçümler: Barış'ın bilgisayarında `~/Downloads/RFD900x_Windows_sonuclari.pdf` (depoda
   değil).
 

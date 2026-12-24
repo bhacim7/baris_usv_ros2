@@ -635,7 +635,8 @@ adına konuşur: teknelerin 0,3 s'lik telemetrisi, GCS'nin komutları, onaylar.
 ~/gcs-venv/bin/python ~/usv_ros2/ws/tools/radio_test.py --ask
 ```
 Beklenen: üç satır, `GCS: node 1`, `Azure: node 2`, `Marine: node 3`, hepsi `3.00MP`, `air 125`, `20 dBm`.
-`no permission` derse: `sudo usermod -aG dialout $USER`, sonra oturumu kapatıp aç (bir kez).
+`no permission` derse: `sudo usermod -aG dialout $USER`, sonra oturumu kapatıp aç (bir kez); hemen denemek
+için yalnız o terminalde `newgrp dialout`.
 
 ```bash
 ~/gcs-venv/bin/python ~/usv_ros2/ws/tools/radio_test.py
@@ -647,6 +648,8 @@ Beklenen: bir dakika sonra her yön için gönderilen, gelen, kayıp, gecikme; k
 | `lost` | Telemetride %10–20 bile sorun değil: 0,3 s sonra yenisi gelir. `longest silence` 2 s'yi geçmesin |
 | `altered` | Okunan ama değişmiş mesaj. 0 olmalı; değilse mesajlara sağlama toplamı eklenir |
 | `commands ... given up on` | 0 olmalı; `at worst` acil durdurmanın en kötü gecikmesini gösterir |
+
+25 Aralık'ta ölçülen ve GCS'nin alışındaki açık konu: `roboboat-2027.md` "Radyo mesajları".
 
 `--long`: koşunun sonundaki en uzun telemetriyle (radyonun bir paketine sığmaz). `--seconds 300`: uzun.
 
