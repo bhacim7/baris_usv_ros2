@@ -2151,6 +2151,9 @@ sırası satırın ortasında bitiyor, öbür teknenin parçası araya giriyor, 
   onaylandı. Kamera 28–30 fps.
 - **GCS penceresiyle (25 Aralık, `radyo_2`):** 85 s'de 288 paketin 288'i geldi (CSV'den), en uzun ara 0,41 s;
   AUTO, MANUAL ve EMERGENCY STOP çalıştı. Bekleyen: dışarıda uzaklık.
+- **GCS açık kaldıkça harita kasıyordu (Barış fark etti, 25 Aralık):** teknenin izi saniyede 30 nokta uzuyordu
+  (15 dakikada ~20 000), fare her oynadığında hepsi yeniden çiziliyordu: 0,4 → 20 ms. Artık 20 cm'de bir nokta:
+  30 dakikada ~1 900 nokta, 2,5 ms.
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).

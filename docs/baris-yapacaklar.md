@@ -63,8 +63,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       ABD kuralına göre frekans, kanal sayısı ve güç; sonra şifre. Şifre depoya yazılmaz (depo açık).
 - [ ] Ubiquiti: teknelerin ve GCS'nin IP adresleri, ağ adı. Şimdilik GCS 192.168.1.10, Azure .11,
       Marine .12; portlar 15600/15601/15602 (`usv_nodes/config/boats/*.yaml`, `telemetry_bridge.yaml`).
-- [ ] GCS bilgisayarı Windows mu Ubuntu mu? (Kod ikisinde de çalışacak biçimde; Windows'ta gerçek
-      radyoyla denenmedi.)
+- [ ] GCS bilgisayarı: önerilen **Ubuntu** (radyo ve GCS orada denendi). Windows yedek: suya çıkmadan bir kez
+      orada da aç (gerçek Windows'ta denenmedi).
 - [ ] Marine'de `motor_test.py` (Azure'da sağ ön ve sağ arka kanalları 2026 ayarına göre tersti).
 - [ ] Teknenin kendi ZED'inin (S/N 39364399) pusula kalibrasyonu, Windows'ta ZED Sensor Viewer; sonra
       teknede `GOOD` mu? Azure'da şimdilik S/N 38590495 takılı.

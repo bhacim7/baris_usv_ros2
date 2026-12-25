@@ -78,6 +78,7 @@ WP_RADIUS_PX = 1.5        # Waypoint circle radius (px)
 WP_FONT_PT   = 1.4       # Waypoint label font size (pt)
 CURR_RADIUS_PX = 1.0      # Current position dot radius (px)
 PATH_WIDTH_PX  = 3      # Track line width (px)
+TRAIL_STEP_M = 0.2        # Track: a new point once the boat is this far from the last one
 KEEP_PIXEL_SIZE = False   # Keep icons the same pixel size on screen whatever the zoom?
 
 KIRMIZI_CIZGI_KALINLIK = 0.7
@@ -1771,6 +1772,17 @@ class MapPanel(QtWidgets.QWidget):
                     self._target_lat_2 = (alpha * lat) + ((1.0 - alpha) * self._target_lat_2)
                     self._target_lon_2 = (alpha * lon) + ((1.0 - alpha) * self._target_lon_2)
 
+    @staticmethod
+    def _moved_on(trail, lat, lon):
+        """
+        Return whether the boat is far enough from its track's last point for another one.
+
+        It was one at every frame, 30 a second: ~20000 in 15 minutes, all drawn again at every
+        move of the mouse (0.4 ms -> 20 ms, more with two boats: the pointer dragged; measured
+        2026-12-25).
+        """
+        return not trail or haversine_distance(*trail[-1], lat, lon) >= TRAIL_STEP_M
+
     def _animate_markers(self):
         """Called 30 times a second by a timer. Slides the marker smoothly to the EMA target position (tweening)."""
         interp_factor = 0.2  # Each animation frame goes 20% of the way to the target
@@ -1793,7 +1805,7 @@ class MapPanel(QtWidgets.QWidget):
                 # Track (trail) drawing - now with the smoothed display coordinates
                 draw_tail = True  # Could be a parameter from outside
                 if draw_tail:
-                    if not self.trail_points_1 or self.trail_points_1[-1] != (self._visual_lat_1, self._visual_lon_1):
+                    if self._moved_on(self.trail_points_1, self._visual_lat_1, self._visual_lon_1):
                         self.trail_points_1.append((self._visual_lat_1, self._visual_lon_1))
 
                         if self.path_path.isEmpty():
@@ -1819,7 +1831,7 @@ class MapPanel(QtWidgets.QWidget):
 
                 draw_tail = True
                 if draw_tail and hasattr(self, 'path_path_2'):
-                    if not self.trail_points_2 or self.trail_points_2[-1] != (self._visual_lat_2, self._visual_lon_2):
+                    if self._moved_on(self.trail_points_2, self._visual_lat_2, self._visual_lon_2):
                         self.trail_points_2.append((self._visual_lat_2, self._visual_lon_2))
 
                         if self.path_path_2.isEmpty():
