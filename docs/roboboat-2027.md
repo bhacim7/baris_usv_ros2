@@ -2144,7 +2144,11 @@ sırası satırın ortasında bitiyor, öbür teknenin parçası araya giriyor, 
   "older software" yazar.
 - **Gerçek radyolarla tekrar (25 Aralık, `--together`):** GCS'de kayıp %0 (459'da 0), uzun mesajla %1
   (460'ta 5; orada havada gerçekten 279 bayt eksik). Bozuk mesaj 0. 119 komutun hepsi onaylı, onay en
-  kötü 0,30 s (uzun mesajla 0,60 s; düzeltmeden önce 0,75 s). Tekneler arası %1,3 / %4. Bekleyen: radyo Thor'da.
+  kötü 0,30 s (uzun mesajla 0,60 s; düzeltmeden önce 0,75 s). Tekneler arası %1,3 / %4.
+- **Radyo Thor'da (25 Aralık, `radyo_1`, içeride, kuru deneme, ağ yok):** 7 numara Type-C çoğaltıcıyla Thor'da,
+  2 numara bilgisayarda. `boat.launch.py` radyoyu kendisi buldu; telemetri geldi, `set_manual` 0,12–0,24 s'de
+  onaylandı. Radyonun USB'si çekilip 10 s sonra takıldı: `rfd LOST`, `rfd is back`, sonraki komut yine
+  onaylandı. Kamera 28–30 fps. Bekleyen: GCS penceresiyle, dışarıda uzaklık.
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).

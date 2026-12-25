@@ -9,10 +9,9 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
 
-- [ ] **Radyo Thor'da:** 7 numara Thor'a, 2 numara bu bilgisayara; `boat.launch.py` radyoyu kendisi
-      bulmalı, GCS'den komut (`daily-startup.md` §16.1). Önce Thor'da `git pull`: eski kodla
-      yenisi birbirini duymaz.
+- [ ] **GCS penceresi radyoyla** (RFD işaretli, Ubiquiti işaretsiz, CSV işaretli), Thor'da `boat.launch.py`.
 - [ ] **Dışarıda (Azure), kayıt açık:**
+  - Radyoyla uzaklık: GCS'de CSV işaretli, tekneden uzaklaş; `gcs/logs/`'taki dosyayı Claude okur.
   - GPS uydu sayısı ve doğruluğu; Cube'un yanında GPS beslemesi.
   - **ZED pusulası:** tekneyi 4 yöne çevir, telefonla karşılaştır. Şamandıralar pusulayla
     konumlanıyor: 10 m'de 8° hata 1,4 m yana kayma demek.

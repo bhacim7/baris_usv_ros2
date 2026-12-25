@@ -26,7 +26,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   (`tekne-bilgisayari-kurulumu.md` §4.1). Kendi mesajlarımızla ölçüldü (`radio_test.py`, 25 Aralık):
   her bayt geliyor; GCS'nin %4–8 kaybı bizim okuyucudandı, düzeltildi: satırda sağlama toplamı, baytın üst
   biti = tekne (`gcs_link.LineReader`; `roboboat-2027.md` "Radyo mesajları"). Teknedeki ve GCS'deki kod aynı
-  sürüm olmalı. Gerçek radyolarla ölçüldü: GCS'de kayıp %0–1. Bekleyen: radyo Thor'da.
+  sürüm olmalı. Gerçek radyolarla GCS'de kayıp %0–1; radyo Thor'da da çalıştı (`radyo_1`). Bekleyen: GCS
+  penceresiyle ve dışarıda uzaklık.
 - **Sıradaki (Barış):** dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı, sonra
   AGX Orin. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
   Liste `docs/baris-yapacaklar.md`.

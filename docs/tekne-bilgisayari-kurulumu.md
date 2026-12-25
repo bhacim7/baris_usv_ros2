@@ -133,8 +133,13 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
       14 ve 31 s sabit tutulan çubuk düşmedi; kabloyla (UDP) GCS'ten AUTO, MANUAL ve acil durdurma çalıştı.
 - Kumandanın sol çubuğu kendiliğinden ortaya gelmez, bırakılan yerde kalır (Barış): röleyi açmadan önce
       1500'e getir (`fc_bridge` satırında `RC 1 2 3 7`'nin üçüncüsü).
-- [ ] Radyolar Thor'da: 7 numara USB'ye, `boat.launch.py` kendisi bulur (`Radio: /dev/serial/...`). Önce bu
-      bilgisayarda `radio_test.py` (`daily-startup.md` §6.8).
+- [x] Radyo Thor'da (25 Aralık, `radyo_1`): `boat.launch.py` kendisi buldu, komut 0,12–0,24 s'de onaylandı, USB'si
+      çekilip takılınca kendiliğinden döndü.
+- Thor'un iki USB-A'sı ZED ve Orange Cube'un; **radyo Type-C'ye takılan çoğaltıcıda** (dıştaki iki Type-C'den
+      boş olanı; HDMI'nin yanındaki flash için de kullanılır, kapağın arkasındaki yalnız hata ayıklama). Suya
+      inerken fişler sabitlenecek.
+- Kumanda hiç açılmadan Cube `HOLD`'da başlar, RC ve çıkışlar 0 görünür (`deneme_1`, `radyo_1`): kumandayı açınca
+      `MANUAL`.
 - [ ] Pervaneler takılı, tekne bağlıyken suda itme yönü; sonra iskele testi; readiness videosu (Ocak).
 
 ### 4.1 Radyolar (24 Aralık'ta Windows'ta kuruldu)
@@ -157,7 +162,7 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
   onaylandı (en kötü 1 s); tekneler birbirini duyuyor. GCS'nin alışında %4–8 kayıp vardı: radyodan değil,
   bizim okuyucudan; düzeltildi (`roboboat-2027.md` "Radyo mesajları").
 - `rxe` sayacı mesaj kaybı değil: iki test arasında ~1400 arttı, eksik mesaj 30 kadardı.
-- Denenmeyen: kendi mesajlarımızla uzak mesafe, su üstü, Thor'a takılı, tekne beslemesi (5 V, en az 1 A).
+- Denenmeyen: kendi mesajlarımızla uzak mesafe, su üstü, tekne beslemesi (5 V, en az 1 A).
 - Bütün ayar ve ölçümler: Barış'ın bilgisayarında `~/Downloads/RFD900x_Windows_sonuclari.pdf` (depoda
   değil).
 
