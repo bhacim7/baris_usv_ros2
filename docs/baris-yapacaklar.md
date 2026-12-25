@@ -9,8 +9,6 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
 
-- [ ] **Radyo mesajları:** GCS'nin alışındaki kayıp düzeltildi (`roboboat-2027.md` "Radyo mesajları");
-      gerçek radyolarla `radio_test.py` tekrar (`daily-startup.md` §6.8).
 - [ ] **Radyo Thor'da:** 7 numara Thor'a, 2 numara bu bilgisayara; `boat.launch.py` radyoyu kendisi
       bulmalı, GCS'den komut (`daily-startup.md` §16.1). Önce Thor'da `git pull`: eski kodla
       yenisi birbirini duymaz.

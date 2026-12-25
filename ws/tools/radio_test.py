@@ -237,7 +237,8 @@ def run(radios, seconds, long, apart=None):
                 next_t[b.role] += period[b.role]
                 broadcast(b, now)
             s = senders[b.role]
-            if sending and now >= next_c[b.role] and not s.pending:
+            # None in the last second: its ack would have nothing to come with
+            if now < start + seconds - 1.0 and now >= next_c[b.role] and not s.pending:
                 next_c[b.role] = now + COMMAND_S
                 asked[b.role] = (s.command('report_status', now), now)
             s.service(now)

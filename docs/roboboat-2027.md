@@ -2142,7 +2142,9 @@ sırası satırın ortasında bitiyor, öbür teknenin parçası araya giriyor, 
 - Gönderim anını oynatmak gereksiz kaldı, yapılmadı.
 - **Teknedeki ve GCS'deki kod birlikte güncellenmeli:** eskisiyle yenisi birbirini duymaz; ikisi de günlüğe
   "older software" yazar.
-- Bekleyen: gerçek radyolarla yeniden `radio_test.py`, sonra Thor'da.
+- **Gerçek radyolarla tekrar (25 Aralık, `--together`):** GCS'de kayıp %0 (459'da 0), uzun mesajla %1
+  (460'ta 5; orada havada gerçekten 279 bayt eksik). Bozuk mesaj 0. 119 komutun hepsi onaylı, onay en
+  kötü 0,30 s (uzun mesajla 0,60 s; düzeltmeden önce 0,75 s). Tekneler arası %1,3 / %4. Bekleyen: radyo Thor'da.
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).
