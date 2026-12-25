@@ -334,7 +334,7 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 
 **Şu anki iş: Faz 7, gerçek tekne (23 Aralık'ta başladı).** Plan ve durum aşağıda, "Faz 7: AGX
 Thor": Thor'da bütün tekne karada çalıştı, üç radyo tek ağda. Radyolar kendi mesajlarımızla da
-denendi (GCS'nin alışı düzeltilecek). Sırada o, dışarıda GPS / pusula / harita, dümen servoları. Simülasyon tarafında son durum:
+denendi, GCS'nin alışındaki kayıp düzeltildi. Sırada radyo Thor'da, dışarıda GPS / pusula / harita, dümen servoları. Simülasyon tarafında son durum:
 
 Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili adımda:
 - **Görev yöneticisi** (`usv_core/mission.py`, Adım 6): plan `task1, marina, task2`
@@ -2126,15 +2126,23 @@ baz istasyonları). Tablo ve kurallar `tekne-bilgisayari-kurulumu.md` §4.1.
 
 Telemetri gecikmesi ortanca 0,11–0,15 s, en kötü 0,38 s; komut tekneye 0,06–0,08 s'de, en kötü 0,16 s.
 120 komutun hepsi onaylandı, onay en kötü 0,99 s.
-- **Kayıp yalnız GCS'de, aynı mesajları tekneler duyuyor:** büyük olasılıkla hava değil, `LineReader`. GCS
-  iki tekneyi dinliyor; radyo satırı sıranın bittiği yerde kesiyor, araya öbür teknenin parçası giriyor.
-  Hava kaybı olmayan bir benzetim aynı deseni verdi (tekneler %0, yalnız GCS). Ham veriyle doğrulanmadı.
-- **Test GCS için iyimser:** iki tekne hep 0,13 s arayla gönderdi. Gerçekte aralık kayar; ikisi aynı anda
-  gönderince benzetimde kayıp, radyonun sıra süresine göre %0–90.
-- **Yapılacak (Barış'a önerildi, onayı bekleniyor; kod yazılmadı):** 1 `radio_test.py`'ye aynı anda gönderme
-  seçeneği ve ham kayıt, önce bugünkü kodla ölçüm; 2 her satırın sonuna sağlama toplamı; 3 `LineReader`
-  karışan parçaları onunla ayırsın; 4 gönderim anını biraz oynatmak. Mesaj içeriği ve numaralar aynı kalır;
-  Thor ve GCS birlikte güncellenir.
+
+**Sebep (ham kayıtla bulundu, 25 Aralık akşamı):** ikinci ölçümde (`radio_test.py`, iki teknenin gönderim
+anı kayarak ve hep aynı anda) GCS yine %4–8 kaybetti, ama gelen bayt sayısı gönderilenle **birebir aynıydı**
+(136 982 / 136 982 ve 136 683 / 136 683; uzun mesajla 184 822'nin 192'si eksik). Hava kaybı yok: radyonun
+sırası satırın ortasında bitiyor, öbür teknenin parçası araya giriyor, eski okuyucu birleştiremiyordu.
+
+**Düzeltme (`gcs_link.py`, `encode` ve `LineReader`):**
+- Her baytın boş duran üst biti satırın hangi tekneye ait olduğunu söyler (Azure 0, Marine 1; komutta
+  hedef tekne). Alıcı iki akışı tahminsiz ayırır, satır kaç yerinden kesilirse kesilsin. Fazladan bayt yok.
+- Satırın sonunda dört haneli sağlama toplamı (`*1a2b`, 5 bayt): bozuk satır kabul edilmez.
+- Aynı gerçek karışma düzeni yeni biçimle okununca GCS 460'ın 460'ını, 459'un 459'unu okudu (eskisi 31 ve
+  20 kayıp). Teknenin kendi komutları kendi şeridinde yalnız; öbür teknenin telemetrisinden %1–2 kaybolabilir
+  (o teknenin komutuyla aynı şerit), 0,3 s sonra yenisi gelir.
+- Gönderim anını oynatmak gereksiz kaldı, yapılmadı.
+- **Teknedeki ve GCS'deki kod birlikte güncellenmeli:** eskisiyle yenisi birbirini duymaz; ikisi de günlüğe
+  "older software" yazar.
+- Bekleyen: gerçek radyolarla yeniden `radio_test.py`, sonra Thor'da.
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).

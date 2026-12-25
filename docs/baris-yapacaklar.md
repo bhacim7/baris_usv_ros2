@@ -9,10 +9,11 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
 
-- [ ] **Radyo mesajları:** ilk ölçüm yapıldı (25 Aralık). Karar: sağlama toplamı ve karışan parçaları
-      ayırma yazılsın mı (`roboboat-2027.md` "Radyo mesajları")? Yazılınca `radio_test.py` tekrar.
+- [ ] **Radyo mesajları:** GCS'nin alışındaki kayıp düzeltildi (`roboboat-2027.md` "Radyo mesajları");
+      gerçek radyolarla `radio_test.py` tekrar (`daily-startup.md` §6.8).
 - [ ] **Radyo Thor'da:** 7 numara Thor'a, 2 numara bu bilgisayara; `boat.launch.py` radyoyu kendisi
-      bulmalı, GCS'den komut (`daily-startup.md` §16.1). Önce Thor'da `git pull`.
+      bulmalı, GCS'den komut (`daily-startup.md` §16.1). Önce Thor'da `git pull`: eski kodla
+      yenisi birbirini duymaz.
 - [ ] **Dışarıda (Azure), kayıt açık:**
   - GPS uydu sayısı ve doğruluğu; Cube'un yanında GPS beslemesi.
   - **ZED pusulası:** tekneyi 4 yöne çevir, telefonla karşılaştır. Şamandıralar pusulayla

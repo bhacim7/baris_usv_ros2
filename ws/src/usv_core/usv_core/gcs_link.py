@@ -6,7 +6,7 @@ radio (serial); every command and every telemetry packet goes over BOTH. ROS-fre
 dependency-free (no pyserial), so the boat's telemetry_bridge and the GCS (plain Python,
 no ROS) share it. Unit tested (test/test_gcs_link.py).
 
-Protocol (unchanged from 2026, usv_legacy utils/telem.py and core/nav_process.py):
+Packets (as in 2026, usv_legacy utils/telem.py and core/nav_process.py):
   boat -> GCS  telemetry, short keys: i boat number, q packet counter (0-99999), a b c d s
                PWM, v speed, h heading, th advised course, ea angle error, ce control
                error, k task, la lo position, xa xo target, ds distance, m manual, f FPS,
@@ -19,6 +19,9 @@ Protocol (unchanged from 2026, usv_legacy utils/telem.py and core/nav_process.py
                set_relay, emergency_stop, (2027) task (see task_request); cq = the
                command's number, the boat answers with aq in its telemetry; the GCS
                resends until it sees it
+
+On the wire a line is the JSON, '*' and four hex digits of checksum, and the top bit of its bytes
+says which boat it is from or for (2026-12-25; encode, LineReader). Both ends must have this.
 
 Two links change two things:
   * a command arrives twice, in either order and late: the boat does each cq once
@@ -35,9 +38,11 @@ finished with (kd), so a lost packet is mended by the next one and no extra pack
 the air (Peers).
 """
 
+import binascii
 import json
 import math
 import os
+import re
 import socket
 import time
 
@@ -54,7 +59,9 @@ MAX_TRIES = 8
 AT_ONCE = ('emergency_stop',)     # goes past the queue ...
 AT_ONCE_TRIES = 100               # ... and is resent for a minute, not 5 s
 MAX_LINE = 8192                   # a line longer than this lost its newline: resync
-MARKERS = ('{"i"', '{"target_id"', '{"cmd"', '{"id"')
+TO_LOWER = bytes(c & 0x7f for c in range(256))     # the lanes (LineReader)
+TO_UPPER = bytes(c | 0x80 for c in range(256))
+RUNS = re.compile(rb'[\x00-\x7f]+|[\x80-\xff]+')
 
 # 2026 TEKNOFEST task names travel as numbers; anything else (RoboBoat phases) as text
 TASK_CODES = {
@@ -64,68 +71,90 @@ TASK_CODES = {
 }
 
 
+def lane(obj):
+    """Return the boat a packet is from or for, as one bit (see LineReader): 2 and even = 1."""
+    try:
+        return (int(obj.get('target_id', obj.get('i', 1))) + 1) % 2
+    except (TypeError, ValueError):
+        return 0
+
+
+def checksum(text):
+    """Return the four hex digits that end a line (CRC-16 of its JSON's bytes)."""
+    return b'%04x' % binascii.crc_hqx(text, 0xffff)
+
+
 def encode(obj):
-    """Return one wire line: compact JSON and a newline (spaces are airtime)."""
-    return (json.dumps(obj, separators=(',', ':'), ensure_ascii=False) + '\n').encode('utf-8')
+    """Return one wire line: compact ASCII JSON, '*', its checksum, a newline, in its lane."""
+    text = json.dumps(obj, separators=(',', ':')).encode('ascii')
+    line = text + b'*' + checksum(text) + b'\n'
+    return line.translate(TO_UPPER) if lane(obj) else line
 
 
 class LineReader:
     """
     Turn a byte stream (or datagrams) into dicts, surviving the radio's cuts.
 
-    The RFD (Mavlink framing off) cuts long lines wherever its frame fills, and another
-    node's turn can fall between the pieces, so its packet lands inside ours (2026,
-    GCSv1000._parse_or_recover):
-        {"i":1,"a":16{"id":3,"drone_color":"KIRMIZI"}
-        77,"b":1722,...}
-    The complete packet at the end of a line is taken (it starts with one of MARKERS); the
-    head before it gets ONE chance to meet its tail, the next line (the radio delivers
-    bytes in order). Keeping heads longer made garbage valid JSON now and then (2026: the
-    kilometre jumps on the map).
+    A radio's turn ends wherever it ends, in the middle of a line too, and the next radio's
+    bytes come out right behind: a receiver of two radios gets their lines in each other. (GCS,
+    2026-12-25, three radios on one table: every byte sent came, and 4-8 % of the lines could
+    not be read, a few more were two lines glued into one with wrong numbers.)
+
+    Our lines are ASCII, so the top bit of every byte is free: it says which boat the line is
+    from or for (lane). Each lane is a stream of whole lines again, however it was cut:
+      the GCS        hears Azure in one lane and Marine in the other
+      a boat         has the GCS's commands for it in its own lane, where nobody else sends;
+                     the other boat's telemetry shares the other lane with that boat's
+                     commands: now and then one of them is lost to it, neither matters to it
+    A line whose checksum does not fit is left out; if some bytes never came, two lines are one
+    and the second may be whole: looked for from every '{"' on.
+
+    bad: lines left out; unsummed: how many of those were whole lines without a checksum, that
+    is, from software older than this (2026-12-25): update both ends.
     """
 
     def __init__(self):
-        self.buf = b''
-        self.pending = ''
-        self.bad = 0
+        self.lanes = [b'', b'']
+        self.bad = self.unsummed = 0
 
     def feed(self, data):
-        self.buf += data
+        # In order of arrival: a line belongs where its newline is
         out = []
-        while b'\n' in self.buf:
-            line, self.buf = self.buf.split(b'\n', 1)
-            text = line.decode('utf-8', errors='replace').strip()
-            if not text:
-                continue
-            glued = bool(self.pending)
-            if glued:
-                text, self.pending = self.pending + text, ''
-            obj, head = parse_or_recover(text)
-            self.pending = '' if glued or len(head) >= 2048 else head
-            if isinstance(obj, dict):
-                out.append(obj)
-            else:
+        for run in RUNS.findall(data):
+            k = run[0] >> 7
+            self.lanes[k] += run.translate(TO_LOWER)
+            *lines, self.lanes[k] = self.lanes[k].split(b'\n')
+            for line in lines:
+                if not line.strip():
+                    continue
+                obj = parse_line(line)
+                if obj is not None:
+                    out.append(obj)
+                    continue
                 self.bad += 1
-        if len(self.buf) > MAX_LINE:
-            self.buf = b''
-            self.bad += 1
+                self.unsummed += whole_json(line)
+            if len(self.lanes[k]) > MAX_LINE:
+                self.lanes[k] = b''
+                self.bad += 1
         return out
 
 
-def parse_or_recover(text):
-    """Return (packet or None, the unparsed head before it) for one received line."""
+def whole_json(line):
     try:
-        return json.loads(text), ''
+        return isinstance(json.loads(line), dict)
     except ValueError:
-        pass
-    for marker in MARKERS:
-        start = text.find(marker, 1)
-        while start != -1:
-            try:
-                return json.loads(text[start:]), text[:start]
-            except ValueError:
-                start = text.find(marker, start + 1)
-    return None, ''
+        return False
+
+
+def parse_line(line):
+    """Return the packet whose checksum fits the end of a line, or None."""
+    text, star, given = line.strip().rpartition(b'*')
+    start = text.find(b'{"') if star else -1
+    while start != -1:
+        if checksum(text[start:]) == given and whole_json(text[start:]):
+            return json.loads(text[start:])
+        start = text.find(b'{"', start + 1)
+    return None
 
 
 class CommandFilter:
@@ -659,6 +688,10 @@ class Links:
                     self.heard[link.name] = now
                     out.append((link.name, obj))
         return out
+
+    def older(self):
+        """Return how many lines came without a checksum: from software older than this."""
+        return sum(reader.unsummed for reader in self.readers.values())
 
     def close(self):
         for link in self.links:

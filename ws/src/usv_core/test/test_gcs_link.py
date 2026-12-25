@@ -4,10 +4,10 @@ usv_core.gcs_link: the 2026 GCS protocol over two links at once (RoboBoat 2027, 
 Run: cd /ws/src/usv_core && python3 -m pytest test/test_gcs_link.py -v
 """
 
-import json
 import math
 import os
 import pty
+import random
 import subprocess
 import sys
 import tty
@@ -18,29 +18,67 @@ from usv_core import gcs_link
 
 def test_lines_survive_cuts_and_junk():
     r = gcs_link.LineReader()
-    pkt = gcs_link.encode({'i': 1, 'q': 7, 'h': 90})
-    assert r.feed(pkt[:5]) == []                     # half a line waits
-    assert r.feed(pkt[5:]) == [{'i': 1, 'q': 7, 'h': 90}]
-    # Another radio's bytes cut into our line: the packet after the junk is recovered
-    junk = b'{"i":1,"q":8,"h":9{"id":3,"drone_color":"SIYAH"}\n'
-    assert r.feed(junk) == [{'id': 3, 'drone_color': 'SIYAH'}]
-    assert r.feed(b'garbage\n') == [] and r.bad == 1
-
-
-def test_a_packet_cut_by_another_radio_is_glued_back():
+    pkt = {'i': 1, 'q': 7, 'h': 90}
+    line = gcs_link.encode(pkt)
+    assert r.feed(line[:5]) == []                    # half a line waits
+    assert r.feed(line[5:]) == [pkt]
+    assert r.feed(b'garbage\n\xff\xfe\n') == [] and r.bad == 1
+    # Bytes that never came: the line they are missing from is lost, not the one behind it
     r = gcs_link.LineReader()
-    got = r.feed(b'{"i":1,"q":5,"a":16{"id":3,"drone_color":"KIRMIZI"}\n'
-                 b'00,"b":1722}\n')
-    assert got == [{'id': 3, 'drone_color': 'KIRMIZI'}, {'i': 1, 'q': 5, 'a': 1600,
-                                                         'b': 1722}]
-    # A head gets one chance only: two cut lines in a row are not glued into garbage
-    got = r.feed(b'{"i":1,"q":6,"a":1{"id":3}\n{"i":1,"q":7,"a":2{"id":3}\n9}\n')
-    assert got == [{'id': 3}, {'id': 3}] and r.pending == ''
+    assert r.feed(line[:9] + line + line[:9] + line[12:] + line) == [pkt, pkt]
+    assert r.bad == 1 and r.unsummed == 0
+
+
+def test_a_wrong_byte_is_never_a_packet():
+    line = gcs_link.encode({'i': 1, 'q': 7, 'la': 27.366566, 'aq': 12})
+    for k in range(len(line) - 1):
+        for bit in range(7):
+            wrong = line[:k] + bytes([line[k] ^ (1 << bit)]) + line[k + 1:]
+            assert gcs_link.LineReader().feed(wrong) == [], (k, bit)
+
+
+def test_older_software_is_noticed():
+    r = gcs_link.LineReader()
+    assert r.feed(b'{"i":1,"q":5}\n') == [] and r.unsummed == 1
+
+
+def test_two_radios_lines_in_each_other_come_apart():
+    """Check any cutting: two boats at the GCS, and the GCS and the other boat at a boat."""
+    rng = random.Random(1)
+
+    def mix(streams):
+        """Return the streams' bytes in turns of any length."""
+        out = b''
+        while any(streams):
+            k = rng.randrange(len(streams))
+            n = rng.choice((1, 6, 13, 50, 108, 250, 380))
+            out, streams[k] = out + streams[k][:n], streams[k][n:]
+        return out
+
+    def telemetry(boat, n):
+        return [gcs_link.telemetry({'lat': 27.36 + q * 1e-6, 'task': 'marina:line_up'},
+                                   boat, q, 5) for q in range(n)]
+
+    def wire(packets):
+        return b''.join(map(gcs_link.encode, packets))
+    azure, marine = telemetry(1, 60), telemetry(2, 60)
+    r = gcs_link.LineReader()
+    got = r.feed(mix([wire(azure), wire(marine)]))
+    assert [p for p in got if p['i'] == 1] == azure and r.bad == 0
+    assert [p for p in got if p['i'] == 2] == marine
+    commands = [{'target_id': 1, 'cmd': 'set_manual', 'value': True, 'cq': c} for c in range(60)]
+    r = gcs_link.LineReader()                        # at Azure
+    got = r.feed(mix([wire(commands), wire(marine)]))
+    assert [p for p in got if 'cmd' in p] == commands and r.bad == 0
 
 
 def test_encode_is_compact():
-    line = gcs_link.encode({'target_id': 2, 'cmd': 'set_manual', 'value': True, 'cq': 4})
-    assert line == b'{"target_id":2,"cmd":"set_manual","value":true,"cq":4}\n'
+    line = gcs_link.encode({'target_id': 1, 'cmd': 'set_manual', 'value': True, 'cq': 4})
+    assert line == b'{"target_id":1,"cmd":"set_manual","value":true,"cq":4}*' + line[-5:]
+    assert line[-1:] == b'\n' and gcs_link.checksum(line[:-6]) == line[-5:-1]
+    upper = gcs_link.encode({'target_id': 2, 'cmd': 'x', 'name': 'ş'})     # ASCII all the same
+    assert min(upper) > 127
+    assert gcs_link.LineReader().feed(upper) == [{'target_id': 2, 'cmd': 'x', 'name': 'ş'}]
 
 
 def test_boat_does_each_command_once_whatever_the_order():
@@ -143,7 +181,7 @@ def test_report_packet_round_trip_and_size():
            'lon': -82.4527689, 'fields': {'gate': 'entry'}}
     pkt = gcs_link.report_packet(1, 100001, rep)
     assert pkt['q'] == 1 and 'la' not in pkt                 # not the boat's position keys
-    back = gcs_link.report_from_packet(json.loads(gcs_link.encode(pkt)))
+    back = gcs_link.report_from_packet(gcs_link.LineReader().feed(gcs_link.encode(pkt))[0])
     assert back == dict(rep, lat=27.3738771, lon=-82.4527689)
     assert len(gcs_link.encode(pkt)) < 250
     nowhere = gcs_link.report_packet(1, 0, {'id': 5, 'type': 'arrived', 'lat': float('nan'),
@@ -183,7 +221,8 @@ def test_serial_link_over_a_pseudo_terminal():
     master, slave = pty.openpty()
     tty.setraw(slave)
     link = gcs_link.SerialLink(os.ttyname(slave), 57600)
-    os.write(master, b'{"target_id":1,"cmd":"set_manual","value":false,"cq":3}\n')
+    os.write(master, gcs_link.encode({'target_id': 1, 'cmd': 'set_manual', 'value': False,
+                                      'cq': 3}))
     links = gcs_link.Links([link])
     got = []
     for _ in range(200):
@@ -192,7 +231,7 @@ def test_serial_link_over_a_pseudo_terminal():
             break
     assert got[0][1]['cmd'] == 'set_manual'
     links.send({'i': 1, 'q': 0, 'aq': 3})
-    assert json.loads(os.read(master, 4096)) == {'i': 1, 'q': 0, 'aq': 3}
+    assert gcs_link.LineReader().feed(os.read(master, 4096)) == [{'i': 1, 'q': 0, 'aq': 3}]
     link.send(b'x' * (link.limit + 1))               # too long for the radio: not started
     assert link.dropped == 1
     links.close()

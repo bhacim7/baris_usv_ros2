@@ -9,6 +9,11 @@ a metre or more apart) and run it, on the computer itself, no container, no ROS:
     ~/gcs-venv/bin/python ws/tools/radio_test.py --seconds 300
     ~/gcs-venv/bin/python ws/tools/radio_test.py --ask           only their settings
     ~/gcs-venv/bin/python ws/tools/radio_test.py --long          the longest telemetry there is
+    ~/gcs-venv/bin/python ws/tools/radio_test.py --together      both boats at the same moment
+    ~/gcs-venv/bin/python ws/tools/radio_test.py --apart 0.13    always so long after another
+
+Two real boats keep their own time, so the moment one sends drifts past the other's: a run
+goes through all of it once, from together to together again. --together stays at the worst.
 
 It asks each radio its settings (+++, ATI5; nothing is changed) and knows by its NODEID which
 one it is: 1 the GCS, 2 Azure, 3 Marine. Then this program is all of them at once: pretend
@@ -16,8 +21,12 @@ boats send telemetry as telemetry_bridge does (gcs_link.telemetry, every 0.3 s),
 each a command every 2 s and resends it until its ack comes, as the real one does. One clock
 for all, so the delay from one radio to the other is measured directly.
 
-`altered` packets were readable but not what was sent (pieces of two glued together): with
-more than a few of those the link needs a checksum.
+`altered` packets were readable but not what was sent: none, since the lines have a checksum
+(2026-12-25). `unreadable` lines came, but broken; those of the other boat and of the commands
+for it are the only ones that may get into each other (gcs_link.LineReader).
+
+Every byte sent and received goes to ws/bags/radio_<date>_<time>.jsonl, one line each: [s,
+"tx" or "rx", whose radio, text (latin-1)], after a first line with how the test was run.
 
 The pretend boats are numbers 91 and 92: no real boat takes their commands. Switch the real
 boats and the GCS off all the same; the test does not start if it hears one.
@@ -25,6 +34,7 @@ boats and the GCS off all the same; the test does not start if it hears one.
 
 import argparse
 import glob
+import json
 import os
 import re
 import statistics
@@ -39,6 +49,7 @@ ROLES = {1: 'GCS', 2: 'Azure', 3: 'Marine'}      # NODEID -> whose radio
 NUMBERS = {'Azure': 91, 'Marine': 92}
 TELEMETRY_S = 0.3                                # telemetry_bridge broadcast_s
 COMMAND_S = 2.0
+BAGS = os.path.join(HERE, '..', 'bags')
 # The same on every radio, else they do not hear each other (the manual's table 3-3)
 ALIKE = ('AIR_SPEED', 'NETID', 'MIN_FREQ', 'MAX_FREQ', 'NUM_CHANNELS', 'MAX_WINDOW',
          'ENCRYPTION_LEVEL', 'NETCOUNT', 'MAX_PACKET', 'BUFFSIZE')
@@ -52,6 +63,18 @@ class Radio:
         self.link = gcs_link.SerialLink(port, baud)
         self.reader = gcs_link.LineReader()
         self.settings = {}
+        self.tape = None                         # an open file: every byte goes there
+
+    def write_down(self, way, data):
+        if self.tape is not None and data:
+            json.dump([round(time.monotonic(), 4), way, self.role, data.decode('latin-1')],
+                      self.tape)
+            self.tape.write('\n')
+
+    def send(self, pkt):
+        data = gcs_link.encode(pkt)
+        self.write_down('tx', data)
+        self.link.send(data)
 
     def collect(self, seconds, until=None):
         """Return the text that comes within seconds, or as soon as `until` is in it."""
@@ -81,7 +104,9 @@ class Radio:
         return out
 
     def packets(self):
-        return self.reader.feed(self.link.read())
+        data = self.link.read()
+        self.write_down('rx', data)
+        return self.reader.feed(data)
 
 
 def find_ports():
@@ -163,8 +188,12 @@ class Heard:
         self.last = now
 
 
-def run(radios, seconds, long):
-    """Send for so many seconds; returns {boat: [ack delays]}, {(from, to): (Heard, sent)}."""
+def run(radios, seconds, long, apart=None):
+    """
+    Send for so many seconds; returns what report() prints.
+
+    apart: how long after the first boat the second sends (s); None = all of it, once.
+    """
     gcs = next(r for r in radios if r.role == 'GCS')
     boats = [r for r in radios if r is not gcs]
     heard = {(a.role, b.role): Heard() for a in radios for b in radios if a is not b}
@@ -176,10 +205,9 @@ def run(radios, seconds, long):
 
     def sender(boat):
         def send(payload):
-            data = gcs_link.encode(payload)
             commands[boat.role][payload['cq']] = (time.monotonic(), payload)
             tries[boat.role] += 1
-            gcs.link.send(data)
+            gcs.send(payload)
         return gcs_link.ReliableSender(NUMBERS[boat.role], send)
     senders = {b.role: sender(b) for b in boats}
     filters = {b.role: gcs_link.CommandFilter() for b in boats}
@@ -190,10 +218,13 @@ def run(radios, seconds, long):
         pkt = gcs_link.telemetry(boat_state(q, long), NUMBERS[boat.role], q,
                                  filters[boat.role].last)
         sent[q] = (now, pkt)
-        boat.link.send(gcs_link.encode(pkt))
+        boat.send(pkt)
 
     start = time.monotonic()
-    next_t = {b.role: start + 0.13 * k for k, b in enumerate(boats)}
+    next_t = {b.role: start + (apart or 0.0) * k for k, b in enumerate(boats)}
+    # The second boat's clock a little slow: one whole period behind at the end
+    period = {b.role: TELEMETRY_S + (k * TELEMETRY_S ** 2 / seconds if apart is None else 0.0)
+              for k, b in enumerate(boats)}
     next_c = {b.role: start + 1.0 + 0.9 * k for k, b in enumerate(boats)}
     by_number = {n: role for role, n in NUMBERS.items()}
     while True:
@@ -203,7 +234,7 @@ def run(radios, seconds, long):
             break
         for b in boats:
             if sending and now >= next_t[b.role]:
-                next_t[b.role] += TELEMETRY_S
+                next_t[b.role] += period[b.role]
                 broadcast(b, now)
             s = senders[b.role]
             if sending and now >= next_c[b.role] and not s.pending:
@@ -257,6 +288,7 @@ def report(heard, sent, acks, tries, senders, radios):
             print(f'commands to {role}: {n}, given up on {failed}, sent {tries[role]} times in '
                   f'all; until the ack {statistics.median(a):.2f} s in the middle, '
                   f'{a[-1]:.2f} s at worst')
+    print('unreadable lines: ' + ', '.join(f'{r.role} {r.reader.bad}' for r in radios))
     for r in radios:
         if r.link.dropped or r.link.lost:
             print(f'{r.role}: {r.link.dropped} not sent {r.link.lost}')
@@ -267,6 +299,10 @@ def main():
     ap.add_argument('--seconds', type=float, default=60.0)
     ap.add_argument('--ask', action='store_true', help="only the radios' settings")
     ap.add_argument('--long', action='store_true', help='telemetry as long as it can get')
+    ap.add_argument('--together', action='store_true',
+                    help='both boats always send at the same moment (the worst)')
+    ap.add_argument('--apart', type=float, default=None, metavar='S',
+                    help='the second boat always so long after the first')
     ap.add_argument('--baud', type=int, default=115200, help='S1 of the radios')
     ap.add_argument('--ports', default='', help='GCS=/dev/..,Azure=/dev/..,Marine=/dev/..: '
                     'take these and ask nothing')
@@ -303,15 +339,27 @@ def main():
                 sys.exit('a real boat or GCS is on the air: switch it off first')
         time.sleep(0.02)
     size = len(gcs_link.encode(gcs_link.telemetry(boat_state(0, args.long), 91, 0, 0)))
+    apart = 0.0 if args.together else args.apart
     print(f'{args.seconds:.0f} s, telemetry of {size} bytes every {TELEMETRY_S} s from each '
-          'boat ...', flush=True)
-    report(*run(radios, args.seconds, args.long), radios)
+          'boat, ' + ('drifting past each other' if apart is None else f'{apart} s apart')
+          + ' ...', flush=True)
+    path = os.path.join(BAGS, time.strftime('radio_%Y%m%d_%H%M%S.jsonl'))
+    with open(path, 'w', encoding='utf-8') as tape:
+        json.dump({'apart': apart, 'long': args.long, 'seconds': args.seconds}, tape)
+        tape.write('\n')
+        for r in radios:
+            r.tape, r.reader = tape, gcs_link.LineReader()
+        results = run(radios, args.seconds, args.long, apart)
+        for r in radios:
+            r.tape = None
+    report(*results, radios)
     if not given:
         gcs = next(r for r in radios if r.role == 'GCS')
         answer = gcs.ask('ATI7')
         lines = [line for line in (answer or [''])[0].splitlines() if 'noise' in line
                  or 'rxe' in line]
         print("\nthe GCS's radio (ATI7):\n    " + '\n    '.join(s.strip() for s in lines))
+    print(f'every byte: {os.path.normpath(path)}')
     for r in radios:
         r.link.close()
     return 0

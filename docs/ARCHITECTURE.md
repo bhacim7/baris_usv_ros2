@@ -284,7 +284,7 @@ services and the 25 Hz timer.
 | Manual mode / mission not started | Mission state does not advance; motors neutral (legacy behaviour) |
 | GPS or heading silent (2026-12-22) | No usable fix for `fix_max_age_s` (2 s) or no heading for `heading_max_age_s` (1 s): the navigator pauses the mission as MANUAL does (neutral, task kept) and goes on by itself when it is back. `/usv/sensor_fault` names the sensor; the GCS shows it under SENSORS. `heading_source` publishes nothing when its source is silent for 1 s; the mapper takes nothing in meanwhile. Holds for every rule book, readiness included. `fc_bridge` publishes `/usv/fix` only for a **new** `GPS_RAW_INT`, with its fix type in `status`: repeating the last one would blind this check |
 | `mapper` dies and is restarted | It maps from a new origin; the navigator puts that map into the frame of its first origin (`usv_core.world_map.MapFrame`), so home and the places found stay. Landmarks seen before are gone until seen again |
-| Command lost, cut or unanswered | An unreadable packet is left out, not acked. The GCS sends an emergency stop at once, past waiting commands (those are dropped and logged), and resends it for a minute |
+| Command lost, cut or unanswered | A line that does not fit its checksum is left out, not acked. The GCS sends an emergency stop at once, past waiting commands (those are dropped and logged), and resends it for a minute |
 | The radio's USB plug comes out or its power dips (2026-12-25) | `gcs_link.SerialLink` opens the port again every second until it is back, on the boat and in the GCS; both say so in their log. Before, the boat never opened it again |
 
 Open: detecting a node that is alive but stuck (legacy heartbeat watchdog). Not covered by
@@ -386,8 +386,11 @@ so every node sees the same values (the legacy `spawn` copy problem disappears).
   two and we had three. The GCS's radio is the master: out of its range, or with it off, the
   boats do not hear each other over the radio either. Its NODEID (1 GCS, 2 Azure, 3 Marine) is
   the radio's own; our packets carry the boat's number (`i`: 1 Azure, 2 Marine).
-- One packet in the air is at most 380 bytes (S29). Our telemetry is ~290, up to ~410 late in a
-  run with every place found: then it goes in two pieces. Measured with `ws/tools/radio_test.py`.
+- A radio's turn ends in the middle of a line, and the next radio's bytes follow: whoever hears
+  two radios gets their lines in each other. So the top bit of every byte (our lines are ASCII)
+  says which boat the line is from or for, and each line ends with a checksum (`gcs_link.encode`,
+  `LineReader`, 2026-12-25). Both ends must have it: older software is not heard, and the log says
+  so. Measured with `ws/tools/radio_test.py`.
 - ROS 2 topics never leave the boat (`ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`).
 
 ## 14. Deferred decisions
@@ -452,9 +455,9 @@ adaptation comes first, in simulation; the boat phases follow and then run along
 
 Phase 7 progress (2026-12-25): the AGX Thor is set up; ZED + YOLO at 28-30 fps, the Orange Cube, the
 relay and the four motors one by one, the whole boat with one command and its recording work on
-land; the three radios are one multipoint network, tried with our own messages indoors (commands and
-boat to boat fine, 4-6 % lost at the GCS). Next: a checksum on the radio's lines, GPS / compass / map outdoors, the steering servos, the kill
-switch rule, then the water. The AGX Orin (Marine) has not been touched.
+land; the three radios are one multipoint network, tried with our own messages indoors (every
+byte arrives; what the GCS misread is fixed, section 13). Next: the radio on the Thor, GPS / compass /
+map outdoors, the steering servos, the kill switch rule, then the water. The AGX Orin (Marine) has not been touched.
 
 Phase 6, RoboBoat 2027 (2026-11-06 to 2026-12-21): the 2027 Primer changed the tasks and
 brought two boats; the work followed `roboboat-2027.md` section 8 (steps 1-13). Done in

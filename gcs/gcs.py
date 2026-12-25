@@ -486,7 +486,7 @@ class LinkWorker(QThread):
         heard_any = False
         state_t = 0.0
         self._links = gcs_link.Links([])
-        lost, log = {}, None
+        lost, log, older = {}, None, False
         if self.log_dir:
             try:
                 log = PacketLog(self.log_dir)
@@ -523,6 +523,9 @@ class LinkWorker(QThread):
                         self.link.emit(True)
             except Exception as e:  # noqa: B902 (the link thread must keep running)
                 self.status.emit(f"Link error: {e}")
+            if self._links.older() and not older:
+                older = True
+                self.status.emit("A BOAT RUNS OLDER SOFTWARE and is NOT heard: git pull there")
             for kind, lk in opened.items():
                 why = getattr(lk, "lost", "")
                 if bool(why) != bool(lost.get(kind)):

@@ -24,8 +24,9 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   karada çalıştı (23–24 Aralık).
 - **Radyolar (24 Aralık):** üç RFD900x multipoint ağda; 2 = GCS (ana radyo), 7 = Azure, 6 = Marine
   (`tekne-bilgisayari-kurulumu.md` §4.1). Kendi mesajlarımızla ölçüldü (`radio_test.py`, 25 Aralık):
-  komutlar ve tekneler arası iyi, GCS'nin alışında %4–6 kayıp ve bozuk mesaj. **Yarım kalan iş:** sağlama
-  toplamı + parçaları ayırma, Barış'ın onayını bekliyor (`roboboat-2027.md` "Radyo mesajları").
+  her bayt geliyor; GCS'nin %4–8 kaybı bizim okuyucudandı, düzeltildi: satırda sağlama toplamı, baytın üst
+  biti = tekne (`gcs_link.LineReader`; `roboboat-2027.md` "Radyo mesajları"). Teknedeki ve GCS'deki kod aynı
+  sürüm olmalı. Bekleyen: gerçek radyolarla tekrar, sonra Thor'da.
 - **Sıradaki (Barış):** dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı, sonra
   AGX Orin. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
   Liste `docs/baris-yapacaklar.md`.

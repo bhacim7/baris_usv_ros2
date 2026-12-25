@@ -645,13 +645,13 @@ Beklenen: bir dakika sonra her yön için gönderilen, gelen, kayıp, gecikme; k
 
 | Neye bak | Ne demek |
 |---|---|
-| `lost` | Telemetride %10–20 bile sorun değil: 0,3 s sonra yenisi gelir. `longest silence` 2 s'yi geçmesin |
-| `altered` | Okunan ama değişmiş mesaj. 0 olmalı; değilse mesajlara sağlama toplamı eklenir |
+| `lost` | `-> GCS` ve `GCS ->` satırlarında 0'a yakın; tekneler arasında birkaç yüzde olabilir (0,3 s sonra yenisi gelir). `longest silence` 2 s'yi geçmesin (`GCS ->` komutları zaten 2 s'de bir) |
+| `altered` | Okunan ama değişmiş mesaj: 0 olmalı |
 | `commands ... given up on` | 0 olmalı; `at worst` acil durdurmanın en kötü gecikmesini gösterir |
 
-25 Aralık'ta ölçülen ve GCS'nin alışındaki açık konu: `roboboat-2027.md` "Radyo mesajları".
+Ölçülenler: `roboboat-2027.md` "Radyo mesajları". Gelen giden her bayt `ws/bags/radio_<tarih>_<saat>.jsonl`.
 
-`--long`: koşunun sonundaki en uzun telemetriyle (radyonun bir paketine sığmaz). `--seconds 300`: uzun.
+`--together`: iki tekne hep aynı anda gönderir (en kötüsü). `--long`: koşunun sonundaki en uzun telemetriyle (radyonun bir paketine sığmaz). `--seconds 300`: uzun.
 
 ## 7. Kayıt ve analiz
 

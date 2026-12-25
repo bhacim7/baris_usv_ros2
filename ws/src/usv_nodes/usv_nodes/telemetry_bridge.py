@@ -34,8 +34,9 @@ packet from another boat is published on `peers` (usv_interfaces/Peer): where it
 it does, what it has finished with (kd: the navigator waits on it, start_after). No extra
 packet on the air: the telemetry is the message.
 
-A packet that cannot be read (the radio cuts lines, and a cut one may still be valid JSON)
-is left out with a warning and not acked, so the GCS resends it; it must not take the node down.
+A packet that came broken does not fit its checksum and is not seen here (gcs_link.LineReader);
+one that makes no sense is left out with a warning and not acked, so the GCS resends it: it must
+not take the node down.
 
 Subscribes: nav_status, thrusters/pwm, fix, heading, speed, relay_state, perception/fps,
 sensor_fault, mission/waypoints. Publishes: task_request, peers. Links: udp_listen_port /
@@ -102,6 +103,7 @@ class TelemetryBridge(Node):
             except ValueError as e:   # a speed there is not
                 self.get_logger().error(f'RFD {e}; going on without it')
         self.links = gcs_link.Links(links)
+        self.older = 0                # lines from older software so far
         self.lost = {}                # link name -> why it is gone, as last logged
         self.filter = gcs_link.CommandFilter()
         self.in_flight = None         # cq whose service call has not answered yet ...
@@ -211,6 +213,11 @@ class TelemetryBridge(Node):
     def poll(self):
         got = self.links.read()
         self.say_lost()
+        if self.links.older() > self.older:
+            self.older = self.links.older()
+            self.get_logger().error('packets without a checksum: the GCS or the other boat runs '
+                                    'older software and is NOT heard (git pull there)',
+                                    throttle_duration_sec=5.0)
         for link, obj in got:
             try:
                 self.take(link, obj)
