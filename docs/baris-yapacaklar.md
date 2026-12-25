@@ -30,8 +30,13 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 - [ ] **Acil durdurma 2026 kuralına uymuyor (el kitabı 5.2.3):** uzaktan acil durdurmanın vericisi
       kapanınca ya da pili çıkınca itici gücü 2 s içinde kesilmeli; hakem pili çıkarıp dener. Bizde röle
       kapalıyken kumanda kapanırsa röle **açılıyor** (alıcı kanal 7 = 2011 gönderiyor; teknede denendi).
-      İlk denenecek: alıcının failsafe ayarında kanal 7 = röle kapalı. Sorular: kırmızı düğme ve ayrı
-      uzaktan acil durdurma var mı, 2026'da kontrol nasıl geçildi?
+      Aynı bölüm: uzaktan acil durdurma **kendi frekansında, ayrı bir bağlantı** olmalı; güç, düğme sıfırlanmadan
+      geri gelmemeli; motorlara dur komutu vermek yetmez, güç kesilmeli. Ayrıca kumanda kapanınca itiş %0 olmalı,
+      yani otonom koşuda da kumanda açık kalacak (2026 alışkanlığımız kapatmaktı).
+      2027 Primer readiness için "Kill Switch System" ve "Remote Control System Compliance" foto/videosu istiyor,
+      ayrıntısı yok. Sorular: **teknede kırmızı düğme ve kumandadan ayrı bir uzaktan acil durdurma var mı**
+      (yoksa alınacak, kargo süresi var), 2026'da kontrol nasıl geçildi? Sonra: alıcının failsafe ayarında
+      kanal 7 = röle kapalı. (Barış, 25 Aralık: ayar işi sonraya.)
   - O zamana kadar kural: röle kapalıyken kumandayı kapatma; tekneye dokunmadan önce itici bataryasını
     çıkar. Programı Ctrl+C ile kapatmak röleyi kapatmaz (karar: yeterli).
 - [ ] Thor ya da USB kablosu sürüş sırasında giderse Cube son PWM'i tutar: Cube'da küçük güvenlik betiği

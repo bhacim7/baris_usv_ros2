@@ -1038,6 +1038,21 @@ denemek için (ana makine, `~/usv_ros2`; teknede `gcs:=192.168.137.1`):
 Radyoyla denemek (2 numara bu bilgisayarda, 7 numara Thor'da): `--udp --host ...` yerine
 `--rfd /dev/ttyUSB0`; GCS penceresinde RFD işaretli, port `/dev/ttyUSB0`, 115200.
 
+**Kablo çekilince de çalışsın (`tmux`).** SSH'den açılan program, kablo çekilip bağlantı kopunca kapanabilir.
+`tmux` terminali Thor'un içinde açık tutar; tekneyi suya koyarken hep böyle başlat (Thor, `~/usv_ros2`):
+```bash
+tmux new -s tekne
+```
+Altta yeşil çubuk çıkar. Onun içinde her zamanki gibi `docker compose exec usv bash` ve `ros2 launch ...`; sonra
+kablo çekilebilir, tekne GCS'den radyoyla izlenir. Kablo geri takılınca aynı ekran:
+```bash
+tmux attach -t tekne
+```
+Kapatırken: önce kabloyu tak, `tmux attach`, launch'ta Ctrl+C, **sonra** Thor'un gücünü kes; yoksa kayıt ve film
+yarım kalır. `duplicate session: tekne` derse zaten açıktır, `attach` ile gir.
+- Tekerlekle yukarı kaydırmak: `~/.tmux.conf`'a `set -g mouse on` (bir kez). En alta dönmek ve Ctrl+C'den önce: `q`.
+- Uzun çıktıyı kopyalamak: `tmux` dışında bir terminalde `tmux capture-pane -p -S - -t tekne`; ya da `bag_log.py`.
+
 ### 16.2 Gazebo bilgisayarda, teknenin düğümleri Thor'da
 
 Simülasyon bu bilgisayarda; `heading_source`, `mapper`, `navigator` Thor'da. **Orange Cube Thor'a
