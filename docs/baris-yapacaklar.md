@@ -9,7 +9,6 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
 
-- [ ] **GCS penceresi radyoyla** (RFD işaretli, Ubiquiti işaretsiz, CSV işaretli), Thor'da `boat.launch.py`.
 - [ ] **Dışarıda (Azure), kayıt açık:**
   - Radyoyla uzaklık: GCS'de CSV işaretli, tekneden uzaklaş; `gcs/logs/`'taki dosyayı Claude okur.
   - GPS uydu sayısı ve doğruluğu; Cube'un yanında GPS beslemesi.

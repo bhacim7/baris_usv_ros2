@@ -135,7 +135,8 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
       1500'e getir (`fc_bridge` satırında `RC 1 2 3 7`'nin üçüncüsü).
 - [x] Radyo Thor'da (25 Aralık, `radyo_1`): `boat.launch.py` kendisi buldu, komut 0,12–0,24 s'de onaylandı, USB'si
       çekilip takılınca kendiliğinden döndü.
-- Thor'un iki USB-A'sı ZED ve Orange Cube'un; **radyo Type-C'ye takılan çoğaltıcıda** (dıştaki iki Type-C'den
+- Thor'un iki USB-A'sı ZED ve Orange Cube'un, öyle kalsın: ZED çok veri taşır, Cube'un kablosu sürüş sırasında
+      çıkarsa motorlar son komutta kalır; radyo ise çıkınca kendiliğinden döner. **Radyo Type-C'ye takılan çoğaltıcıda** (dıştaki iki Type-C'den
       boş olanı; HDMI'nin yanındaki flash için de kullanılır, kapağın arkasındaki yalnız hata ayıklama). Suya
       inerken fişler sabitlenecek.
 - Kumanda hiç açılmadan Cube `HOLD`'da başlar, RC ve çıkışlar 0 görünür (`deneme_1`, `radyo_1`): kumandayı açınca

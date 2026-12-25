@@ -4013,7 +4013,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 continue
             # Rate and largest arrival gap over the last 10 s; loss over ~100 packets.
             recent = [t for t in st["times"] if now - t <= 10.0]
-            rate = len(recent) / 10.0
+            # Heard for less than 10 s: over that long (it was orange while it filled up)
+            rate = len(recent) / min(10.0, max(1.0, now - st["times"][0]))
             gaps = [b - a for a, b in zip(recent, recent[1:])]
             tail_gap = now - st["times"][-1]
             max_gap = max(gaps + [tail_gap]) if gaps else tail_gap

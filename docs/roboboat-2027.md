@@ -2148,7 +2148,9 @@ sırası satırın ortasında bitiyor, öbür teknenin parçası araya giriyor, 
 - **Radyo Thor'da (25 Aralık, `radyo_1`, içeride, kuru deneme, ağ yok):** 7 numara Type-C çoğaltıcıyla Thor'da,
   2 numara bilgisayarda. `boat.launch.py` radyoyu kendisi buldu; telemetri geldi, `set_manual` 0,12–0,24 s'de
   onaylandı. Radyonun USB'si çekilip 10 s sonra takıldı: `rfd LOST`, `rfd is back`, sonraki komut yine
-  onaylandı. Kamera 28–30 fps. Bekleyen: GCS penceresiyle, dışarıda uzaklık.
+  onaylandı. Kamera 28–30 fps.
+- **GCS penceresiyle (25 Aralık, `radyo_2`):** 85 s'de 288 paketin 288'i geldi (CSV'den), en uzun ara 0,41 s;
+  AUTO, MANUAL ve EMERGENCY STOP çalıştı. Bekleyen: dışarıda uzaklık.
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).
