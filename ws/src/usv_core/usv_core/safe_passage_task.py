@@ -60,7 +60,10 @@ NEW_M = 1.5                   # a box this far from everything known is somethin
 FRAME_AGE_S = 0.5
 SURE_M = 1.5                  # the next landmark it could be is this much further
 FIT_M = 0.6                   # a box this near a landmark, once shifted, is on it
-SHIFT_MAX_M = 3.0
+# The most the map is moved, east and north. It is made at one GPS error and used at another:
+# lidar_s1 (2026-12-26) needed 5.5 m, was held at 3, and Marine's bow ran onto the EXIT, known
+# 2.4 m off. 3 -> 6 in passage_sim (GPS 1.5 m, 45 s at the start): touches 54 -> 39 of 700 runs
+SHIFT_MAX_M = 6.0
 MATCH_M = 2.5                 # a box this near a landmark's place now is that landmark
 SHIFT_TAU_S = 1.0
 BIAS_TAU_S = 5.0

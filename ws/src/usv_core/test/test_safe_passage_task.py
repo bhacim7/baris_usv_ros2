@@ -19,7 +19,8 @@ from usv_core import side_path
 from usv_core.nav_config import NavConfig
 from usv_core.roboboat_drive import BACK_PWM, peer_marks
 from usv_core.roboboat_run import DONE, RunContext, RUNNING
-from usv_core.safe_passage_task import Coverage, SafePassage, SafePassageConfig, SideDrive
+from usv_core.safe_passage_task import Coverage, Placer, SafePassage, SafePassageConfig, \
+    SHIFT_MAX_M, SideDrive
 from usv_core.side_path import Referee
 from usv_core.world_map import latlon
 
@@ -193,6 +194,35 @@ def test_without_a_hint_and_with_a_wrong_one():
 def test_the_gps_drifting_while_it_goes(when):
     # sp_s1: the GPS 2.7 m off what it was; the buoys in view put it right again
     check(*passage(FIELDS[2], FIELD_START, drift=(when, (1.2, -1.6))))
+
+
+@pytest.mark.parametrize('off, left', [((5.5, -2.0), 0.0), ((9.0, 0.0), 9.0 - SHIFT_MAX_M)])
+def test_the_map_is_moved_as_far_as_the_gps_drifted(off, left):
+    """lidar_s1: mapped at one GPS error, 5.5 m from the next; more than the limit stays off."""
+    mapped = {1: (0.0, 6.0), 2: (3.0, 8.0)}
+    ctx = RunContext(now=0.0, boat_xy=(0.0, 0.0), heading=0.0, speed=0.0, map_origin=ORIGIN,
+                     memory={})
+    ctx.landmarks = [{'id': i, 'kind': 'beacon', 'color': 'red', 'east': xy[0],
+                      'north': xy[1], 'confirmed': True} for i, xy in mapped.items()]
+    placer = Placer()
+    for k in range(900):
+        part = min(1.0, k / 600.0)                  # over 40 s, 15 frames a second
+        drift = (off[0] * part, off[1] * part)
+        ctx.now = ctx.detections_time = k / 15.0
+        ctx.boat_xy = drift
+        ctx.detections = []
+        for x, y in mapped.values():
+            lat, lon = latlon(x + drift[0], y + drift[1], *ORIGIN)
+            ctx.detections.append({'class_name': 'beacon_red', 'position_ok': True,
+                                   'lat': lat, 'lon': lon})
+        placer.update(ctx)
+    assert max(map(abs, placer.shift)) <= SHIFT_MAX_M
+    for i, (x, y) in mapped.items():
+        now = (x + off[0], y + off[1])
+        if left:
+            assert i not in placer.at or math.dist(placer.at[i], now) > left - 2.6
+        else:
+            assert math.dist(placer.at[i], now) < 0.3
 
 
 def test_a_flashing_entry_seen_for_steady_is_not_circled_again():
