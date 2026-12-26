@@ -668,6 +668,7 @@ içindeki `RECORD_TOPICS` listesinde: navigator durumu ve PWM, Gazebo'nun gerçe
 | `fleet_report.py` | İki tekne: görev sırası, en yakın mesafe, temaslar | 6.6 |
 | `safe_passage_report.py` | 2027 Task 1: turlar, yan kuralı, temas | 6.1a, 6.6 |
 | `marina_report.py` | Marina: hangi bölme, sapma, iskeleye mesafe | 6.6 |
+| `field_report.py` | Gerçek teknenin kaydı: sensörlerde kesinti, GPS kayması, pusula, harita, radyo uzaklığı | `disari-cikis.md` |
 | `bag_log.py` | Kayıttaki günlük: `--node navigator`, `--bad` (uyarı ve hatalar), `--find <sözcük>` | 6.6, 16.1 |
 | `rally_report.py` | Rally: varış süresi, beklerken noktaya mesafe | 6.6 |
 

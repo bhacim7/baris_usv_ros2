@@ -12,6 +12,7 @@ one (/usv/fix), see ../bag_topics.py.
   read(path, topics)      [(log time s, /usv/ topic, raw CDR bytes)] sorted by time
   status(data)            /usv/nav_status task_state
   fix(data)               /usv/fix and /usv/sim/navsat (lat, lon)
+  fix_quality(data)       /usv/fix (status, lat, lon, accuracy m or None)
   float32(data)           std_msgs/Float32 (/usv/heading, /usv/speed)
   gyro_z(data)            sensor_msgs/Imu angular_velocity.z (rad/s)
   yaw(data)               sensor_msgs/Imu orientation as the yaw (rad, counter-clockwise from
@@ -155,6 +156,18 @@ def fix(data):
     c.u8()                                                # status.status
     c.u16()                                               # status.service
     return c.f64(), c.f64()
+
+
+def fix_quality(data):
+    """Return (status, lat, lon, accuracy m): status -1 = no fix, accuracy None = not told."""
+    c = _Cdr(data)
+    c.header()
+    status = struct.unpack('b', bytes([c.u8()]))[0]
+    c.u16()
+    lat, lon = c.f64(), c.f64()
+    c.f64()                                               # altitude
+    variance = [c.f64() for _ in range(9)][0]
+    return status, lat, lon, math.sqrt(variance) if c.u8() and variance > 0 else None
 
 
 def float32(data):

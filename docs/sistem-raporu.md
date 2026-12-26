@@ -562,6 +562,7 @@ radyolar `docs/tekne-bilgisayari-kurulumu.md`'de, komutlar `docs/daily-startup.m
 | `usv_nodes/perception.py`, `trt_model.py`, `usv_core/yolo.py`, `zed_axes.py` | ZED + YOLO (TensorRT, 28–30 fps): kutular, derinlik, pusula, jiroskop, film |
 | `usv_core/recording.py` | Ne kaydedilir, adı ne olur, disk dolarsa ne olur |
 | `ws/tools/boat_check.py`, `zed_check.py`, `motor_test.py`, `fc_params.py`, `svo_export.py` | İmaj, kamera, motorlar (pervanesiz), Cube parametreleri, filmden mp4 / resim |
+| `ws/tools/field_report.py` | Kayıttan: sensörlerde kesinti, GPS kayması, pusula, harita, radyo uzaklığı (`disari-cikis.md`) |
 | `ws/tools/radio_test.py` | Üç radyo tek bilgisayarda, gerçek mesajlarla kayıp ve gecikme |
 
 **Güvenlik, kısaca:** motor gücünü röle keser (kumandadan ya da GCS'den). Cube hep ARMED ve son

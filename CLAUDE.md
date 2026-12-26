@@ -13,6 +13,7 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   takvim, donanım, veri seti, el kitabı soruları).
 - `docs/tekne-bilgisayari-kurulumu.md`: Thor'un kurulumu baştan sona, teknede bulunanlar, radyolar,
   AGX Orin'de (Marine) izlenecek yol.
+- `docs/disari-cikis.md`: karada dışarı çıkış listesi (GPS, pusula, harita, radyo uzaklığı) ve `field_report.py`.
 - `docs/daily-startup.md`: günlük komutlar (ana makine / container), iki tekneli koşu, raporlar.
 - `docs/ARCHITECTURE.md` (İngilizce): mimari, konular, servisler, kararlar.
 - `docs/sistem-raporu.md`: kodun haritası ve veri akışı (§9 gerçek tekne, §10 RoboBoat 2027).

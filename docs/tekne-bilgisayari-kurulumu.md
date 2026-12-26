@@ -139,8 +139,12 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
       çıkarsa motorlar son komutta kalır; radyo ise çıkınca kendiliğinden döner. **Radyo Type-C'ye takılan çoğaltıcıda** (dıştaki iki Type-C'den
       boş olanı; HDMI'nin yanındaki flash için de kullanılır, kapağın arkasındaki yalnız hata ayıklama). Suya
       inerken fişler sabitlenecek.
-- `GPS no GPS` ve `EKF3 waiting for GPS config data`: Cube GPS'i hiç görmüyor (`deneme_1`, `radyo_4`; büyük
-      olasılıkla GPS beslenmiyor, Cube yalnız USB'den açık). İçeride beslenen GPS `no fix, 0 satellites` der. Dışarı
+- [x] **Bir saatlik dayanıklılık koşusu (26 Aralık, `uzun_1`, içeride, film açık):** kamera 29,5 fps, en uzun
+      kesinti 0,10 s (**ZED kopmadı**), hiçbir düğüm yeniden başlamadı, bir saat boyunca hız değişmedi. Thor 47 °C,
+      27–43 W. Film 5,2 GB, kayıt 93 MB. Radyo: 11 707 paketin %2,6'sı kayıp, ama eşit değil: ilk 40 dakika ~%1, son
+      15 dakika %8–9; en uzun sessizlik 1,0 s. Sebebi bilinmiyor (dış parazit olabilir), dışarıda bakılacak.
+- `GPS no GPS` ve `EKF3 waiting for GPS config data`: Cube GPS'i hiç görmüyor: **GPS'in
+      bataryası takılı değil** (`deneme_1`, `radyo_4`; Cube USB'den açık olsa da GPS kapalıdır). İçeride beslenen GPS `no fix, 0 satellites` der. Dışarı
       çıkmadan önce `no GPS` yazmadığına bak.
 - Kumanda hiç açılmadan Cube `HOLD`'da başlar, RC ve çıkışlar 0 görünür (`deneme_1`, `radyo_1`): kumandayı açınca
       `MANUAL`.

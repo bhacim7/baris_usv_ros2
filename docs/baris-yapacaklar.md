@@ -9,7 +9,7 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
 
-- [ ] **Dışarıda (Azure), kayıt açık:**
+- [ ] **Dışarıda (Azure), kayıt açık. Adım adım liste: `disari-cikis.md`:**
   - Radyoyla uzaklık: GCS'de CSV işaretli, tekneden uzaklaş; `gcs/logs/`'taki dosyayı Claude okur.
   - GPS uydu sayısı ve doğruluğu; Cube'un yanında GPS beslemesi.
   - **ZED pusulası:** tekneyi 4 yöne çevir, telefonla karşılaştır. Şamandıralar pusulayla
@@ -19,8 +19,10 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
   - Harita (`only:=sensors`): gördüğü nesneler doğru yerde mi?
 - [ ] **Dümen servoları takılınca:** `motor_test.py --only steer`; gerçek açı aralığını ölç (simülasyon
       1100 = 45° sol, 1900 = 45° sağ varsayıyor).
-- [ ] **AUTO'dan önce:** Mission Planner'da `RC2_DZ` 0 → 30 (yoksa kumandanın en küçük oynaması dümeni
-      geri alır).
+- [ ] **AUTO'dan önce, `RC2_DZ` 0 → 30:** Orange Cube'u Windows'a USB ile bağla, Mission Planner → CONFIG →
+      Full Parameter List → `RC2_DZ` → 30 → Write Params; bağlantıyı kesip yeniden bağlan, hâlâ 30 mu bak.
+      (Kumandanın dümen çubuğunda "oynadı" sayılacak en küçük hareket. 0 iken sinyalin titremesi bile dümeni
+      Thor'dan alabilir; motor çubukları `RC1_DZ`, `RC3_DZ` zaten 30.)
 - [ ] **AGX Orin:** `tekne-bilgisayari-kurulumu.md` §5.1'deki komutların çıktısı (en önemlisi
       `cat /etc/nv_tegra_release`). Hocaya sor: hangi JetPack, sistem dahili diskte mi NVMe'de mi, hangi
       adresten bağlanıyor, silinmemesi gereken bir şey var mı?
@@ -34,9 +36,10 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       geri gelmemeli; motorlara dur komutu vermek yetmez, güç kesilmeli. Ayrıca kumanda kapanınca itiş %0 olmalı,
       yani otonom koşuda da kumanda açık kalacak (2026 alışkanlığımız kapatmaktı).
       2027 Primer readiness için "Kill Switch System" ve "Remote Control System Compliance" foto/videosu istiyor,
-      ayrıntısı yok. Sorular: **teknede kırmızı düğme ve kumandadan ayrı bir uzaktan acil durdurma var mı**
-      (yoksa alınacak, kargo süresi var), 2026'da kontrol nasıl geçildi? Sonra: alıcının failsafe ayarında
-      kanal 7 = röle kapalı. (Barış, 25 Aralık: ayar işi sonraya.)
+      ayrıntısı yok. **Elimizdeki (Barış, 26 Aralık): teknede düğme var; uzaktan durdurma kumandanın röle
+      anahtarı, ayrı bir cihaz yok.** Açık soru: hakem kumandadaki anahtarı "kendi bağlantısı" sayıyor mu, 2026'da
+      nasıl geçildi (hocaya, sonra RoboNation'a)? Kesin olan: kumanda kapanınca güç kesilmeli; alıcının
+      failsafe ayarında kanal 7 = röle kapalı. (Barış, 25 Aralık: ayar işi sonraya.)
   - O zamana kadar kural: röle kapalıyken kumandayı kapatma; tekneye dokunmadan önce itici bataryasını
     çıkar. Programı Ctrl+C ile kapatmak röleyi kapatmaz (karar: yeterli).
 - [ ] Thor ya da USB kablosu sürüş sırasında giderse Cube son PWM'i tutar: Cube'da küçük güvenlik betiği
@@ -71,18 +74,32 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 - [ ] GCS bilgisayarı: önerilen **Ubuntu** (radyo ve GCS orada denendi). Windows yedek: suya çıkmadan bir kez
       orada da aç (gerçek Windows'ta denenmedi).
 - [ ] Marine'de `motor_test.py` (Azure'da sağ ön ve sağ arka kanalları 2026 ayarına göre tersti).
-- [ ] Teknenin kendi ZED'inin (S/N 39364399) pusula kalibrasyonu, Windows'ta ZED Sensor Viewer; sonra
-      teknede `GOOD` mu? Azure'da şimdilik S/N 38590495 takılı.
+- [ ] Teknenin kendi ZED'inin (S/N 39364399) pusula kalibrasyonu: ZED Sensor Viewer (Windows), **kamera teknedeki
+      yerine sabitlenmiş, Thor açıkken** (Stereolabs böyle istiyor: metal, güç kabloları ve motorlar pusulayı bozar).
+      Üç eksende döndürülür, sonunda `STORE CALIBRATION`: kameranın içine yazılır. Sonra teknede `GOOD` mu ve dört yön
+      telefonla tutuyor mu? Azure'da şimdilik S/N 38590495 takılı, `GOOD`; onu sıfırlama. Yeri değişince tekrarlanır.
+- [ ] GCS'yi bir kez gerçek Windows'ta aç (`gcs/README.md`).
 - [ ] **ZED'in sudan yüksekliği (şerit metre, iki teknede de):** su yüzeyinden sol merceğin ortasına;
       simülasyonda 0,25 m varsayıldı. GPS anteninin yüksekliğini de aynı anda ölç (modelde 0,68 m).
 - [ ] Gövde merkezleri arası: çizim 0,52 m, STL 0,60 m; modelde 0,52. ZED ve GPS anteni teknenin orta
       çizgisinde mi? (Öyle kabul edildi.)
 - [ ] **Adım 8:** Marine'de iki ZED2i aynı AGX Orin'de: FPS ve GPU yükü. Kaldırmazsa taret kamerasında
       derinliksiz ya da Logitech Brio.
-- [ ] **Adım 7 için iki soru:** taretin sıfırlama için limit anahtarı var mı? `atis_sistem.py`'de
-      `cleanup()` servoları 0'a çekince kalan toplar düşüyor mu?
-- [ ] Hidrofon (Task 2 ileri seviyeler, pinger): alınacak mı? Azure'a 3D LiDAR gelecek mi? (İkisi de
-      şimdilik yokmuş gibi.)
+- [ ] **Adım 7, taret (Marine): hâlâ çizimde, yazılımını takımdan bir arkadaş yazıyor (Barış, 26 Aralık).** Önce
+      Raspberry Pi'de ateşletilecek, çalışınca AGX Orin'e alınacak. Ona iletilecek: donanım komutları ayrı bir
+      dosyada dursun (Orin'de yalnız o değişir); dışarıya dört iş: başa dön, şu açıya dön, N saniye su, bir top.
+      Çizimi yapana:
+  - başlangıç konumu için bir **limit anahtarı** (yazılım açılışta taretin nereye baktığını bilemez);
+  - dönüşün iki ucunda mekanik durdurma, kablolar dolanmasın (2026'da yazılım sınırı ±100°);
+  - taret kamerası namluyla **birlikte** dönsün, aralarındaki uzaklık ölçülsün;
+  - program kapanınca kalan toplar düşmesin (2026'da `cleanup()` servoları 0'a çekiyordu).
+  Çalışınca: kod, motor ve sürücü modelleri, bağlantı şeması. ROS tarafı ve Orin'e taşıma o zaman.
+- [ ] **3D LiDAR (Azure), aday: ikinci el Ouster OS1-32-U, Rev D (26 Aralık'ta incelendi; sisteme eklenmedi).**
+      Kontrol: `RUNNING`, yazılım sürümü, 32 satır dolu, şeritle uzaklık, fiş oynatınca kopma, 30 dakika. Son
+      yazılımı 2.5.3 (**3.x yüklenmez**); Jazzy sürücüsü `ros-jazzy-ouster-ros` 2.4 ve üstünü ister. Alınırsa gerekecek:
+      24 V (22–26 V) regülatör, gigabit ağ anahtarı (Thor'da tek ethernet), arayüz kutusu için su geçirmez yer,
+      alüminyum taban, sudan ~0,8 m yükseklik.
+- [ ] Hidrofon (Task 2 ileri seviyeler, pinger): alınacak mı? (Şimdilik yokmuş gibi.)
 - [ ] İsteğe bağlı: eski sistemin bir koşusundan telemetri CSV'si (uzun düz gidişli). Simülasyonun ileri
       direnci 14 Ekim videosundan ayarlandı (1680 PWM'de 1,28 m/s); doğrulanır.
 

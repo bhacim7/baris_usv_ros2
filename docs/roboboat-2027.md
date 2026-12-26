@@ -673,6 +673,9 @@ paylaştırılır. 2026 protokolünde hakemden görev gelmediği için GCS'de "H
 düğmesi: task4, toplanma (iki teknenin ortası + 20 m kuzey), task1. Bununla Adım 6 tamam.
 
 ### Adım 7. Atış sistemi (Marine)
+**26 Aralık:** taret çizimde; yazılımını takımdan bir arkadaş Raspberry Pi'de yazıyor. Ateşlemeye başlayınca Orin'e
+alınır; aşağıdaki plandan bize kalan: `turret` düğümü, görev yöneticisine bağlama, düzeltmelerin kontrolü.
+
 - `usv_core/turret.py`: saf mantık.
 - `turret` düğümü: Jetson sürücüsü ve sahte sürücü. Pinler, I2C ve kanallar ayar dosyasında.
 - Görev yöneticisinden komut alır: nişanla, N saniye su, bir top. Taret kendi kendine hedef
@@ -2074,8 +2077,8 @@ hazırlandı), pusula ve ivme geliyor. **5, `perception` yazıldı** (`usv_core/
 aynısı; kutu çözme Ultralytics'inkiyle karşılaştırıldı (300 yapay kare, 5310 kutu, 3 karede %70 sınırında
 yuvarlama farkı); **gerçek donanımda ilk deneme (23 Aralık) çalıştı:** 28-30 fps; kare başına ms: derinlik ve bekleme 18, okuma 1,8,
 hazırlık 3,9, YOLO 8,9, kutular 0,5; laptop ekranındaki `pole_red` tanındı; eğim yerçekimiyle uyuşuyor.
-**Açık: ZED'in USB bağlantısı bir kez 3 s koptu** (kendiliğinden geldi), sebebi bilinmiyor (kablo/hareket?);
-suda tekneyi 3 s durdurur, uzun deneme gerek.
+**ZED'in USB bağlantısı bir kez 3 s koptu** (kendiliğinden geldi), sebebi bilinmiyor (kablo/hareket?);
+suda tekneyi 3 s durdurur. 26 Aralık'ta bir saatlik koşuda kopmadı (`uzun_1`); titreşimde denenmedi.
 **`fc_bridge` yazıldı** (`usv_core/fc.py`, `fc_bridge.py/.yaml`; sahte uçuş kontrolcüsüyle denendi, gerçek Orange
 Cube bekliyor): yalnız YENİ GPS_RAW_INT yayınlanır, 0,5 s komutsuz 1500, röle RELAY_STATUS'tan. Varsayılan
 **yalnız dinler** (`outputs: false`), arm etmez. `boat.launch.py only:=fc`, `only:=sensors` (kamera + Cube +
