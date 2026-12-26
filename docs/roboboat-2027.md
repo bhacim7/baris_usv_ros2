@@ -2160,6 +2160,22 @@ sırası satırın ortasında bitiyor, öbür teknenin parçası araya giriyor, 
   (15 dakikada ~20 000), fare her oynadığında hepsi yeniden çiziliyordu: 0,4 → 20 ms. Artık 20 cm'de bir nokta:
   30 dakikada ~1 900 nokta, 2,5 ms.
 
+### Deneme: Azure'da Ouster OS1-32-U (26 Aralık, simülasyon, `lidar_s1`)
+Gazebo'da veri sayfasındaki değerlerle (32 ışın, ±22,5°, 1024 x 10 Hz, sudan 0,8 m); tekne onunla **sürmüyor**,
+yalnız kaydediliyor (`lidar:=azure`, `usv_sim/lidar_objects.py`, rapor `ws/tools/lidar_report.py`). İki tekneli
+tam koşu, 349 s, hız öncekilerle aynı (gerçek zaman oranı ~0,30).
+- **Görme payı, LiDAR / ZED:** RoboBuoy 6-10 m %98 / %74, 10-15 m %74 / %55, 15-20 m %46 / %15; 37 cm Polyform 6-10 m
+  %68 / %54, 10-15 m %48 / %33; öbür tekne 15 m'ye kadar %98-100 (ZED'de tekne sınıfı yok).
+- **Yer hatası (ortanca):** LiDAR ~0,1 m, ZED 0,3 m (5 m'den yakın), 0,5 m (5-10 m), 0,8 m (10-15 m). Tekne kusursuz
+  konumlanmış sayılarak: GPS kayması ikisinin de üstüne biner.
+- 27 şamandıradan LiDAR 23'ünü, ZED 16'sını gördü; ikisinin de gördüklerini LiDAR ortanca 29 s önce (34 m / 16 m).
+- **Yanlış nesne:** turda ortalama 7 dalga (tepesi 12-22 cm, çoğu 10 m'den uzakta). "Uzaklık arttıkça yükseklik eşiği de
+  artsın" (0,12 + 0,006 x uzaklık) 0,05'e indiriyor; bedeli küçük şamandıralar (6-10 m'de üçte biri gider),
+  RoboBuoy 10 m'ye kadar etkilenmez. Gerçek su ışını Gazebo'daki kadar geri vermez: eşik gerçek cihazla ayarlanır.
+- Ölçülmeyen: yanaşma (marina tek büyük yığın görünüyor), ıslak ve koyu yüzeyler, güneş, titreşim.
+- **Marine Task 1'de EXIT'e değdi** (129,6 s; LiDAR ondan bağımsız, Marine'de yok): çıkış turuna girerken burnu
+  şamandıraya dayandı, ~3,5 s. Haritasında EXIT 3,6 m yanlış yerdeydi (GPS kayması). Sebebi yeniden oynatılmadı.
+
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).
 - Teknenin kamerasının öbür tekneyi görmesi (iki tekne birbirini engel olarak görmeli).
