@@ -2140,11 +2140,14 @@ baz istasyonları). Tablo ve kurallar `tekne-bilgisayari-kurulumu.md` §4.1.
   3. Task 1: belirsiz mavi ışığın yanında en çok 10 s bekleyip başka yere bakıyor.
 - Ölçülen: `passage_sim` (GPS 1,5 m, 45 s beklemeli, 270 koşu) temas 19 → 7, bitmeyen 6 → 0, eksik tur 21 → 0. Kayıtlar
   açık döngü oynatılınca `shift_s1` Marine'de marinayı tanıyan kareler %0 → %96, `fleet_s12` Marine'de %58 → %81; öbür
-  sekizi aynı. Bekleyen: başka bir seed.
+  sekizi aynı. İki Gazebo koşusu aşağıda.
 - **`drift_s1` (27 Aralık, Gazebo, `seed:=1`): temiz.** İki teknede temas yok, yanlış taraf yok, ikisi de gerçekten 2.
   bölmede (`marina_report`), turlar tam. Marine'de marinanın yeri yalnız haritayla ortanca 2,7 m (en çok 3,3), haritanın
   kaymasıyla 0,7 m; Azure'da 1,2 → 0,5 m. Marine'in Task 2 sprint'i 125,5 → 51,7 s. Kayma bu koşuda `shift_s1`'deki
   6 m kadar büyümedi: o hal yalnız kaydın oynatılmasıyla ve testlerle denendi. En yakın geçiş 0,63 m (Azure, sarı).
+- **`drift_s2` (27 Aralık, `seed:=2`): o da temiz.** Temas 0, yanlış taraf 0, ikisi de 2. bölmede. Marinanın yeri Azure'da
+  1,6 → 0,4 m, Marine'de 0,7 → 0,6 m. Tekneler 4,4 m'ye yaklaştı (`shift_s1` 4,9, `drift_s1` 5,5): yol verme çalıştı,
+  iki GPS'e göre 5,1 m vardı, aradaki fark iki teknenin GPS hatalarının ayrı olması. Konu kapandı.
 
 **Radyo mesajları (25 Aralık, `radio_test.py`; üç gerçek radyo bir bilgisayarda, kapalı alan, 60 s).**
 

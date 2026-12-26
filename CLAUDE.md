@@ -32,8 +32,10 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 - **Sıradaki (Barış):** dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı, sonra
   AGX Orin. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
   Liste `docs/baris-yapacaklar.md`.
-- Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşu `thorough_s6`,
-  23 Aralık: temas yok; marinaya değmek sorun değil, Barış'ın kararı).
+- Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşular `drift_s1`,
+  `drift_s2`, 27 Aralık: temas yok, iki tekne de bölmede; marinaya değmek sorun değil, Barış'ın kararı).
+  `fleet_report` yanaşmanın gerçek olup olmadığını göstermez: `marina_report --boat ...` da çalıştırılır.
+- 3D LiDAR denemesi ayrı dalda (`lidar-deneme`); LiDAR alınırsa `git merge lidar-deneme`.
 - TEKNOFEST kodu donmuş (`teknofest_*`); altın testler koruyor, dokunma. Readiness koşusu
   (`mission:=readiness`) yalnız Primer s. 11'deki iki kapı: gir, geç, dur (23 Aralık).
 - Adımlar ve commit'ler (kısaca): 1 isim alanları `bb16137`; 2 tekne profilleri `4cf5496`;
