@@ -58,3 +58,21 @@ def test_world_for_two_boats(tmp_path):
     assert abs(xm - xa - mcw.SPACING_M * math.sin(right)) < 0.01
     assert abs(ym - ya - mcw.SPACING_M * math.cos(right)) < 0.01
     assert all(i.findtext('name') != 'usv_boat' for i in world.findall('include'))
+
+
+def test_the_lidar_only_when_asked_for(tmp_path):
+    out = tmp_path / 'w.sdf'
+    course = os.path.join(HERE, '..', 'courses', 'roboboat_2027.yaml')
+    argv = sys.argv
+    sys.argv = ['make_course_world.py', course, str(out), 'azure,marine', '--lidar', 'azure']
+    try:
+        mcw.main()
+    finally:
+        sys.argv = argv
+    world = ET.parse(out).getroot().find('world')
+    lidars = {m.get('name'): [s for s in m.iter('sensor') if s.get('type') == 'gpu_lidar']
+              for m in world.findall('model') if m.get('name', '').startswith('usv_')}
+    assert len(lidars['usv_azure']) == 1 and not lidars['usv_marine']
+    sensor = lidars['usv_azure'][0]
+    assert sensor.findtext('topic') == '/usv_azure/lidar'
+    assert sensor.findtext('lidar/scan/vertical/samples') == '32'

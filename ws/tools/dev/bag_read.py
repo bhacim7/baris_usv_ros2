@@ -13,6 +13,8 @@ one (/usv/fix), see ../bag_topics.py.
   status(data)            /usv/nav_status task_state
   fix(data)               /usv/fix and /usv/sim/navsat (lat, lon)
   fix_quality(data)       /usv/fix (status, lat, lon, accuracy m or None)
+  stamp(data)             any message with a header: its own time (s)
+  string(data)            std_msgs/String
   float32(data)           std_msgs/Float32 (/usv/heading, /usv/speed)
   gyro_z(data)            sensor_msgs/Imu angular_velocity.z (rad/s)
   yaw(data)               sensor_msgs/Imu orientation as the yaw (rad, counter-clockwise from
@@ -168,6 +170,15 @@ def fix_quality(data):
     c.f64()                                               # altitude
     variance = [c.f64() for _ in range(9)][0]
     return status, lat, lon, math.sqrt(variance) if c.u8() and variance > 0 else None
+
+
+def stamp(data):
+    """Return the time in a message's header (s)."""
+    return _Cdr(data).header()
+
+
+def string(data):
+    return _Cdr(data).string()
 
 
 def float32(data):

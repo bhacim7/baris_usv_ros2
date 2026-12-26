@@ -31,10 +31,11 @@ others SPACING_M to its right, one after the other.
 Usage (inside the container):
     python3 /ws/src/usv_sim/scripts/make_course_world.py COURSE.yaml OUTPUT.sdf [BOATS]
         [--video-fps 30] [--sun morning] [--sky cloudy]
-        [--buoy-base mixed]
+        [--buoy-base mixed] [--lidar azure]
 BOATS: comma separated names, default azure.
 --video-fps: a real camera at the ZED's left lens on every boat (topic /usv_<boat>/zed/image),
     for sim.launch.py video:=true. Mount and size from config/fake_perception.yaml.
+--lidar: these boats carry an Ouster OS1-32-U (a trial: usv_sim/lidar_objects.py).
 --buoy-base: the colour of the foam under the RoboBuoys; mixed = one after the other.
 --sun, --sky: the light (usv_sim/sun.py) and the weather (usv_sim/sky.py); one alone goes
     with noon / clear. The water and sky models are written to WATER_DIR, which must be on
@@ -52,6 +53,7 @@ import xml.etree.ElementTree as ET
 # usv_sim.geo from the source tree, so the script also runs before a build
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from usv_sim import course as course_mod  # noqa: E402
+from usv_sim import lidar_objects  # noqa: E402
 from usv_sim import robobuoy as rb  # noqa: E402
 from usv_sim import sky as sky_mod  # noqa: E402
 from usv_sim import sun as sun_mod  # noqa: E402
@@ -357,6 +359,36 @@ def add_camera(model, fps, k=0):
     sub(camera, 'visibility_mask', str(0xFFFFFFFF & ~(own | selectable)))
 
 
+def add_lidar(model):
+    """Put the OS1-32-U on the boat (usv_sim.lidar_objects), topic /usv_<boat>/lidar/points."""
+    lo = lidar_objects
+    link = next(li for li in model.findall('link') if li.get('name') == 'base_link')
+    sensor = sub(link, 'sensor', name='lidar', type='gpu_lidar')
+    sub(sensor, 'pose', ' '.join(f'{v}' for v in lo.MOUNT_M) + ' 0 0 0')
+    sub(sensor, 'always_on', '1')
+    sub(sensor, 'update_rate', f'{lo.RATE_HZ}')
+    sub(sensor, 'topic', f"/{model.get('name')}/lidar")
+    lidar = sub(sensor, 'lidar')
+    scan = sub(lidar, 'scan')
+    step = 2.0 * math.pi / lo.COLUMNS
+    up = math.radians(lo.FOV_UP_DEG)
+    for way, samples, low, high in (('horizontal', lo.COLUMNS, -math.pi, math.pi - step),
+                                    ('vertical', lo.BEAMS, -up, up)):
+        part = sub(scan, way)
+        sub(part, 'samples', str(samples))
+        sub(part, 'resolution', '1')
+        sub(part, 'min_angle', f'{low:.6f}')
+        sub(part, 'max_angle', f'{high:.6f}')
+    span = sub(lidar, 'range')
+    sub(span, 'min', f'{lo.RANGE_M[0]}')
+    sub(span, 'max', f'{lo.RANGE_M[1]}')
+    sub(span, 'resolution', '0.003')
+    noise = sub(lidar, 'noise')
+    sub(noise, 'type', 'gaussian')
+    sub(noise, 'mean', '0')
+    sub(noise, 'stddev', f'{lo.NOISE_M}')
+
+
 def find_model(name):
     """Return a model's folder on Gazebo's resource path (VRX's models)."""
     for folder in os.environ.get('GZ_SIM_RESOURCE_PATH', '').split(':'):
@@ -434,6 +466,7 @@ def main():
     ap.add_argument('output')
     ap.add_argument('boats', nargs='?', default='azure')
     ap.add_argument('--video-fps', type=float, default=0.0)
+    ap.add_argument('--lidar', default='', help='boats with a 3D lidar, e.g. azure')
     ap.add_argument('--buoy-base', choices=[*BASES, 'mixed'], default='turquoise')
     ap.add_argument('--sun', choices=sorted(sun_mod.LOOKS), default=None)
     ap.add_argument('--sky', choices=sorted(sky_mod.SKIES), default=None)
@@ -462,6 +495,8 @@ def main():
                            by + k * SPACING_M * right[1], yaw)
         if args.video_fps:
             add_camera(model, args.video_fps, k)
+        if boat in args.lidar.split(','):
+            add_lidar(model)
         world.append(model)
 
     # GUI camera 12 m behind the boat, 6 m up, looking down the course

@@ -134,6 +134,8 @@ Veri işi durdu (Aralık); devamı suda çekilecek görüntüyle. Teknenin filmi
       değiştiriyor (Advanced/Disruptive)? Arama buna göre yazılacak.
 - [ ] Task 2: hedef renk nereden öğreniliyor, tur yönü, "alandan çık" neresi, süre nasıl puanlanıyor?
       (Şimdilik lacivert, saat yönünün tersi, START'ın yanından çıkış.)
+- [ ] Task 3: yangını yanaşan tekne mi söndürmeli, öbür tekne dışarıdan sıkabilir mi? (Primer'da takım olarak
+      çalışmak serbest, ama söndürme "yanaştıktan sonra" o tekneden isteniyor. Şimdilik: Marine kendi yanaşır.)
 - [ ] Task 5: RoboCommand rally'yi iki tekneye aynı noktaya mı gönderiyor? İstek bir görevin son
       bacağında gelirse görev bitirilebilir mi?
 - [ ] Rozet: iki tekne farklı görevlerini yapınca sayılıyor mu? İstekten önce yapılmış görev sayılıyor

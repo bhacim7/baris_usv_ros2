@@ -619,6 +619,8 @@ teknenin gerçek hızında oynar. Git'e girmez.
   gölgelendiricisinin bir kopyasına biz ekliyoruz (`usv_sim/sun.py`).
 - Gökyüzünü de biz çiziyoruz (`usv_sim/sky.py`), su aynı gökyüzünü yansıtır. Hava yalnız
   görüntüdür: rüzgâr, dalga ve tekne aynı kalır.
+- `lidar:=azure` (deneme, 26 Aralık): Azure'da bir Ouster OS1-32-U. Tekne onunla sürmez, ne göreceği
+  kaydedilir; rapor: `python3 ws/tools/lidar_report.py <ad>`. `rviz:=true` ile noktaları haritada görünür.
 - Olmayanlar: yağmur ve sis, şamandıranın sudaki yansıması, ışıkların yanıp sönmesi (başladığı
   renkte durur), gerçek kameranın pozlaması.
 

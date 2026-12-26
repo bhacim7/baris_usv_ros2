@@ -77,6 +77,10 @@ What the ZED would film, as an mp4 (looks only: the boats do not use the image)
     buoy_base:=mixed           colour under the RoboBuoys: turquoise (RobotX 2026), purple,
                                blue, pink, yellow, or mixed
 
+A 3D lidar on a boat (a trial, 2026-12-26: an Ouster OS1-32-U; the boat does not steer by it)
+    lidar:=azure               with record:=, then ws/tools/lidar_report.py; rviz:=true shows
+                               its points on the boat's map
+
 What starts, in this order:
   1. make_course_world.py builds the world from the course file into /tmp, so the world
      can never be older than the course (no more "remember to regenerate").
@@ -309,12 +313,19 @@ def setup(context):
     if sky and sky not in sky_mod.SKIES:
         raise RuntimeError(f'sky:={sky}: one of {", ".join(sky_mod.SKIES)}')
 
+    lidars = [b.strip() for b in LaunchConfiguration('lidar').perform(context).split(',')
+              if b.strip()]
+    if any(b not in names for b in lidars):
+        raise RuntimeError(f'lidar:={",".join(lidars)}: not all of them are in this run '
+                           f'({",".join(names)})')
+
     make_world = ExecuteProcess(
         cmd=['python3', os.path.join(share, 'scripts', 'make_course_world.py'),
              course_file, world_file, ','.join(names)]
         + (['--video-fps', f'{video_fps:g}'] if video else [])
         + (['--sun', sun] if sun else [])
         + (['--sky', sky] if sky else [])
+        + (['--lidar', ','.join(lidars)] if lidars else [])
         + ['--buoy-base', LaunchConfiguration('buoy_base').perform(context)],
         output='screen')
 
@@ -384,6 +395,15 @@ def setup(context):
                      output='screen',
                      parameters=[{'name': f'{record or course}_{name}', 'fps': video_fps},
                                  SIM_TIME])]
+        if name in lidars:
+            points = f'/usv_{name}/lidar/points'
+            ours += [
+                Node(package='ros_gz_bridge', executable='parameter_bridge',
+                     name='lidar_bridge', namespace=name, output='screen',
+                     arguments=[f'{points}@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked'],
+                     remappings=[(points, f'/{name}/sim/lidar/points')]),
+                Node(package='usv_sim', executable='lidar_trial', namespace=name,
+                     output='screen', parameters=[SIM_TIME])]
         if link:
             ours.append(boat_nodes.telemetry_node(
                 profile, list(profiles.values()), f'/tmp/usv_rfd_{name}',
@@ -395,12 +415,20 @@ def setup(context):
                          parameters=[SIM_TIME], output='log'))
         # map.rviz shows Azure's markers; another boat gets a copy with its namespace
         rviz_config = os.path.join(nodes_config, 'map.rviz')
-        if boat != 'azure':
+        if boat != 'azure' or lidars:
             with open(rviz_config) as f:
-                text = f.read().replace('/azure/', f'/{boat}/')
+                shown = yaml.safe_load(f.read().replace('/azure/', f'/{boat}/'))
+            shown['Visualization Manager']['Displays'] += [
+                {'Class': 'rviz_default_plugins/PointCloud2', 'Name': f'Lidar {b}',
+                 'Enabled': True, 'Value': True, 'Style': 'Points', 'Size (Pixels)': 4,
+                 'Color Transformer': 'AxisColor', 'Axis': 'Z', 'Decay Time': 0,
+                 'Position Transformer': 'XYZ',
+                 'Topic': {'Value': f'/{b}/lidar/cloud', 'Depth': 5,
+                           'Durability Policy': 'Volatile', 'History Policy': 'Keep Last',
+                           'Reliability Policy': 'Reliable'}} for b in lidars]
             rviz_config = os.path.join('/tmp', f'usv_map_{boat}.rviz')
             with open(rviz_config, 'w') as f:
-                f.write(text)
+                yaml.safe_dump(shown, f, sort_keys=False)
         ours.append(Node(package='rviz2', executable='rviz2', output='log',
                          arguments=['-d', rviz_config], parameters=[SIM_TIME]))
     if survey:
@@ -417,6 +445,7 @@ def setup(context):
             cmd=['ros2', 'bag', 'record', '--use-sim-time', '-o',
                  os.path.join('/ws/bags', record)]
             + [f'/{name}/{topic}' for name in names for topic in RECORD_TOPICS]
+            + [f'/{name}/lidar/objects' for name in lidars]
             + [recording.LOG_TOPIC],
             output='screen'))
 
@@ -497,6 +526,9 @@ def generate_launch_description():
         DeclareLaunchArgument('video', default_value='false',
                               description='true = film what each ZED sees to '
                               '/ws/videos/<name>_<boat>.mp4'),
+        DeclareLaunchArgument('lidar', default_value='',
+                              description='boats that carry a 3D lidar (a trial, recorded '
+                              'only), e.g. azure'),
         DeclareLaunchArgument('video_fps', default_value='30',
                               description='frames per second of video:=true'),
         DeclareLaunchArgument('buoy_base', default_value='turquoise',
