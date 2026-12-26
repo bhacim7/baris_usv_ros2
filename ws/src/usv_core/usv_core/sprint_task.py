@@ -97,7 +97,7 @@ class SprintTask:
         self.target_map = None
         self.start_xy = None          # ... and where they are, by the camera (places)
         self.target_xy = None
-        self.places = FieldPlaces()
+        self.places = FieldPlaces(ctx.map_drift)
         self.here_xy = None           # the boat, reckoned on from the last GPS fix
         # Where it was when the task began: without a hint, the START is looked for round here
         # (round the boat itself it went ever further off: 5 of 24 test runs found it, now 21)
@@ -185,7 +185,8 @@ class SprintTask:
             return RUNNING, cmd
         self.sprint_from = ctx.now
         self.result['start'] = round(ctx.now, 1)
-        found_here(ctx, 'task2', self.start_map)         # for the other boat
+        # For the other boat: where it is for the GPS, not on this boat's map (shift_s1: 6 m)
+        found_here(ctx, 'task2', self.start_xy)
         self._enter(ctx, 'target')
         return RUNNING, None
 
@@ -308,12 +309,16 @@ class SprintTask:
         if not found:
             return None
         near = self._hint(ctx) or ctx.boat_xy
-        return min(found, key=lambda xy: math.dist(xy, near))
+        return min(found, key=lambda xy: math.dist(self._now(xy), near))
+
+    def _now(self, xy):
+        """Return where a map place is for the GPS now."""
+        return xy[0] + self.shift[0], xy[1] + self.shift[1]
 
     def _taken(self, ctx, xy):
         """Return whether a green indicator at xy is the marina's or Task 1's (ZONE_M)."""
         marina = self.memory.get('marina_xy')
-        if marina is not None and math.dist(xy, marina) < MARINA_M:
+        if marina is not None and math.dist(self._now(xy), marina) < MARINA_M:
             return True
         for lm in ctx.landmarks:
             p = (lm['east'], lm['north'])
@@ -348,7 +353,7 @@ class SprintTask:
         for lm in ctx.landmarks:
             if math.dist((lm['east'], lm['north']), xy) < 0.01:
                 return self.places.at(lm)
-        return xy[0] + self.shift[0], xy[1] + self.shift[1]
+        return self._now(xy)
 
     def _in_field(self, xy):
         centre = self.start_map or self.target_map
@@ -453,7 +458,7 @@ class SprintTask:
                 continue
             xy = (lm['east'], lm['north'])
             wide = fast or any(math.dist(xy, p) < 0.5 for p in mine)
-            out.append((self.places.at(lm) if self._in_field(xy) else xy,
+            out.append((self.places.at(lm) if self._in_field(xy) else self._now(xy),
                         'wide' if wide else 'object'))
         placed = [('', xy) for xy, _ in out]
         out += [(xy, 'object') for _, xy in seen_objects(ctx, placed, self.seen)]

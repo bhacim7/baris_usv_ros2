@@ -149,6 +149,7 @@ class Run:
             if ctx.now >= next_map:
                 next_map = ctx.now + 0.5
                 ctx.landmarks = self.map.snapshot()
+                ctx.map_drift = self.map.drift
             state, cmd = self.task.step(ctx)
             self.task.take_reports()
             if state != RUNNING:

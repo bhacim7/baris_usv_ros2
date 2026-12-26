@@ -225,6 +225,55 @@ def test_the_map_is_moved_as_far_as_the_gps_drifted(off, left):
             assert math.dist(placer.at[i], now) < 0.3
 
 
+def test_the_placer_goes_by_the_maps_own_drift_while_it_sees_nothing():
+    """shift_s1 (2026-12-26): 6 m off, further than a box is matched; now the map says so."""
+    ctx = RunContext(now=0.0, boat_xy=(0.0, 0.0), heading=0.0, speed=0.0, map_origin=ORIGIN,
+                     map_drift=(3.0, -5.0), memory={})
+    ctx.landmarks = [{'id': 1, 'kind': 'beacon', 'color': 'red', 'east': 0.0, 'north': 9.0,
+                      'confirmed': True}]
+
+    def step(seconds, box=None):
+        for _ in range(int(seconds * 15)):
+            ctx.now += 1.0 / 15.0
+            ctx.detections, ctx.detections_time = [], ctx.now
+            if box is not None:
+                lat, lon = latlon(*box, *ORIGIN)
+                ctx.detections = [{'class_name': 'beacon_red', 'position_ok': True,
+                                   'lat': lat, 'lon': lon}]
+            placer.update(ctx)
+    placer = Placer()
+    step(0.1)
+    assert placer.at[1] == (3.0, 4.0)
+    step(6.0, box=(3.8, 4.0))                   # the camera knows better: its word
+    assert math.dist(placer.at[1], (3.8, 4.0)) < 0.2
+    ctx.map_drift = (4.5, -5.0)
+    step(1.0)                                   # ... which holds for a moment
+    assert placer.shift[0] < 4.0
+    step(2.0)
+    assert placer.shift == (4.5, -5.0)
+
+
+def test_a_blue_light_that_never_says_which_it_is_does_not_hold_the_boat():
+    """passage_sim (2026-12-26): a buoy mapped twice; the boat stood by it for good."""
+    LIGHT['blue?'] = 'blue'
+    still = [0.0, 0.0]                          # standing for so long now, at most
+
+    class Watched(World):
+        def turn(self, c):
+            super().turn(c)
+            waits = self.task.phase == 'transit' and abs(self.ctx.speed) < 0.1
+            still[0] = still[0] + 0.04 if waits else 0.0
+            still[1] = max(still)
+    try:
+        never = [(xy, 'blue?' if role == 'exit' else role) for xy, role in FIELDS[2]]
+        w = Watched(never, FIELD_START, SafePassage(CFG, SafePassageConfig(entry_hint=(11, 0))))
+        assert w.run(170.0) == RUNNING and w.task.phase == 'transit'
+    finally:
+        del LIGHT['blue?']
+    assert w.task.result['blue_left'] >= 1 and w.nearest > 0.9
+    assert 8.0 < still[1] < 15.0
+
+
 def test_a_flashing_entry_seen_for_steady_is_not_circled_again():
     w = World(FIELDS[2], FIELD_START, SafePassage(CFG, SafePassageConfig((11.0, 0.0))))
     w.run(seconds=40.0)

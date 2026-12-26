@@ -142,7 +142,7 @@ common frame for two boats.
 | `/usv/mission/waypoints` | `usv_interfaces/WaypointArray` *latched* | `navigator` | telemetry_bridge |
 | `/usv/plan` | `nav_msgs/Path` | `navigator` | RViz, recorder |
 | `/usv/detections` | `usv_interfaces/DetectionArray` (every camera frame) | `perception` / `fake_perception` (RoboBoat courses) | mapper |
-| `/usv/map` | `usv_interfaces/LandmarkArray` (2 Hz) | `mapper` | navigator (R2-R3), telemetry_bridge, recorder |
+| `/usv/map` | `usv_interfaces/LandmarkArray` (2 Hz), with how far the GPS is off the map now (`drift_*`) | `mapper` | navigator (R2-R3), telemetry_bridge, recorder |
 | `/usv/map/markers` | `visualization_msgs/MarkerArray`, frame `usv_map` | `mapper` | RViz |
 | `/usv/task_request` | `usv_interfaces/TaskRequest` (2027) | `telemetry_bridge` (a task from the GCS / RoboCommand) | navigator |
 | `/usv/task_report` | `usv_interfaces/TaskReport` (2027) | navigator | telemetry_bridge (to the GCS, on to RoboCommand) |

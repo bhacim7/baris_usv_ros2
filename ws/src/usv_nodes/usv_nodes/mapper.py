@@ -147,6 +147,7 @@ class MapperNode(Node):
         out.header.stamp = self.get_clock().now().to_msg()
         out.header.frame_id = FRAME
         out.origin_latitude, out.origin_longitude = self.map.origin
+        out.drift_east_m, out.drift_north_m = (float(v) for v in self.map.drift)
         for lm in snapshot:
             out.landmarks.append(Landmark(
                 id=lm['id'], kind=lm['kind'], color=lm['color'], latitude=lm['lat'],

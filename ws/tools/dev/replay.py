@@ -128,6 +128,7 @@ class Replay:
                     speed = bag_read.float32(data)
                 elif topic == '/usv/map':
                     per.origin, per.landmarks = bag_read.landmarks(data)
+                    per.drift = bag_read.map_drift(data)
                 elif topic == '/usv/detections':
                     per.detections_time, per.detections = bag_read.detections(data)
             self.clock = t

@@ -66,6 +66,9 @@ class RunContext:
     memory: dict = field(default_factory=dict)
     boat_xy: tuple = None           # the fix in the map's east / north metres (None: no map)
     map_origin: tuple = None        # the map's origin (lat, lon), for the camera detections
+    # East / north the GPS is off the map now (world_map D8). A landmark is at its map place
+    # plus this in the metres of boat_xy, of the camera's boxes and of all the run remembers
+    map_drift: tuple = (0.0, 0.0)
     course: object = None           # usv_core.roboboat_course.CourseView, updated at 2 Hz
     # 2027 step 11b: the other boats (telemetry_bridge's peers): [{name, number, xy (map
     # east / north), age_s}]; and this boat's number on the link (who yields at a rally)

@@ -75,8 +75,12 @@ And one that keeps the drift out instead (R3.5, 2026-12-01), off when its settin
                from nine bags: objects mapped twice 29 -> 4, landmarks where nothing is
                28 -> 14, mean position error halved or better in the readiness runs (0.54-
                1.04 -> 0.31-0.46 m), a red fed by its green neighbour (sp2_l7) -> none. The
-               drift itself is not published: the navigator has the raw fix, and whoever
-               uses the map there places it by the camera (safe_passage_task.Placer).
+               drift goes out with the map (LandmarkArray): the navigator has the raw fix,
+               and a landmark is at its map place plus the drift for it. Until 2026-12-27
+               it did not, each task looked for it with the camera, within 2.5 m: in
+               shift_s1 Marine's marina was 6 m off, no box matched, and it docked in open
+               water. The marina's place in 18 runs, median error: 0.8-6.0 m by the map
+               alone, 0.3-1.3 m with the drift.
 
 Positions are kept in a local east/north frame (metres) from the map origin, the first GPS
 fix (set_origin), and given back in latitude/longitude too. All numbers in MapConfig are

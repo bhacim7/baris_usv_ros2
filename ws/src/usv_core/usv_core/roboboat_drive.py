@@ -209,19 +209,21 @@ def detections_xy(ctx):
             for d in ctx.detections if d['position_ok'] and not d.get('edge')]
 
 
-def placed_objects(ctx, shift=(0.0, 0.0), memory=None, near_match_m=None):
+def placed_objects(ctx, shift=None, memory=None, near_match_m=None):
     """
     Return [(kind, (east, north))] of the map's confirmed landmarks, placed for this frame.
 
     Each goes to where this frame's camera sees one of its kind within OBJECT_MATCH_M, else
     to its map place moved by shift (PassGate: the camera's shift of its gate, the GPS
-    drift since mapped). near_match_m: a box within NEAR_SEEN_M of the boat places its
-    object from this far (the camera is good near; DriveTo see). With memory (a dict kept by
+    drift since mapped; None: the drift the map itself says). near_match_m: a box within
+    NEAR_SEEN_M of the boat places its object from this far (the camera is good near;
+    DriveTo see). With memory (a dict kept by
     the move, by landmark id) it moves
     there PLACE_ALPHA of the way each frame, so one frame's box does not make the path
     jump. Only confirmed landmarks: a single frame's boxes can be mislabelled (t2c_s1 saw
     digits on the channel buoys).
     """
+    shift = ctx.map_drift if shift is None else shift
     here = ctx.boat_xy
     seen = [(kind_of(name), xy,
              near_match_m if near_match_m and here is not None and _dist(xy, here) <= NEAR_SEEN_M

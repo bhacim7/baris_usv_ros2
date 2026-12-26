@@ -20,6 +20,7 @@ one (/usv/fix), see ../bag_topics.py.
   detections(data)        (frame time, [dict]) as usv_nodes.navigator_io.detections_to_dicts
   log(path)               [(time, level, node, text)]: the nodes' log (../bag_log.py)
   landmarks(data)         ((origin lat, lon), [dict]) as navigator_io.landmark_to_dict
+  map_drift(data)         of the same message: how far the GPS was off the map (m)
 """
 
 import math
@@ -211,9 +212,9 @@ def detections(data):
     return stamp, out
 
 
-def landmarks(data):
+def landmarks(data, c=None):
     """Return ((origin lat, lon), [dict]) of a LandmarkArray, as the navigator node gets it."""
-    c = _Cdr(data)
+    c = c or _Cdr(data)
     c.header()
     origin = (c.f64(), c.f64())
     out = []
@@ -231,3 +232,10 @@ def landmarks(data):
                     'confirmed': confirmed, 'closest': closest, 'first_seen': first_seen,
                     'last_seen': last_seen})
     return origin, out
+
+
+def map_drift(data):
+    """Return how far the GPS was off the map (east, north); (0, 0) before 2026-12-27."""
+    c = _Cdr(data)
+    landmarks(data, c)
+    return (c.f32(), c.f32()) if c.o + 8 <= len(c.d) else (0.0, 0.0)

@@ -66,6 +66,7 @@ def main():
             true_xy = enu(*bag_read.fix(data), origin['lat'], origin['lon'])
         elif topic == '/usv/map':
             map_origin, landmarks = bag_read.landmarks(data)
+            ctx.map_drift = bag_read.map_drift(data)
         elif topic == '/usv/detections':
             frame_t, frame = bag_read.detections(data)
         elif topic == '/usv/nav_status':
