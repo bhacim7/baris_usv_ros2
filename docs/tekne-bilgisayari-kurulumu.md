@@ -4,7 +4,7 @@ Bu belge iki iş görür: Azure'un bilgisayarını (AGX Thor) sıfırdan nasıl 
 Marine'in bilgisayarında (AGX Orin) aynısını yaparken izlenecek listedir. Günlük komutlar
 `daily-startup.md` §16'da, kararların gerekçesi `roboboat-2027.md` "Faz 7"de.
 
-Son güncelleme: 28 Aralık 2026 (Thor ve radyolar kuruldu; Orin'de imaj, testler ve YOLO hızı tamam, sırada ZED).
+Son güncelleme: 28 Aralık 2026 (Thor ve radyolar kuruldu; Orin'de imaj, testler, YOLO ve iki ZED tamam).
 
 ---
 
@@ -178,7 +178,7 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 
 ## 5. AGX Orin (Marine): izlenecek yol
 
-**Durum (28 Aralık):** flash gerekmedi. Sırada ZED (2.7), Orange Cube (2.8), motorlar (2.9), statik IP (5.4).
+**Durum (28 Aralık):** flash gerekmedi, ZED (2.7) tamam. Sırada Orange Cube (2.8), motorlar (2.9), statik IP (5.4).
 
 | Ne | Orin'de bulunan |
 |---|---|
@@ -196,8 +196,20 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 | 1280 (736x1280) | 7,7 ms | **19,5 ms** (53/s) | 37,4 ms (27/s) |
 | 1056 (608x1056) | 5,5 ms | **14,8 ms** (70/s) | ölçülmedi |
 
-`.engine` üretimi Orin'de model başına 10 dakika (30 W'ta 15). Kamera derinliği de ekran kartını kullanıyor: gerçek kare
-hızı `only:=perception` ile ölçülecek, model ve ikinci kamera ona göre seçilecek.
+`.engine` üretimi Orin'de model başına 10 dakika (30 W'ta 15).
+
+**Bir ve iki ZED, 50 W (28 Aralık):** seyir kamerası derinlik + YOLO (`only:=perception`), taret kamerası YOLO'suz
+(`zed_check.py`). Taret kamerası her durumda 29,7–29,9 fps, 900 karede en çok 9 kayıp. Seyir kamerasının hızı:
+
+| Model | Tek kamera | + taret, yalnız görüntü | + taret, derinlikle |
+|---|---|---|---|
+| 1280 | 24,4 fps | 23,1 fps | **21,4 fps** |
+| 1056 | 28,2 fps | 27,9 fps | **24,9 fps** |
+
+Yani ikinci ZED derinliğiyle birlikte taşınıyor, USB kameraya gerek yok. Şimdilik 1280 (iki teknede aynı model; uzaktaki küçük
+şamandıra); son karar yeni modelin iki boydaki doğruluğuyla. Ölçülmeyen: taret görüntüsünde de YOLO, film, bütün düğümler,
+bir saatlik ısı. Hız gerekirse: hazırlık (6 ms) ve okuma YOLO'yla aynı anda yapılabilir, şimdi sırayla.
+- Başka programın kullandığı ZED listede numara yerine `0` görünür.
 
 **Bilgisayar ortak kullanılıyor:** içinde başka projeler, bir durmuş container ve imajlar var. `docker system prune`
 ve `sudo apt upgrade` yok. Wi-Fi ağı 192.168.1.x olabiliyor, teknelerin Ubiquiti adresleriyle aynı aralık: suda Wi-Fi kapalı.
@@ -258,8 +270,8 @@ bağlantının açılması içindir. Suda Ubiquiti adresleri ayrı: Azure `192.1
 | Taban imaj | `stereolabs/zed:5.6.1-py-devel-l4t-r38.4` | `stereolabs/zed:5.6.1-py-devel-l4t-r39.2` (Docker Hub'da var, 24 Aralık'ta bakıldı). `-trt11` ekli olanı **değil**: Thor'daki gibi TensorRT 10 |
 | `.env` (2.3, 3. adım) | `cp docker/boat.env .env` | `cp docker/boat-orin.env .env` (taban imajı r39.2 seçer, 28 Aralık) |
 | `.engine` | Thor'da yapıldı | **Orin'de yeniden yapılır** (2.6, 3. adım) |
-| Hız | 1280 modeli 7,7 ms | 1280: 19,5 ms, 1056: 14,8 ms (50 W); seçim ZED ile ölçülünce |
-| Kameralar | 1 ZED | 2 ZED (seyir + taret): FPS ve GPU ölçülecek |
+| Hız | 1280 modeli 7,7 ms | 1280: 19,5 ms, 1056: 14,8 ms (50 W) |
+| Kameralar | 1 ZED | 2 ZED (seyir + taret): ölçüldü, yukarıda; hangisi olduğu `zed:=<seri no>` |
 | Güç modu | 90 W (mod 2) | 50 W (mod 3) |
 | Launch | `boat:=azure` (varsayılan) | her `boat.launch.py` komutuna `boat:=marine`, `motor_test.py --boat marine` |
 | Motor kanalları | 6, 2, 5, 3, 7 | bilinmiyor: önce `motor_test.py`. Farklıysa kanallar tekne profiline taşınır |

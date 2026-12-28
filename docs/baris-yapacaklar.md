@@ -23,8 +23,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       Full Parameter List → `RC2_DZ` → 30 → Write Params; bağlantıyı kesip yeniden bağlan, hâlâ 30 mu bak.
       (Kumandanın dümen çubuğunda "oynadı" sayılacak en küçük hareket. 0 iken sinyalin titremesi bile dümeni
       Thor'dan alabilir; motor çubukları `RC1_DZ`, `RC3_DZ` zaten 30.)
-- [ ] **AGX Orin (28 Aralık: imaj, testler, YOLO hızı tamam; `tekne-bilgisayari-kurulumu.md` §5):** ZED ile kare hızı,
-      Orange Cube, motorlar, statik IP. Hocaya haber ver: güç modu 50 W oldu (eskisi `sudo nvpmodel -m 2`).
+- [ ] **AGX Orin (28 Aralık: imaj, testler, YOLO, iki ZED tamam; `tekne-bilgisayari-kurulumu.md` §5):** Orange Cube,
+      radyo (6 numara), motorlar, statik IP. Hocaya haber ver: güç modu 50 W oldu (eskisi `sudo nvpmodel -m 2`).
 
 ## 2. Readiness videosundan önce çözülecekler
 
@@ -82,8 +82,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       simülasyonda 0,25 m varsayıldı. GPS anteninin yüksekliğini de aynı anda ölç (modelde 0,68 m).
 - [ ] Gövde merkezleri arası: çizim 0,52 m, STL 0,60 m; modelde 0,52. ZED ve GPS anteni teknenin orta
       çizgisinde mi? (Öyle kabul edildi.)
-- [ ] **Adım 8:** Marine'de iki ZED2i aynı AGX Orin'de: FPS ve GPU yükü. Kaldırmazsa taret kamerasında
-      derinliksiz ya da Logitech Brio.
+- [ ] **Marine'in iki ZED'i (birlikte çalışıyor, 28 Aralık: 21–25 fps):** hangisi gövdede, hangisi tarette? Denenen
+      38590495 (pusulası `GOOD`) ve 33281053; Azure'un kendi ZED'i 39364399. Taret kamerasını önü açıkken bir daha dene.
 - [ ] **Adım 7, taret (Marine): hâlâ çizimde, yazılımını takımdan bir arkadaş yazıyor (Barış, 26 Aralık).** Önce
       Raspberry Pi'de ateşletilecek, çalışınca AGX Orin'e alınacak. Ona iletilecek: donanım komutları ayrı bir
       dosyada dursun (Orin'de yalnız o değişir); dışarıya dört iş: başa dön, şu açıya dön, N saniye su, bir top.

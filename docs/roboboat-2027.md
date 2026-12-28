@@ -382,7 +382,7 @@ iskeleye 0,09 m'ye kadar geliyor; değmesi sorun değil (Barış). Ayrıntı Bek
   (`baris-yapacaklar.md` §1). Evde iki teknenin gövde merkezleri 3,3 m'ye kadar yaklaşabiliyor (plan 5 m).
 - Simülasyonda kameralar öbür tekneyi görmüyor (yalnız telsizle biliniyor); ZED taklidi uzak
   kırmızıyı bazen yakın ölçüyor (hayalet kırmızı).
-- Görevlerin hiçbiri suda denenmedi: Faz 7. Adım 7 (taret), Adım 8 (iki ZED) donanımı bekliyor; su/top
+- Görevlerin hiçbiri suda denenmedi: Faz 7. Adım 7 (taret) donanımı bekliyor, Adım 8 (iki ZED) ölçüldü (28 Aralık); su/top
   isteyen seviyeler (Task 3 Advanced/Disruptive, Task 4) Adım 7'den sonra; pinger hidrofon
   kararından sonra.
 
@@ -701,6 +701,8 @@ alınır; aşağıdaki plandan bize kalan: `turret` düğümü, görev yönetici
   düşürülür. Kaldırmazsa taret kamerasında derinlik hiç alınmaz ya da yerine daha basit bir
   USB kamera (Logitech Brio gibi) takılır (Barış).
 - Adım 7'den önce ya da onunla birlikte yapılır.
+- **Ölçüldü (28 Aralık):** iki ZED derinlikle birlikte çalışıyor: seyir kamerası 1280 modeliyle 21, 1056 ile 25 fps, taret
+  30 fps (50 W). USB kameraya gerek kalmadı. Tablo `tekne-bilgisayari-kurulumu.md` §5'te; taret görüntüsünde YOLO ölçülmedi.
 
 ### Adım 9. Task 1: Safe Passage (Gazebo)
 Her adımın başında önce analiz ve plan, Barış kapsamı seçer; kod sonra.
