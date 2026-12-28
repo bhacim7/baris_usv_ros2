@@ -4,7 +4,7 @@ Kodda ya da simülasyonda varsaydığımız, ama gerçeğini Barış'ın vermesi
 gereken her şey burada. Barış "benden beklenen ne var?" diye sorunca Claude bu listeyi özetler.
 Bir madde bitince silinir (geçmişi git'te); Claude her adımda yeni maddeleri ekler.
 
-Son güncelleme: 28 Aralık 2026. (31 Ekim'den kalan `open-items.md` kaldırıldı; hâlâ geçerli maddeleri
+Son güncelleme: 29 Aralık 2026. (31 Ekim'den kalan `open-items.md` kaldırıldı; hâlâ geçerli maddeleri
 buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
@@ -23,8 +23,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       Full Parameter List → `RC2_DZ` → 30 → Write Params; bağlantıyı kesip yeniden bağlan, hâlâ 30 mu bak.
       (Kumandanın dümen çubuğunda "oynadı" sayılacak en küçük hareket. 0 iken sinyalin titremesi bile dümeni
       Thor'dan alabilir; motor çubukları `RC1_DZ`, `RC3_DZ` zaten 30.)
-- [ ] **AGX Orin (28 Aralık: imaj, testler, YOLO, iki ZED tamam; `tekne-bilgisayari-kurulumu.md` §5):** Orange Cube,
-      radyo (6 numara), motorlar, statik IP. Hocaya haber ver: güç modu 50 W oldu (eskisi `sudo nvpmodel -m 2`).
+- [ ] **AGX Orin (29 Aralık: imaj, testler, YOLO, iki ZED, Gazebo koşusu tamam; `tekne-bilgisayari-kurulumu.md` §5):**
+      sırada Orange Cube ve radyo (6 numara), sonra motorlar, statik IP. Marine'in Cube'unda da `RC2_DZ`'ye bak. Hocaya haber ver: güç modu 50 W oldu (eskisi `sudo nvpmodel -m 2`).
 
 ## 2. Readiness videosundan önce çözülecekler
 
@@ -129,6 +129,10 @@ Kopyaları ayıklanmış veri setiyle eğitim sürüyor (28 Aralık; 19.358 eği
 
 ## 6. Kararını beklediklerim
 
+- [ ] **Pusula filtresi kare hızından bağımsız olsun mu?** (Bulundu 29 Aralık: Marine 21 fps'te giderken pusula 0,12 s daha
+      geride kalır.) Önerim evet; küçük değişiklik, `roboboat-2027.md` "AGX Orin" madde 1.
+- [ ] **E-posta adresin herkese açık depoda** (6 dosyada: `package.xml`, `setup.py`, `model.config`): GitHub'ın gizli
+      adresiyle değiştirilsin mi? Eski commit'lerde kalır.
 - [ ] GCS sağ tık "For USV 2..." ne için kullanılacak?
 - [ ] Rozette öbür tekneye giden görev bu teknenin planından da çıksın mı? (Koşu kısalır; el kitabı
       çıkınca. Kodda küçük bir değişiklik: Barış, 15 Aralık.)

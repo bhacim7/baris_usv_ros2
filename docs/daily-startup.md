@@ -954,9 +954,12 @@ docker system df
 
 ---
 
-## 16. Tekne: AGX Thor (Faz 7)
+## 16. Tekne: AGX Thor ve AGX Orin (Faz 7)
 
 Kurulumun tamamı ve AGX Orin için liste: `tekne-bilgisayari-kurulumu.md`.
+
+Aşağıdaki komutlar Azure (Thor) içindir. **Marine'de (Orin)** her `boat.launch.py` komutuna `boat:=marine`, `motor_test.py`'ye
+`--boat marine` eklenir, servis adları `/marine/...` olur; bağlantı USB-C ile `ssh dho@192.168.55.1`.
 
 Thor'da VS Code (SSH) terminali, klasör `~/usv_ros2`. Bir kez: `cp docker/boat.env .env` (Orin'de `docker/boat-orin.env`).
 
@@ -973,7 +976,7 @@ Kod bu bilgisayarda değişir ve push edilir; Thor yalnız çeker.
 ZED tek başına (container içinde): `python3 /ws/tools/zed_check.py` hız, derinlik, pusula yazar, son
 kareyi `/ws/bags/zed_check.png` yapar. İlk çalışmada derinlik modelini hazırlar (dakikalar, bir kez).
 İki ZED takılıysa hangisi olduğu yazılır: `zed_check.py --serial <seri no>`, `boat.launch.py zed:=<seri no>`; yazılmazsa
-açmaz, numaraları gösterir (Marine: gövde ve taret kameraları karışmasın).
+açmaz, numaraları gösterir. Marine'in taret kamerası (33281053) `marine.yaml`'da: öbürü numara yazmadan gövdenin sayılır.
 
 ZED + YOLO tek başına, itici komutu yok (container içinde):
 ```bash
@@ -1076,5 +1079,6 @@ docker compose exec -e ROS_DOMAIN_ID=27 -e ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET 
 ```bash
 ros2 launch usv_nodes boat.launch.py sim:=true mission:=readiness auto:=true
 ```
+Orin ile aynısı: iki komuta da `boat:=marine` eklenir (`orin_s1`, `orin_s3`; USB-C ağı yeter). Tek tekne içindir.
 `mission:=` iki tarafta aynı olmalı (boş = 2027 koşusu). Her koşuda iki tarafı da yeniden başlat.
 Rapor bu bilgisayarda, her zamanki gibi. `auto:=`, `link:=` tekne tarafına aittir.

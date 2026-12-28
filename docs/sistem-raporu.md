@@ -40,7 +40,7 @@ Marine. Görevlerin temel seviyeleri simülasyonda çalışıyor; şimdi gerçek
 | 4 | Mesajlar, ROS'suz çekirdek kütüphane, tekne modeli, simülasyon köprüleri (`sim_bridge`, `fake_perception`) | Bitti (30 Ekim) |
 | 5 | Navigator'ı (eski `nav_worker`) taşımak, eskisiyle döngü döngü aynı olduğunu göstermek | Bitti (1 Kasım) |
 | 6 | RoboBoat simülasyonda: parkur + algılama + harita (R1), RoboBoat beyni (R2), 6 Kasım'dan beri 2027 görevleri, iki tekne, GCS, RoboCommand (§10) | Bitti (23 Aralık, `thorough_s6`); su ve top isteyen seviyeler donanımı bekliyor |
-| 7 | Tekne: Thor imajı, `fc_bridge`, gerçek `perception`, kayıt, radyolar (§9) | Sürüyor: Thor'da bütün tekne karada çalıştı (24 Aralık), radyolar kuruldu; sırada dışarısı, iskele, Orin |
+| 7 | Tekne: Thor imajı, `fc_bridge`, gerçek `perception`, kayıt, radyolar (§9) | Sürüyor: Thor'da bütün tekne karada ve radyoyla çalıştı (24-26 Aralık); Orin'de imaj, YOLO, iki ZED ve Gazebo koşusu tamam (29 Aralık); sırada Orin'de Cube ve radyo, dışarısı, iskele |
 | 8 | Deniz denemeleri | Bekliyor |
 
 **Temel ilkeler** (bütün kararların arkasındaki):

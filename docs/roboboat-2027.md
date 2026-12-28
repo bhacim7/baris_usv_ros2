@@ -330,11 +330,13 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 
 **Zaman çizelgesi:** teslimler (Proof of Readiness videosu) Ocak 2027 → yarışma 18 Şubat 2027.
 
-### Güncel durum (25 Aralık 2026)
+### Güncel durum (29 Aralık 2026)
 
 **Şu anki iş: Faz 7, gerçek tekne (23 Aralık'ta başladı).** Plan ve durum aşağıda, "Faz 7: AGX
 Thor": Thor'da bütün tekne karada çalıştı, üç radyo tek ağda. Radyolar kendi mesajlarımızla da
-denendi, GCS'nin alışındaki kayıp düzeltildi. Sırada radyo Thor'da, dışarıda GPS / pusula / harita, dümen servoları. Simülasyon tarafında son durum:
+denendi, GCS'nin alışındaki kayıp düzeltildi; radyo Thor'da da çalıştı. AGX Orin'de (Marine) imaj, iki ZED ve Gazebo koşusu
+tamam ("AGX Orin", aşağıda). Sırada Orin'de Orange Cube ve radyo, dışarıda GPS / pusula / harita, dümen servoları. Simülasyon
+tarafında son durum:
 
 Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili adımda:
 - **Görev yöneticisi** (`usv_core/mission.py`, Adım 6): plan `task1, marina, task2`
@@ -2191,6 +2193,32 @@ sırası satırın ortasında bitiyor, öbür teknenin parçası araya giriyor, 
 - **GCS açık kaldıkça harita kasıyordu (Barış fark etti, 25 Aralık):** teknenin izi saniyede 30 nokta uzuyordu
   (15 dakikada ~20 000), fare her oynadığında hepsi yeniden çiziliyordu: 0,4 → 20 ms. Artık 20 cm'de bir nokta:
   30 dakikada ~1 900 nokta, 2,5 ms.
+
+### AGX Orin: Marine'in bilgisayarı (28-29 Aralık)
+Kurulum ve ölçümler `tekne-bilgisayari-kurulumu.md` §5'te. Gazebo bilgisayarda, teknenin düğümleri Orin'de (`daily-startup.md`
+§16.2; USB-C ağı, `boat:=marine`, `seed:=1`, 50 W):
+
+| | `orin_s1` / `thor_s1` (readiness) | `orin_s3` / `thor_s2` (tam 2027 koşusu) |
+|---|---|---|
+| Süre | 18,6 / 18,5 s | eve dönüş 235 / 228 s'de başladı |
+| Kapılar, ortadan | 15 ve 2 cm / 7 ve 4 cm | - |
+| Task 1 | - | 94 / 88 s, yanlış taraf 0 / 0, EXIT turu 394 / 403° |
+| Marina | - | bölme 2, eksenden en çok 0,07 / 0,11 m, iskeleye 0,29 / 0,15 m |
+| Task 2 | - | sprint 48,3 / 51,1 s, tur 389 / 389° |
+| Temas | 0 / 0 | 0 / 0 |
+| En uzun komut arası | 0,08 / 0,04 s | 0,07 / 0,05 s |
+
+`orin_s2` yanlışlıkla kapatıldı, yok. Bilgisayarda Azure, Orin'de Marine ya da iki tekne iki Jetson'da **hiç denenmedi**:
+`sim.launch.py boat_nodes:=false` tek tekne için yazıldı, birden çoğunu kabul etmiyor.
+
+**29 Aralık incelemesi (son gözden geçirmeden, 25 Aralık'tan beri değişen tekne ve GCS kodu, belgeler). Bulunan, düzeltilmedi:**
+1. **Pusula filtresi kare başına çalışıyor** (`usv_core/heading.py`, eski koddan), gecikmesi kare hızıyla büyüyor: 30 fps 0,32 s,
+   25 fps 0,38, 21 fps 0,44, 15 fps 0,63. Görevler ve harita 30 fps'e göre ayarlı (`HEADING_LAG_S` 0,35, `heading_lag_s` 0,25).
+   Marine 21 fps'te 20 °/s dönerken yönü 2,5° daha geride sanır: 10 m'deki şamandıra 0,4 m yana kayar. Simülasyon bunu göstermedi:
+   orada kamera ~28-30 fps. Çözüm hazır ve hesapla denendi: `process_variance` geçen süreye göre ölçeklenirse gecikme
+   21 fps'te 0,31 s kalıyor, dururken gürültü aynı (±0,2°). Eski filtrenin gövdesi (altın testler) değişmez, çağıran verir.
+2. **Motor kanalları iki tekne için tek** (`fc_bridge.yaml`, Azure'da ölçülen). Marine'de farklı çıkarsa tekne profiline
+   taşınacak; `motor_test.py --boat marine` söyleyecek. Kameranın antene göre yeri de tek (`perception.yaml`).
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).
