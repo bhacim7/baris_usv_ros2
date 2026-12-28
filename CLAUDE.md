@@ -35,7 +35,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 - Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşular `drift_s1`,
   `drift_s2`, 27 Aralık: temas yok, iki tekne de bölmede; marinaya değmek sorun değil, Barış'ın kararı).
   `fleet_report` yanaşmanın gerçek olup olmadığını göstermez: `marina_report --boat ...` da çalıştırılır.
-- 3D LiDAR denemesi ayrı dalda (`lidar-deneme`); LiDAR alınırsa `git merge lidar-deneme`.
+- 3D LiDAR yok: ikinci el Ouster bozuk çıktı, Fairy 48 bekleniyor (28 Aralık). Simülasyon denemesi ayrı dalda
+  (`lidar-deneme`, OS1 ayarlarıyla), birleştirilmedi.
 - TEKNOFEST kodu donmuş (`teknofest_*`); altın testler koruyor, dokunma. Readiness koşusu
   (`mission:=readiness`) yalnız Primer s. 11'deki iki kapı: gir, geç, dur (23 Aralık).
 - Adımlar ve commit'ler (kısaca): 1 isim alanları `bb16137`; 2 tekne profilleri `4cf5496`;

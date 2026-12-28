@@ -958,7 +958,7 @@ docker system df
 
 Kurulumun tamamı ve AGX Orin için liste: `tekne-bilgisayari-kurulumu.md`.
 
-Thor'da VS Code (SSH) terminali, klasör `~/usv_ros2`. Bir kez: `cp docker/boat.env .env`.
+Thor'da VS Code (SSH) terminali, klasör `~/usv_ros2`. Bir kez: `cp docker/boat.env .env` (Orin'de `docker/boat-orin.env`).
 
 | İş | Nerede | Komut |
 |---|---|---|

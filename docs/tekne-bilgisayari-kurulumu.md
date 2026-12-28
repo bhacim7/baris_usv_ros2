@@ -4,7 +4,7 @@ Bu belge iki iş görür: Azure'un bilgisayarını (AGX Thor) sıfırdan nasıl 
 Marine'in bilgisayarında (AGX Orin) aynısını yaparken izlenecek listedir. Günlük komutlar
 `daily-startup.md` §16'da, kararların gerekçesi `roboboat-2027.md` "Faz 7"de.
 
-Son güncelleme: 25 Aralık 2026 (Thor kuruldu, radyolar kuruldu; Orin'e daha dokunulmadı).
+Son güncelleme: 28 Aralık 2026 (Thor ve radyolar kuruldu; Orin'e ilk kez bağlanıldı, flash gerekmiyor).
 
 ---
 
@@ -178,6 +178,9 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 
 ## 5. AGX Orin (Marine): izlenecek yol
 
+**Durum (28 Aralık):** USB-C ile (40 pinli girişin yanındaki) `ssh dho@192.168.55.1` çalıştı. L4T **39.2.2**
+(JetPack 7.2): **flash gerekmiyor**, sıradaki 5.4 ve 5.5. 5.1'in öbür çıktıları bekleniyor. Kablo çıkarsa bağlantı kopar.
+
 ### 5.1 Önce yalnız bak, hiçbir şey kurma
 Orin'e SSH ile bağlan ve sırayla:
 
@@ -232,7 +235,7 @@ bağlantının açılması içindir. Suda Ubiquiti adresleri ayrı: Azure `192.1
 | Konu | Thor (Azure) | Orin (Marine) |
 |---|---|---|
 | Taban imaj | `stereolabs/zed:5.6.1-py-devel-l4t-r38.4` | `stereolabs/zed:5.6.1-py-devel-l4t-r39.2` (Docker Hub'da var, 24 Aralık'ta bakıldı). `-trt11` ekli olanı **değil**: Thor'daki gibi TensorRT 10 |
-| `Dockerfile.boat` | hazır | taban imaj seçilebilir yapılacak (Claude, Orin'in sürümü belli olunca) |
+| `.env` (2.3, 3. adım) | `cp docker/boat.env .env` | `cp docker/boat-orin.env .env` (taban imajı r39.2 seçer, 28 Aralık) |
 | `.engine` | Thor'da yapıldı | **Orin'de yeniden yapılır** (2.6, 3. adım) |
 | Hız | 1280 modeli 7,7 ms | ölçülecek; Orin daha yavaş, 1056 modeli gerekebilir |
 | Kameralar | 1 ZED | 2 ZED (seyir + taret): FPS ve GPU ölçülecek |

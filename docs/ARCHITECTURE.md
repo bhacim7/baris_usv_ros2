@@ -457,7 +457,8 @@ Phase 7 progress (2026-12-25): the AGX Thor is set up; ZED + YOLO at 28-30 fps, 
 relay and the four motors one by one, the whole boat with one command and its recording work on
 land; the three radios are one multipoint network, tried with our own messages indoors (every
 byte arrives; what the GCS misread is fixed, section 13). Next: the radio on the Thor, GPS / compass /
-map outdoors, the steering servos, the kill switch rule, then the water. The AGX Orin (Marine) has not been touched.
+map outdoors, the steering servos, the kill switch rule, then the water. The AGX Orin (Marine) runs L4T 39.2.2
+(JetPack 7.2), so it needs no flashing (2026-12-28); its image is next.
 
 Phase 6, RoboBoat 2027 (2026-11-06 to 2026-12-21): the 2027 Primer changed the tasks and
 brought two boats; the work followed `roboboat-2027.md` section 8 (steps 1-13). Done in

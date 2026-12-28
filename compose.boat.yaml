@@ -1,10 +1,13 @@
-# The boat (Jetson AGX Thor). `cp docker/boat.env .env` once on the Thor makes every
+# The boat (Azure's Jetson AGX Thor, Marine's Jetson AGX Orin). Once on the boat's computer,
+# `cp docker/boat.env .env` (Thor) or `cp docker/boat-orin.env .env` (Orin) makes every
 # `docker compose ...` there use this file, not the simulation's compose.yaml.
 services:
   usv:
     build:
       context: docker
       dockerfile: Dockerfile.boat
+      args:
+        L4T: ${L4T:-r38.4}      # the computer's own L4T; the Orin's .env says r39.2
     image: usv-boat:dev
     container_name: usv
     runtime: nvidia

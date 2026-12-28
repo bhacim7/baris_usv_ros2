@@ -4,7 +4,7 @@ Kodda ya da simülasyonda varsaydığımız, ama gerçeğini Barış'ın vermesi
 gereken her şey burada. Barış "benden beklenen ne var?" diye sorunca Claude bu listeyi özetler.
 Bir madde bitince silinir (geçmişi git'te); Claude her adımda yeni maddeleri ekler.
 
-Son güncelleme: 25 Aralık 2026. (31 Ekim'den kalan `open-items.md` kaldırıldı; hâlâ geçerli maddeleri
+Son güncelleme: 28 Aralık 2026. (31 Ekim'den kalan `open-items.md` kaldırıldı; hâlâ geçerli maddeleri
 buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
@@ -23,9 +23,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       Full Parameter List → `RC2_DZ` → 30 → Write Params; bağlantıyı kesip yeniden bağlan, hâlâ 30 mu bak.
       (Kumandanın dümen çubuğunda "oynadı" sayılacak en küçük hareket. 0 iken sinyalin titremesi bile dümeni
       Thor'dan alabilir; motor çubukları `RC1_DZ`, `RC3_DZ` zaten 30.)
-- [ ] **AGX Orin:** `tekne-bilgisayari-kurulumu.md` §5.1'deki komutların çıktısı (en önemlisi
-      `cat /etc/nv_tegra_release`). Hocaya sor: hangi JetPack, sistem dahili diskte mi NVMe'de mi, hangi
-      adresten bağlanıyor, silinmemesi gereken bir şey var mı?
+- [ ] **AGX Orin (28 Aralık'ta bağlandı, L4T 39.2.2: flash gerekmiyor):** `tekne-bilgisayari-kurulumu.md` §5.1'in kalan
+      çıktıları, sonra kurulum (§5.4, §5.5). Hocaya sor: içinde dokunulmaması gereken bir şey var mı?
 
 ## 2. Readiness videosundan önce çözülecekler
 
@@ -94,19 +93,24 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
   - taret kamerası namluyla **birlikte** dönsün, aralarındaki uzaklık ölçülsün;
   - program kapanınca kalan toplar düşmesin (2026'da `cleanup()` servoları 0'a çekiyordu).
   Çalışınca: kod, motor ve sürücü modelleri, bağlantı şeması. ROS tarafı ve Orin'e taşıma o zaman.
-- [ ] **3D LiDAR (Azure), aday: ikinci el Ouster OS1-32-U, Rev D (26 Aralık'ta incelendi; sisteme eklenmedi).**
-      Kontrol: `RUNNING`, yazılım sürümü, 32 satır dolu, şeritle uzaklık, fiş oynatınca kopma, 30 dakika. Son
-      yazılımı 2.5.3 (**3.x yüklenmez**); Jazzy sürücüsü `ros-jazzy-ouster-ros` 2.4 ve üstünü ister. Alınırsa gerekecek:
-      24 V (22–26 V) regülatör, gigabit ağ anahtarı (Thor'da tek ethernet), arayüz kutusu için su geçirmez yer,
-      alüminyum taban, sudan ~0,8 m yükseklik.
+- [ ] **3D LiDAR (Azure): RoboSense Fairy 48 bekleniyor (Barış, 28 Aralık).** İkinci el Ouster OS1-32-U bozuk çıktı:
+      arayüz kutusundan 24 V geliyor, LiDAR'da çalışma belirtisi yok. Sipariş öncesi: teslim süresi, 48 ışınlı model,
+      kablo ve bağlantı kutusu dahil mi, `rslidar_sdk`'nın Jazzy sürümü Fairy'yi tanıyor mu. Fairy: 9–32 V, <10 W,
+      100 Mbit ethernet, ±16°. Thor'da tek ethernet var: ağ anahtarı gerekir. O zamana kadar her şey LiDAR'sız.
+      Simülasyon denemesi `lidar-deneme` dalında (OS1 ayarlarıyla; Fairy gelince değerleri değişecek).
 - [ ] Hidrofon (Task 2 ileri seviyeler, pinger): alınacak mı? (Şimdilik yokmuş gibi.)
 - [ ] İsteğe bağlı: eski sistemin bir koşusundan telemetri CSV'si (uzun düz gidişli). Simülasyonun ileri
       direnci 14 Ekim videosundan ayarlandı (1680 PWM'de 1,28 m/s); doğrulanır.
 
 ## 5. Veri seti ve etiketleme
 
-Veri işi durdu (Aralık); devamı suda çekilecek görüntüyle. Teknenin filmi yeter:
-`svo_export.py --every 1.0`.
+Kopyaları ayıklanmış veri setiyle eğitim sürüyor (28 Aralık; 19.358 eğitim, 1.758 doğrulama karesi). Devamı suda
+çekilecek görüntüyle; teknenin filmi yeter: `svo_export.py --every 1.0`.
+
+- [ ] **Eğitim bitince** `results.csv` ve `best.pt` Claude'a: sınıf sınıf bakılacak. `window_red` (7 kutu) ve `plus`
+      (37 kutu) doğrulamada az, puanları güvenilmez.
+- [ ] **Hiç gerçek fotoğrafı olmayanlar:** beyaz Polyform, beyaz levhada siyah daire ve kare. Çok az olanlar: yeşil ve
+      mavi yanan pencere.
 
 - [ ] **Sınıf adları `ws/src/usv_core/usv_core/classes.py`'dekiyle aynı olmalı** (alfabetik). Yeni model
       gelince `perception.yaml`'daki `class_names` da değişir. Başka ad kullanırsan haber ver.
