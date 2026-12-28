@@ -3,7 +3,7 @@
 import math
 
 import pytest
-from usv_core.zed_axes import roll_pitch_deg, to_boat, up_from_orientation
+from usv_core.zed_axes import roll_pitch_deg, to_boat, up_from_orientation, which_zed
 
 
 def turned(axis, deg):
@@ -38,3 +38,19 @@ def test_roll_and_pitch_signs(deg):
 def test_heading_does_not_matter():
     assert roll_pitch_deg(up_from_orientation(turned((0, 1, 0), 70))) == \
         pytest.approx((0, 0), abs=1e-6)
+
+
+def test_the_only_zed_is_opened_without_a_number():
+    assert which_zed([38590495]) == 0
+    assert which_zed([]) == 0                             # the SDK says it did not open
+
+
+def test_two_zeds_need_a_number():
+    assert which_zed([38590495, 39364399], 39364399) == 39364399
+    with pytest.raises(ValueError, match='38590495, 39364399'):
+        which_zed([38590495, 39364399])
+
+
+def test_a_zed_that_is_not_there_is_not_swapped_for_another():
+    with pytest.raises(ValueError, match='no ZED 39364399'):
+        which_zed([38590495], 39364399)

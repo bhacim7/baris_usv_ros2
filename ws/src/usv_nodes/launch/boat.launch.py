@@ -40,6 +40,7 @@ For the camera, in both:
                            (open it in VS Code); 0 = never
     declination:=-6.0      the venue's (+6 Istanbul, -6 Sarasota); empty = perception.yaml's
     model:=<file.engine>   another model in /models; empty = perception.yaml's
+    zed:=<serial number>   which ZED, with two plugged in (Marine: hull and turret)
 
 The boat's nodes with Gazebo on another computer (phase 7 step 2b):
 
@@ -104,6 +105,8 @@ def setup(context):
         look['magnetic_declination_deg'] = float(arg('declination'))
     if arg('model'):
         look['model_file'] = os.path.join('/models', arg('model'))
+    if arg('zed'):
+        look['camera_serial'] = int(arg('zed'))
     if not only:
         return recorder + whole_boat(arg, profile, outputs, look, name)
     camera = [boat_nodes.heading_node(profile, {}), boat_nodes.perception_node(profile, look)]
@@ -224,6 +227,9 @@ def generate_launch_description():
         DeclareLaunchArgument('model', default_value='',
                               description='perception: an .engine in /models; empty = '
                               "perception.yaml's"),
+        DeclareLaunchArgument('zed', default_value='',
+                              description="perception: the ZED's serial number; empty = "
+                              'the only one plugged in'),
         DeclareLaunchArgument('boat', default_value='azure', description='azure or marine'),
         DeclareLaunchArgument('course', default_value=COURSE,
                               description="the course file (its `mission` is the navigator's)"),

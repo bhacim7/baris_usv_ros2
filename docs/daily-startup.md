@@ -972,6 +972,8 @@ Kod bu bilgisayarda değişir ve push edilir; Thor yalnız çeker.
 
 ZED tek başına (container içinde): `python3 /ws/tools/zed_check.py` hız, derinlik, pusula yazar, son
 kareyi `/ws/bags/zed_check.png` yapar. İlk çalışmada derinlik modelini hazırlar (dakikalar, bir kez).
+İki ZED takılıysa hangisi olduğu yazılır: `zed_check.py --serial <seri no>`, `boat.launch.py zed:=<seri no>`; yazılmazsa
+açmaz, numaraları gösterir (Marine: gövde ve taret kameraları karışmasın).
 
 ZED + YOLO tek başına, itici komutu yok (container içinde):
 ```bash

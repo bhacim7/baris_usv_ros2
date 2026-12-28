@@ -3,6 +3,8 @@ The ZED on its own (phase 7 step 4): does it open, how fast, does its depth work
 
     python3 /ws/tools/zed_check.py            # in the boat's container, the ZED plugged in
     python3 /ws/tools/zed_check.py --depth NEURAL --seconds 20
+    python3 /ws/tools/zed_check.py --serial 38590495        # with two ZEDs plugged in
+    python3 /ws/tools/zed_check.py --depth NONE             # pictures only
 
 HD720 at 30 fps and NEURAL_LIGHT depth, as the 2026 boat. The first run of a depth mode
 prepares its model for this GPU: minutes, once (kept in the volume zed_resources). Then for
@@ -19,6 +21,7 @@ import time
 import cv2
 import numpy as np
 import pyzed.sl as sl
+from usv_core.zed_axes import which_zed
 
 PICTURE = '/ws/bags/zed_check.png'
 FAR_M = 20.0                              # the depth picture's blue end
@@ -41,11 +44,20 @@ def picture(image, depth):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('--depth', default='NEURAL_LIGHT', help='NEURAL_LIGHT, NEURAL, ...')
+    ap.add_argument('--depth', default='NEURAL_LIGHT', help='NEURAL_LIGHT, NEURAL, NONE ...')
+    ap.add_argument('--serial', type=int, default=0, help='which ZED, with two plugged in')
     ap.add_argument('--seconds', type=float, default=10.0)
     args = ap.parse_args()
 
+    found = [c.serial_number for c in sl.Camera.get_device_list()]
+    print(f'ZEDs plugged in: {", ".join(map(str, found)) or "none"}')
+    try:
+        serial = which_zed(found, args.serial)
+    except ValueError as e:
+        raise SystemExit(f'{e}: --serial')
     init = sl.InitParameters()
+    if serial:
+        init.set_from_serial_number(serial)
     init.camera_resolution = sl.RESOLUTION.HD720
     init.camera_fps = 30
     init.depth_mode = getattr(sl.DEPTH_MODE, args.depth)
@@ -77,9 +89,10 @@ def main():
                 continue
             frames += 1
             zed.retrieve_image(image, sl.VIEW.LEFT)
-            zed.retrieve_measure(depth, sl.MEASURE.DEPTH)
             rgb = image.get_data()[:, :, :3].copy()
-            metres = depth.get_data().copy()
+            if args.depth != 'NONE':
+                zed.retrieve_measure(depth, sl.MEASURE.DEPTH)
+                metres = depth.get_data().copy()
             if zed.get_sensors_data(sensors, sl.TIME_REFERENCE.CURRENT) \
                     == sl.ERROR_CODE.SUCCESS:
                 compass.append(sensors.get_magnetometer_data().magnetic_heading)
@@ -88,6 +101,8 @@ def main():
               f'{zed.get_frame_dropped_count() - before} dropped, {failed} failed')
         if rgb is None:
             raise SystemExit('No picture came')
+        if metres is None:
+            metres = np.full(rgb.shape[:2], np.nan)
         distance, share = ahead(metres)
         print(f'Straight ahead: {distance:.2f} m ({100 * share:.0f} % of the middle has a '
               f'depth; {100 * np.isfinite(metres).mean():.0f} % of the picture)')

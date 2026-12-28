@@ -1,5 +1,5 @@
 """
-The ZED's IMU in the boat's axes. ROS-free.
+The ZED's IMU in the boat's axes, and which ZED to open. ROS-free.
 
 The SDK's default axes (IMAGE): x right, y down, z ahead. The boat's (ROS): x ahead, y left,
 z up. Measured on Azure's ZED 2i, level and at rest (2026-12-23): acceleration 0.0, -9.8, 0.2,
@@ -7,6 +7,21 @@ i.e. up is -y.
 """
 
 import math
+
+
+def which_zed(found, wanted=0):
+    """
+    Return the serial number of the ZED to open; 0 = the only one there, by itself.
+
+    Two plugged in and none asked for is an error: Marine has one on the hull and one on the
+    turret, and the turret's picture taken for the hull's would put every buoy elsewhere.
+    """
+    there = ', '.join(str(n) for n in found) or 'none'
+    if wanted and wanted not in found:
+        raise ValueError(f'no ZED {wanted} plugged in (there: {there})')
+    if not wanted and len(found) > 1:
+        raise ValueError(f'{len(found)} ZEDs plugged in ({there}): say which')
+    return wanted
 
 
 def to_boat(v):
