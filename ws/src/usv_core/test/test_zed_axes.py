@@ -54,3 +54,16 @@ def test_two_zeds_need_a_number():
 def test_a_zed_that_is_not_there_is_not_swapped_for_another():
     with pytest.raises(ValueError, match='no ZED 39364399'):
         which_zed([38590495], 39364399)
+
+
+def test_the_turret_camera_is_never_taken_for_the_hulls():
+    turret = 33281053
+    assert which_zed([38590495, turret], turret=turret) == 38590495
+    assert which_zed([turret, 39364399], turret=turret) == 39364399
+    assert which_zed([38590495], turret=turret) == 0
+    with pytest.raises(ValueError, match='no ZED for the hull'):
+        which_zed([turret], turret=turret)
+    with pytest.raises(ValueError, match='say which'):
+        which_zed([38590495, 39364399, turret], turret=turret)
+    assert which_zed([0, turret], turret, turret) == turret     # asked for by number
+    assert which_zed([0, 38590495], turret=turret) == 38590495  # the turret's in use

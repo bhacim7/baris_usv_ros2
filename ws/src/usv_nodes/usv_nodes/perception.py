@@ -83,6 +83,7 @@ class Perception(Node):
         self.add_radius = p('detection_add_radius', True).value
         self.fps = p('camera_fps', 30).value
         self.camera_serial = p('camera_serial', 0).value
+        self.turret_serial = p('turret_serial', 0).value
         self.depth_mode = p('depth_mode', 'NEURAL_LIGHT').value
         self.snapshot_s = p('snapshot_s', 0.0).value
         self.snapshot_file = p('snapshot_file', '/ws/bags/perception.jpg').value
@@ -130,7 +131,7 @@ class Perception(Node):
         import pyzed.sl as sl
         self.sl = sl
         serial = zed_axes.which_zed([c.serial_number for c in sl.Camera.get_device_list()],
-                                    self.camera_serial)
+                                    self.camera_serial, self.turret_serial)
         init = sl.InitParameters()
         if serial:
             init.set_from_serial_number(serial)

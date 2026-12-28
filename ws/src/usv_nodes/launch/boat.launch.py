@@ -40,7 +40,8 @@ For the camera, in both:
                            (open it in VS Code); 0 = never
     declination:=-6.0      the venue's (+6 Istanbul, -6 Sarasota); empty = perception.yaml's
     model:=<file.engine>   another model in /models; empty = perception.yaml's
-    zed:=<serial number>   which ZED, with two plugged in (Marine: hull and turret)
+    zed:=<serial number>   which ZED; empty = the only one plugged in, or the one that is not
+                           the turret's (its number is in Marine's profile)
 
 The boat's nodes with Gazebo on another computer (phase 7 step 2b):
 
@@ -229,7 +230,7 @@ def generate_launch_description():
                               "perception.yaml's"),
         DeclareLaunchArgument('zed', default_value='',
                               description="perception: the ZED's serial number; empty = "
-                              'the only one plugged in'),
+                              "the only one plugged in, or the one not the turret's"),
         DeclareLaunchArgument('boat', default_value='azure', description='azure or marine'),
         DeclareLaunchArgument('course', default_value=COURSE,
                               description="the course file (its `mission` is the navigator's)"),

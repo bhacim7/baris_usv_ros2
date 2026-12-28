@@ -82,8 +82,9 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       simülasyonda 0,25 m varsayıldı. GPS anteninin yüksekliğini de aynı anda ölç (modelde 0,68 m).
 - [ ] Gövde merkezleri arası: çizim 0,52 m, STL 0,60 m; modelde 0,52. ZED ve GPS anteni teknenin orta
       çizgisinde mi? (Öyle kabul edildi.)
-- [ ] **Marine'in iki ZED'i (birlikte çalışıyor, 28 Aralık: 21–25 fps):** hangisi gövdede, hangisi tarette? Denenen
-      38590495 (pusulası `GOOD`) ve 33281053; Azure'un kendi ZED'i 39364399. Taret kamerasını önü açıkken bir daha dene.
+- [ ] **Üç ZED'in yeri (Barış, 29 Aralık):** 33281053 polarize değil, her durumda Marine'in **taretinde** (pusulası `GOOD`).
+      38590495 (`GOOD`) ve kalibre edilecek 39364399 iki teknenin gövdesinde; hangisi hangi teknede daha belli değil.
+      Karar verince gövde ölçüleri (antene göre yer, sudan yükseklik) o tekneye göre alınır.
 - [ ] **Adım 7, taret (Marine): hâlâ çizimde, yazılımını takımdan bir arkadaş yazıyor (Barış, 26 Aralık).** Önce
       Raspberry Pi'de ateşletilecek, çalışınca AGX Orin'e alınacak. Ona iletilecek: donanım komutları ayrı bir
       dosyada dursun (Orin'de yalnız o değişir); dışarıya dört iş: başa dön, şu açıya dön, N saniye su, bir top.
