@@ -4,7 +4,7 @@ Bu belge iki iş görür: Azure'un bilgisayarını (AGX Thor) sıfırdan nasıl 
 Marine'in bilgisayarında (AGX Orin) aynısını yaparken izlenecek listedir. Günlük komutlar
 `daily-startup.md` §16'da, kararların gerekçesi `roboboat-2027.md` "Faz 7"de.
 
-Son güncelleme: 28 Aralık 2026 (Thor ve radyolar kuruldu; Orin'e ilk kez bağlanıldı, flash gerekmiyor).
+Son güncelleme: 28 Aralık 2026 (Thor ve radyolar kuruldu; Orin'de imaj, testler ve YOLO hızı tamam, sırada ZED).
 
 ---
 
@@ -178,8 +178,29 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 
 ## 5. AGX Orin (Marine): izlenecek yol
 
-**Durum (28 Aralık):** USB-C ile (40 pinli girişin yanındaki) `ssh dho@192.168.55.1` çalıştı. L4T **39.2.2**
-(JetPack 7.2): **flash gerekmiyor**, sıradaki 5.4 ve 5.5. 5.1'in öbür çıktıları bekleniyor. Kablo çıkarsa bağlantı kopar.
+**Durum (28 Aralık):** flash gerekmedi. Sırada ZED (2.7), Orange Cube (2.8), motorlar (2.9), statik IP (5.4).
+
+| Ne | Orin'de bulunan |
+|---|---|
+| Bağlantı | USB-C (40 pinli girişin yanındaki), `ssh dho@192.168.55.1`; kablo çıkarsa kopar |
+| Sistem | Ubuntu 24.04.5, L4T 39.2.2 (JetPack 7.2), CUDA 13.2; NVMe'de 486 GB boş |
+| Docker | 29.1.3 (Ubuntu'nun paketi) ve nvidia desteği vardı; `docker compose` yoktu: `sudo apt-get install docker-compose-v2` |
+| İmaj | `cp docker/boat-orin.env .env`, `docker compose build` (taban 11,5 GB); `boat_check.py` temiz, TensorRT 10.16.2.10 |
+| Testler | usv_core 1011 geçti (6,1 dk, 30 W'ta), usv_nodes 29 |
+| Güç modu | 30 W'tı, **50 W** yapıldı (`sudo nvpmodel -m 3`, yeniden başlatır, kalıcı). MAXN değil: üst sınırı yok, ısınınca yavaşlar (Barış) |
+
+**YOLO (`trtexec`, FP16, yalnız model, ZED kapalı):**
+
+| Model | Thor 90 W | Orin 50 W | Orin 30 W |
+|---|---|---|---|
+| 1280 (736x1280) | 7,7 ms | **19,5 ms** (53/s) | 37,4 ms (27/s) |
+| 1056 (608x1056) | 5,5 ms | **14,8 ms** (70/s) | ölçülmedi |
+
+`.engine` üretimi Orin'de model başına 10 dakika (30 W'ta 15). Kamera derinliği de ekran kartını kullanıyor: gerçek kare
+hızı `only:=perception` ile ölçülecek, model ve ikinci kamera ona göre seçilecek.
+
+**Bilgisayar ortak kullanılıyor:** içinde başka projeler, bir durmuş container ve imajlar var. `docker system prune`
+ve `sudo apt upgrade` yok. Wi-Fi ağı 192.168.1.x olabiliyor, teknelerin Ubiquiti adresleriyle aynı aralık: suda Wi-Fi kapalı.
 
 ### 5.1 Önce yalnız bak, hiçbir şey kurma
 Orin'e SSH ile bağlan ve sırayla:
@@ -237,9 +258,9 @@ bağlantının açılması içindir. Suda Ubiquiti adresleri ayrı: Azure `192.1
 | Taban imaj | `stereolabs/zed:5.6.1-py-devel-l4t-r38.4` | `stereolabs/zed:5.6.1-py-devel-l4t-r39.2` (Docker Hub'da var, 24 Aralık'ta bakıldı). `-trt11` ekli olanı **değil**: Thor'daki gibi TensorRT 10 |
 | `.env` (2.3, 3. adım) | `cp docker/boat.env .env` | `cp docker/boat-orin.env .env` (taban imajı r39.2 seçer, 28 Aralık) |
 | `.engine` | Thor'da yapıldı | **Orin'de yeniden yapılır** (2.6, 3. adım) |
-| Hız | 1280 modeli 7,7 ms | ölçülecek; Orin daha yavaş, 1056 modeli gerekebilir |
+| Hız | 1280 modeli 7,7 ms | 1280: 19,5 ms, 1056: 14,8 ms (50 W); seçim ZED ile ölçülünce |
 | Kameralar | 1 ZED | 2 ZED (seyir + taret): FPS ve GPU ölçülecek |
-| Güç modu | 90 W | `nvpmodel` seçenekleri başka; bataryaya göre seçilecek |
+| Güç modu | 90 W (mod 2) | 50 W (mod 3) |
 | Launch | `boat:=azure` (varsayılan) | her `boat.launch.py` komutuna `boat:=marine`, `motor_test.py --boat marine` |
 | Motor kanalları | 6, 2, 5, 3, 7 | bilinmiyor: önce `motor_test.py`. Farklıysa kanallar tekne profiline taşınır |
 | Orange Cube | ayarları yedekli | `fc_params.py save`, sonra Azure'un dosyasıyla `compare` (yükleme yok) |

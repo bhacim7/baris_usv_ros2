@@ -23,8 +23,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       Full Parameter List → `RC2_DZ` → 30 → Write Params; bağlantıyı kesip yeniden bağlan, hâlâ 30 mu bak.
       (Kumandanın dümen çubuğunda "oynadı" sayılacak en küçük hareket. 0 iken sinyalin titremesi bile dümeni
       Thor'dan alabilir; motor çubukları `RC1_DZ`, `RC3_DZ` zaten 30.)
-- [ ] **AGX Orin (28 Aralık'ta bağlandı, L4T 39.2.2: flash gerekmiyor):** `tekne-bilgisayari-kurulumu.md` §5.1'in kalan
-      çıktıları, sonra kurulum (§5.4, §5.5). Hocaya sor: içinde dokunulmaması gereken bir şey var mı?
+- [ ] **AGX Orin (28 Aralık: imaj, testler, YOLO hızı tamam; `tekne-bilgisayari-kurulumu.md` §5):** ZED ile kare hızı,
+      Orange Cube, motorlar, statik IP. Hocaya haber ver: güç modu 50 W oldu (eskisi `sudo nvpmodel -m 2`).
 
 ## 2. Readiness videosundan önce çözülecekler
 
