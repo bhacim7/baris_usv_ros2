@@ -18,7 +18,7 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 - `docs/ARCHITECTURE.md` (İngilizce): mimari, konular, servisler, kararlar.
 - `docs/sistem-raporu.md`: kodun haritası ve veri akışı (§9 gerçek tekne, §10 RoboBoat 2027).
 
-## Durum (25 Aralık 2026)
+## Durum (29 Aralık 2026)
 - **Şu anki iş: Faz 7, gerçek tekne** (`docs/roboboat-2027.md` "Faz 7: AGX Thor"; hedefler §8 "Karar
   (Barış, 14 Kasım)" ve ARCHITECTURE §15). Azure'da (Thor) container, YOLO (28–30 fps), ZED, Orange Cube,
   röle, dört motor (pervanesiz) ve bütün tekne + kayıt (`boat.launch.py`, `daily-startup.md` §16.1)
@@ -29,11 +29,19 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   biti = tekne (`gcs_link.LineReader`; `roboboat-2027.md` "Radyo mesajları"). Teknedeki ve GCS'deki kod aynı
   sürüm olmalı. Gerçek radyolarla GCS'de kayıp %0–1; radyo Thor'da ve GCS penceresiyle
   çalıştı (`radyo_1`, `radyo_2`: 288/288 paket). Bekleyen: dışarıda uzaklık.
-- **Sıradaki (Barış):** dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı, sonra
-  AGX Orin. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
+- **AGX Orin (Marine, 28-29 Aralık):** flash gerekmedi (L4T 39.2.2), imaj `docker/boat-orin.env` ile, 50 W; testler, YOLO
+  (1280 modeli 19,5 ms) ve iki ZED birlikte (seyir kamerası 21 fps) tamam; Gazebo bilgisayarda, tekne Orin'de `orin_s1`,
+  `orin_s3` temiz. Taretin ZED'i 33281053 (polarize değil): `config/boats/marine.yaml`. Kalan: Orange Cube, radyo 6, motorlar,
+  statik IP (`tekne-bilgisayari-kurulumu.md` §5).
+- **Bulundu, düzeltilmedi (29 Aralık):** pusula filtresinin gecikmesi kare hızına bağlı (30 fps 0,32 s, 21 fps 0,44 s);
+  `roboboat-2027.md` "AGX Orin".
+- **Sıradaki (Barış):** Orin'e Orange Cube ve radyo, dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
   Liste `docs/baris-yapacaklar.md`.
-- Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşu `thorough_s6`,
-  23 Aralık: temas yok; marinaya değmek sorun değil, Barış'ın kararı).
+- Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşular `drift_s1`,
+  `drift_s2`, 27 Aralık: temas yok, iki tekne de bölmede; marinaya değmek sorun değil, Barış'ın kararı).
+  `fleet_report` yanaşmanın gerçek olup olmadığını göstermez: `marina_report --boat ...` da çalıştırılır.
+- 3D LiDAR yok: Fairy 48 sipariş edildi (30 Aralık, ~6 Ocak). Simülasyon denemesi bu dalda (`lidar-deneme`, Fairy'nin değerleriyle),
+  ana dala birleştirilmedi.
 - TEKNOFEST kodu donmuş (`teknofest_*`); altın testler koruyor, dokunma. Readiness koşusu
   (`mission:=readiness`) yalnız Primer s. 11'deki iki kapı: gir, geç, dur (23 Aralık).
 - Adımlar ve commit'ler (kısaca): 1 isim alanları `bb16137`; 2 tekne profilleri `4cf5496`;

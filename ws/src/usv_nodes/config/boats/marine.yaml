@@ -7,9 +7,11 @@ number: 2
 computer: jetson_agx_orin
 cameras:
   - {name: nav, model: zed2i, mount: hull, depth: true}
-  # ASSUMED until measured on the Orin (roadmap step 8): a second ZED 2i with depth; if two
-  # are too much, depth off or a plain USB camera (Logitech Brio)
-  - {name: turret, model: zed2i, mount: turret, depth: true}
+  # Measured on the Orin (50 W, 2026-12-28): a second ZED 2i with depth leaves the hull camera
+  # 21 fps with the 1280 model, 25 with the 1056 (docs/tekne-bilgisayari-kurulumu.md section 5)
+  # The turret's has no polarizing filter: on the hull it would see the sun's glare on the
+  # water (Baris, 2026-12-29). Its number keeps perception from ever taking it for the hull's
+  - {name: turret, model: zed2i, mount: turret, depth: true, serial: 33281053}
 lidar: false
 water_cannon: true
 # GCS link (usv_core.gcs_link): the Ubiquiti address (ASSUMED until the network is set

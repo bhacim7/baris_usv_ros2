@@ -4,7 +4,7 @@ Bu belge iki iş görür: Azure'un bilgisayarını (AGX Thor) sıfırdan nasıl 
 Marine'in bilgisayarında (AGX Orin) aynısını yaparken izlenecek listedir. Günlük komutlar
 `daily-startup.md` §16'da, kararların gerekçesi `roboboat-2027.md` "Faz 7"de.
 
-Son güncelleme: 25 Aralık 2026 (Thor kuruldu, radyolar kuruldu; Orin'e daha dokunulmadı).
+Son güncelleme: 29 Aralık 2026 (Thor ve radyolar kuruldu; Orin'de imaj, testler, YOLO, iki ZED ve Gazebo koşusu tamam).
 
 ---
 
@@ -178,6 +178,43 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 
 ## 5. AGX Orin (Marine): izlenecek yol
 
+**Durum (29 Aralık):** flash gerekmedi, ZED (2.7) ve Gazebo koşusu (2.5; `orin_s1`, `orin_s3`) tamam. Sırada Orange Cube (2.8), motorlar (2.9), statik IP (5.4).
+
+| Ne | Orin'de bulunan |
+|---|---|
+| Bağlantı | USB-C (40 pinli girişin yanındaki), `ssh dho@192.168.55.1`; kablo çıkarsa kopar |
+| Sistem | Ubuntu 24.04.5, L4T 39.2.2 (JetPack 7.2), CUDA 13.2; NVMe'de 486 GB boş |
+| Docker | 29.1.3 (Ubuntu'nun paketi) ve nvidia desteği vardı; `docker compose` yoktu: `sudo apt-get install docker-compose-v2` |
+| İmaj | `cp docker/boat-orin.env .env`, `docker compose build` (taban 11,5 GB); `boat_check.py` temiz, TensorRT 10.16.2.10 |
+| Testler | usv_core 1011 geçti (6,1 dk, 30 W'ta), usv_nodes 29 |
+| Güç modu | 30 W'tı, **50 W** yapıldı (`sudo nvpmodel -m 3`, yeniden başlatır, kalıcı). MAXN değil: üst sınırı yok, ısınınca yavaşlar (Barış) |
+
+**YOLO (`trtexec`, FP16, yalnız model, ZED kapalı):**
+
+| Model | Thor 90 W | Orin 50 W | Orin 30 W |
+|---|---|---|---|
+| 1280 (736x1280) | 7,7 ms | **19,5 ms** (53/s) | 37,4 ms (27/s) |
+| 1056 (608x1056) | 5,5 ms | **14,8 ms** (70/s) | ölçülmedi |
+
+`.engine` üretimi Orin'de model başına 10 dakika (30 W'ta 15).
+
+**Bir ve iki ZED, 50 W (28 Aralık):** seyir kamerası derinlik + YOLO (`only:=perception`), taret kamerası YOLO'suz
+(`zed_check.py`). Taret kamerası her durumda 29,7–29,9 fps, 900 karede en çok 9 kayıp. Seyir kamerasının hızı:
+
+| Model | Tek kamera | + taret, yalnız görüntü | + taret, derinlikle |
+|---|---|---|---|
+| 1280 | 24,4 fps | 23,1 fps | **21,4 fps** |
+| 1056 | 28,2 fps | 27,9 fps | **24,9 fps** |
+
+Yani ikinci ZED derinliğiyle birlikte taşınıyor, USB kameraya gerek yok. Şimdilik 1280 (iki teknede aynı model; uzaktaki küçük
+şamandıra); son karar yeni modelin iki boydaki doğruluğuyla. Ölçülmeyen: taret görüntüsünde de YOLO, film, bütün düğümler,
+bir saatlik ısı. Hız gerekirse: hazırlık (6 ms) ve okuma YOLO'yla aynı anda yapılabilir, şimdi sırayla.
+- Başka programın kullandığı ZED listede numara yerine `0` görünür.
+- 21 fps'te pusula filtresi 0,12 s daha geride kalır: düzeltilecek (`roboboat-2027.md` "AGX Orin", madde 1).
+
+**Bilgisayar ortak kullanılıyor:** içinde başka projeler, bir durmuş container ve imajlar var. `docker system prune`
+ve `sudo apt upgrade` yok. Wi-Fi ağı 192.168.1.x olabiliyor, teknelerin Ubiquiti adresleriyle aynı aralık: suda Wi-Fi kapalı.
+
 ### 5.1 Önce yalnız bak, hiçbir şey kurma
 Orin'e SSH ile bağlan ve sırayla:
 
@@ -232,11 +269,11 @@ bağlantının açılması içindir. Suda Ubiquiti adresleri ayrı: Azure `192.1
 | Konu | Thor (Azure) | Orin (Marine) |
 |---|---|---|
 | Taban imaj | `stereolabs/zed:5.6.1-py-devel-l4t-r38.4` | `stereolabs/zed:5.6.1-py-devel-l4t-r39.2` (Docker Hub'da var, 24 Aralık'ta bakıldı). `-trt11` ekli olanı **değil**: Thor'daki gibi TensorRT 10 |
-| `Dockerfile.boat` | hazır | taban imaj seçilebilir yapılacak (Claude, Orin'in sürümü belli olunca) |
+| `.env` (2.3, 3. adım) | `cp docker/boat.env .env` | `cp docker/boat-orin.env .env` (taban imajı r39.2 seçer, 28 Aralık) |
 | `.engine` | Thor'da yapıldı | **Orin'de yeniden yapılır** (2.6, 3. adım) |
-| Hız | 1280 modeli 7,7 ms | ölçülecek; Orin daha yavaş, 1056 modeli gerekebilir |
-| Kameralar | 1 ZED | 2 ZED (seyir + taret): FPS ve GPU ölçülecek |
-| Güç modu | 90 W | `nvpmodel` seçenekleri başka; bataryaya göre seçilecek |
+| Hız | 1280 modeli 7,7 ms | 1280: 19,5 ms, 1056: 14,8 ms (50 W) |
+| Kameralar | 1 ZED | 2 ZED (seyir + taret): ölçüldü, yukarıda. Taretinki (33281053) `marine.yaml`'da, öbürü kendiliğinden gövdenin |
+| Güç modu | 90 W (mod 2) | 50 W (mod 3) |
 | Launch | `boat:=azure` (varsayılan) | her `boat.launch.py` komutuna `boat:=marine`, `motor_test.py --boat marine` |
 | Motor kanalları | 6, 2, 5, 3, 7 | bilinmiyor: önce `motor_test.py`. Farklıysa kanallar tekne profiline taşınır |
 | Orange Cube | ayarları yedekli | `fc_params.py save`, sonra Azure'un dosyasıyla `compare` (yükleme yok) |

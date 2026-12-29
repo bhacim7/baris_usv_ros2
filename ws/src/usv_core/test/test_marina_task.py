@@ -68,12 +68,13 @@ DOCK = [(x - CUBE_M / 2.0, -FINGER_M, x + CUBE_M / 2.0, 0.0) for x in FINGERS] +
 class World:
 
     def __init__(self, start, task, drift=None, indicators=INDICATORS, hidden=(), seed=1,
-                 map_off=(0.0, 0.0), misread=0.0):
+                 map_off=(0.0, 0.0), misread=0.0, told=False):
         self.task, self.drift, self.off = task, drift, (0.0, 0.0)
         # The marina's indicators are just_<colour> (2027 labels); this share of the boxes
         # YOLO calls indicator_<colour> (the same cylinder on Task 2's RoboBuoys)
         self.misread = misread
         self.map_off = map_off                  # the whole map this far off (D8's limit)
+        self.told = told                        # ... and the map says so (map_drift)
         self.indicators, self.hidden = indicators, hidden
         self.rng = random.Random(seed)
         self.map = WorldMap(MapConfig(drift_tau_s=1.0, copy_merge_radius_m=2.0))
@@ -118,6 +119,8 @@ class World:
         ctx.landmarks = [dict(lm, east=lm['east'] + self.map_off[0],
                               north=lm['north'] + self.map_off[1])
                          for lm in self.map.snapshot()]
+        ctx.map_drift = tuple(d - (o if self.told else 0.0)
+                              for d, o in zip(self.map.drift, self.map_off))
 
     def run(self, seconds=200.0, dt=0.04, stop=None):
         """Run the task; stop(world) -> True ends it early (after that step)."""
@@ -316,6 +319,22 @@ def test_the_map_off_along_the_row_it_still_docks_in_the_green_bay(start, off):
     """
     w = World(start, MarinaTask(CFG, MarinaConfig()), map_off=off)
     check(w.run(), w)
+
+
+@pytest.mark.parametrize('off', [(3.0, -4.7), (-4.0, 4.5), (6.0, 0.0)])
+def test_the_map_far_off_and_saying_so_it_docks_in_the_green_bay(off):
+    """shift_s1 (2026-12-26): the marina 6 m off for the boat's GPS, no box matched."""
+    state, w = run(((0.0, -10.0), 0.0), map_off=off, told=True)
+    check(state, w)
+    assert 'not_there' not in w.task.result
+
+
+def test_no_docking_where_the_camera_does_not_see_the_bay():
+    """The same and nobody says so: Marine reported a docking in open water."""
+    state, w = run(((0.0, -10.0), 0.0), map_off=(3.0, -5.7))
+    assert state == SKIPPED and w.task.result['not_there'] == 3, w.task.result
+    assert not w.task.take_reports() and not w.held
+    assert 'marina_docked' not in w.ctx.memory and w.gap > 0.05
 
 
 def test_a_numbered_robobuoy_away_from_the_marina_is_kept_off():

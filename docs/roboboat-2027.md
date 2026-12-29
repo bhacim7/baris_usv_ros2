@@ -330,11 +330,13 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 
 **Zaman çizelgesi:** teslimler (Proof of Readiness videosu) Ocak 2027 → yarışma 18 Şubat 2027.
 
-### Güncel durum (25 Aralık 2026)
+### Güncel durum (29 Aralık 2026)
 
 **Şu anki iş: Faz 7, gerçek tekne (23 Aralık'ta başladı).** Plan ve durum aşağıda, "Faz 7: AGX
 Thor": Thor'da bütün tekne karada çalıştı, üç radyo tek ağda. Radyolar kendi mesajlarımızla da
-denendi, GCS'nin alışındaki kayıp düzeltildi. Sırada radyo Thor'da, dışarıda GPS / pusula / harita, dümen servoları. Simülasyon tarafında son durum:
+denendi, GCS'nin alışındaki kayıp düzeltildi; radyo Thor'da da çalıştı. AGX Orin'de (Marine) imaj, iki ZED ve Gazebo koşusu
+tamam ("AGX Orin", aşağıda). Sırada Orin'de Orange Cube ve radyo, dışarıda GPS / pusula / harita, dümen servoları. Simülasyon
+tarafında son durum:
 
 Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili adımda:
 - **Görev yöneticisi** (`usv_core/mission.py`, Adım 6): plan `task1, marina, task2`
@@ -382,7 +384,7 @@ iskeleye 0,09 m'ye kadar geliyor; değmesi sorun değil (Barış). Ayrıntı Bek
   (`baris-yapacaklar.md` §1). Evde iki teknenin gövde merkezleri 3,3 m'ye kadar yaklaşabiliyor (plan 5 m).
 - Simülasyonda kameralar öbür tekneyi görmüyor (yalnız telsizle biliniyor); ZED taklidi uzak
   kırmızıyı bazen yakın ölçüyor (hayalet kırmızı).
-- Görevlerin hiçbiri suda denenmedi: Faz 7. Adım 7 (taret), Adım 8 (iki ZED) donanımı bekliyor; su/top
+- Görevlerin hiçbiri suda denenmedi: Faz 7. Adım 7 (taret) donanımı bekliyor, Adım 8 (iki ZED) ölçüldü (28 Aralık); su/top
   isteyen seviyeler (Task 3 Advanced/Disruptive, Task 4) Adım 7'den sonra; pinger hidrofon
   kararından sonra.
 
@@ -701,6 +703,8 @@ alınır; aşağıdaki plandan bize kalan: `turret` düğümü, görev yönetici
   düşürülür. Kaldırmazsa taret kamerasında derinlik hiç alınmaz ya da yerine daha basit bir
   USB kamera (Logitech Brio gibi) takılır (Barış).
 - Adım 7'den önce ya da onunla birlikte yapılır.
+- **Ölçüldü (28 Aralık):** iki ZED derinlikle birlikte çalışıyor: seyir kamerası 1280 modeliyle 21, 1056 ile 25 fps, taret
+  30 fps (50 W). USB kameraya gerek kalmadı. Tablo `tekne-bilgisayari-kurulumu.md` §5'te; taret görüntüsünde YOLO ölçülmedi.
 
 ### Adım 9. Task 1: Safe Passage (Gazebo)
 Her adımın başında önce analiz ve plan, Barış kapsamı seçer; kod sonra.
@@ -2119,6 +2123,36 @@ baz istasyonları). Tablo ve kurallar `tekne-bilgisayari-kurulumu.md` §4.1.
    söyleyecek.
 6. `gcs.py`'den kullanılmayan 12 fonksiyon çıkarıldı; `open-items.md` `baris-yapacaklar.md`'de birleşti.
 
+**GPS kayması ve harita (26-27 Aralık, simülasyon, `lidar_s1` ve `shift_s1`, `seed:=1`).**
+- `lidar_s1`: Marine Task 1'in EXIT'ine burnuyla dayandı. Harita bir GPS hatasıyla kuruldu, tur başkasıyla atıldı;
+  gereken düzeltme 4,3-5,5 m, `safe_passage_task.SHIFT_MAX_M` 3 m'de kesiyordu. 6 m yapıldı (`8df3337`): `passage_sim`
+  (45 s beklemeli, GPS 1,5 m) 700 koşuda temas 54 → 39, bitmeyen 4 → 7.
+- `shift_s1` (aynı koşu, 6 m): iki teknede temas yok; Marine EXIT'i 2,65 m açıktan döndü, düzeltme 4,7 m'ye çıktı.
+- **Yeni ve daha ciddi: Marine marinaya hiç girmeden "yanaştım" dedi** (`marina_report`: never in a bay, en yakın
+  iskele 2,7 m). Haritası marinayı teknenin GPS'ine göre ~6 m yanlış yerde tutuyordu; kamera eşleştirmesi ilk
+  bakışta en çok 2,5 m (`MATCH_M`), yeşil gösterge 2,6 m (`RECHOOSE_M`) öteye bakıyor: hiç eşleşmedi, boş suya
+  haritadan yanaştı. Sınır değişikliğiyle ilgisi yok (3 m ile de düzeltme 0). Task 2 de aynı kayık haritayla uzadı.
+- Sebep: harita GPS kaymasını kendi içinde çıkarıyor (D8), ama ne kadar çıkardığını görevlere **söylemiyor**. 18 tekne
+  koşusunda marinanın yeri (ortanca hata): yalnız haritayla 0,8-6,0 m; haritanın kendi kayması eklenince 0,3-1,3 m.
+- **Düzeltildi (27 Aralık):**
+  1. `LandmarkArray`'e `drift_east_m`, `drift_north_m`: harita GPS'ten ne kadar çıkardığını söylüyor
+     (`ctx.map_drift`). Task 1 ve marina kamera bir şey tanımadıkça (2 s) ona göre, Task 2 onunla başlıyor; yolda
+     kaçınılan nesneler de öyle. Task 2'nin START'ı öbür tekneye artık GPS'teki yeriyle gidiyor (haritadakiyle
+     gidiyordu). Sınır (6 m) bundan sonra yalnız kameranın haritaya eklediği fark için.
+  2. Yanaşma: tekne parmakların ağzına gelmeden kamera bölmeyi en az 15 karede ölçmüş olmalı (`BAY_FRAMES`; 18 gerçek
+     yanaşmada 149-316, sahte olanda 0). Yoksa geri çıkıp marinayı yeniden arıyor, üçüncüde rapor vermeden bırakıyor.
+  3. Task 1: belirsiz mavi ışığın yanında en çok 10 s bekleyip başka yere bakıyor.
+- Ölçülen: `passage_sim` (GPS 1,5 m, 45 s beklemeli, 270 koşu) temas 19 → 7, bitmeyen 6 → 0, eksik tur 21 → 0. Kayıtlar
+  açık döngü oynatılınca `shift_s1` Marine'de marinayı tanıyan kareler %0 → %96, `fleet_s12` Marine'de %58 → %81; öbür
+  sekizi aynı. İki Gazebo koşusu aşağıda.
+- **`drift_s1` (27 Aralık, Gazebo, `seed:=1`): temiz.** İki teknede temas yok, yanlış taraf yok, ikisi de gerçekten 2.
+  bölmede (`marina_report`), turlar tam. Marine'de marinanın yeri yalnız haritayla ortanca 2,7 m (en çok 3,3), haritanın
+  kaymasıyla 0,7 m; Azure'da 1,2 → 0,5 m. Marine'in Task 2 sprint'i 125,5 → 51,7 s. Kayma bu koşuda `shift_s1`'deki
+  6 m kadar büyümedi: o hal yalnız kaydın oynatılmasıyla ve testlerle denendi. En yakın geçiş 0,63 m (Azure, sarı).
+- **`drift_s2` (27 Aralık, `seed:=2`): o da temiz.** Temas 0, yanlış taraf 0, ikisi de 2. bölmede. Marinanın yeri Azure'da
+  1,6 → 0,4 m, Marine'de 0,7 → 0,6 m. Tekneler 4,4 m'ye yaklaştı (`shift_s1` 4,9, `drift_s1` 5,5): yol verme çalıştı,
+  iki GPS'e göre 5,1 m vardı, aradaki fark iki teknenin GPS hatalarının ayrı olması. Konu kapandı.
+
 **Radyo mesajları (25 Aralık, `radio_test.py`; üç gerçek radyo bir bilgisayarda, kapalı alan, 60 s).**
 
 | Yön | Normal, 294 bayt | `--long`, 398 bayt |
@@ -2160,6 +2194,32 @@ sırası satırın ortasında bitiyor, öbür teknenin parçası araya giriyor, 
   (15 dakikada ~20 000), fare her oynadığında hepsi yeniden çiziliyordu: 0,4 → 20 ms. Artık 20 cm'de bir nokta:
   30 dakikada ~1 900 nokta, 2,5 ms.
 
+### AGX Orin: Marine'in bilgisayarı (28-29 Aralık)
+Kurulum ve ölçümler `tekne-bilgisayari-kurulumu.md` §5'te. Gazebo bilgisayarda, teknenin düğümleri Orin'de (`daily-startup.md`
+§16.2; USB-C ağı, `boat:=marine`, `seed:=1`, 50 W):
+
+| | `orin_s1` / `thor_s1` (readiness) | `orin_s3` / `thor_s2` (tam 2027 koşusu) |
+|---|---|---|
+| Süre | 18,6 / 18,5 s | eve dönüş 235 / 228 s'de başladı |
+| Kapılar, ortadan | 15 ve 2 cm / 7 ve 4 cm | - |
+| Task 1 | - | 94 / 88 s, yanlış taraf 0 / 0, EXIT turu 394 / 403° |
+| Marina | - | bölme 2, eksenden en çok 0,07 / 0,11 m, iskeleye 0,29 / 0,15 m |
+| Task 2 | - | sprint 48,3 / 51,1 s, tur 389 / 389° |
+| Temas | 0 / 0 | 0 / 0 |
+| En uzun komut arası | 0,08 / 0,04 s | 0,07 / 0,05 s |
+
+`orin_s2` yanlışlıkla kapatıldı, yok. Bilgisayarda Azure, Orin'de Marine ya da iki tekne iki Jetson'da **hiç denenmedi**:
+`sim.launch.py boat_nodes:=false` tek tekne için yazıldı, birden çoğunu kabul etmiyor.
+
+**29 Aralık incelemesi (son gözden geçirmeden, 25 Aralık'tan beri değişen tekne ve GCS kodu, belgeler). Bulunan, düzeltilmedi:**
+1. **Pusula filtresi kare başına çalışıyor** (`usv_core/heading.py`, eski koddan), gecikmesi kare hızıyla büyüyor: 30 fps 0,32 s,
+   25 fps 0,38, 21 fps 0,44, 15 fps 0,63. Görevler ve harita 30 fps'e göre ayarlı (`HEADING_LAG_S` 0,35, `heading_lag_s` 0,25).
+   Marine 21 fps'te 20 °/s dönerken yönü 2,5° daha geride sanır: 10 m'deki şamandıra 0,4 m yana kayar. Simülasyon bunu göstermedi:
+   orada kamera ~28-30 fps. Çözüm hazır ve hesapla denendi: `process_variance` geçen süreye göre ölçeklenirse gecikme
+   21 fps'te 0,31 s kalıyor, dururken gürültü aynı (±0,2°). Eski filtrenin gövdesi (altın testler) değişmez, çağıran verir.
+2. **Motor kanalları iki tekne için tek** (`fc_bridge.yaml`, Azure'da ölçülen). Marine'de farklı çıkarsa tekne profiline
+   taşınacak; `motor_test.py --boat marine` söyleyecek. Kameranın antene göre yeri de tek (`perception.yaml`).
+
 ### Deneme: Azure'da Ouster OS1-32-U (26 Aralık, simülasyon, `lidar_s1`)
 Gazebo'da veri sayfasındaki değerlerle (32 ışın, ±22,5°, 1024 x 10 Hz, sudan 0,8 m); tekne onunla **sürmüyor**,
 yalnız kaydediliyor (`lidar:=azure`, `usv_sim/lidar_objects.py`, rapor `ws/tools/lidar_report.py`). İki tekneli
@@ -2175,6 +2235,31 @@ tam koşu, 349 s, hız öncekilerle aynı (gerçek zaman oranı ~0,30).
 - Ölçülmeyen: yanaşma (marina tek büyük yığın görünüyor), ıslak ve koyu yüzeyler, güneş, titreşim.
 - **Marine Task 1'de EXIT'e değdi** (129,6 s; LiDAR ondan bağımsız, Marine'de yok): çıkış turuna girerken burnu
   şamandıraya dayandı, ~3,5 s. Haritasında EXIT 3,6 m yanlış yerdeydi (GPS kayması). Sebebi yeniden oynatılmadı.
+
+### LiDAR: RoboSense Fairy 48, simülasyonda (30 Aralık, dal `lidar-deneme`)
+Ouster bozuk çıktı, Fairy 48 sipariş edildi. Denemedeki cihaz artık o (kılavuz 1.0): 48 ışın, ±15,84° (0,67° ara), 0,25° adım, 10 Hz.
+Tekne hâlâ onunla **sürmüyor**, yalnız kaydediliyor. `lidar:=azure`, isteğe bağlı `lidar_height:=0.8 lidar_tilt:=5`.
+
+**Yeri: sudan 0,80 m, 5° burun aşağı.** Işınlar gerçek ölçülerle (RoboBuoy, 37 cm Polyform) hesaplandı; tekne 2° sallanıyor, düz ve burnu
+4° kalkık. 1,5-4 m arasındaki RoboBuoy ve Polyform'un görülme payı (turların yüzdesi):
+
+| Yükseklik, eğim | Önde | Yanda | Arkada |
+|---|---|---|---|
+| 0,60 m, 3° | 100 | 100 | 98 (GPS anteni hesaba katılmadan) |
+| 0,80 m, 0° | 74 | 86 | 92 |
+| **0,80 m, 5°** | **93** | **86** | **72** |
+| 0,80 m, 8° | 98 | 86 | 52 |
+| 1,00 m, 5° | 70 | 61 | 45 |
+
+- **Uzak menzil ne yükseklikten ne eğimden etkileniyor:** ışınların arası sabit. RoboBuoy 16 m'ye kadar %100, 20 m'de ~%90; Polyform
+  12 m'ye kadar %100, 16 m'de ~%80; öbür tekne 30 m'de de %100.
+- Alçak olması yakını iyileştiriyor, ama GPS anteninin tepesi 0,68 m: 0,80 m'de en alttaki ışın antenin üstünden 0,74 m'de geçiyor. Anten
+  yükseltilirse LiDAR 0,65-0,70 m'ye inebilir. 8°'den fazla eğim teknenin arkasını köreltiyor (bölmeden geri çıkış, öbür tekne).
+- İskelenin güvertesi (0,35 m) burun 0,49 m kalana kadar görünüyor (düz takılsa 0,90 m); bina hep görünür.
+- Teknenin gerçek burun kalkması ve sallanması ölçülmedi: braket 0-10° ayarlanabilir olsun.
+- Saniyede bir, turun 30°'lik parçası boş geliyor (kılavuz 2.3): web sayfasından arkaya alınacak.
+- Gazebo'da daha koşulmadı: `fairy_s1` (5°) ve düz hâli (`lidar_tilt:=0`), `lidar_report.py ... --where ahead`.
+
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).

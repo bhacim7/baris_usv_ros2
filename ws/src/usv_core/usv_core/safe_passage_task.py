@@ -60,7 +60,13 @@ NEW_M = 1.5                   # a box this far from everything known is somethin
 FRAME_AGE_S = 0.5
 SURE_M = 1.5                  # the next landmark it could be is this much further
 FIT_M = 0.6                   # a box this near a landmark, once shifted, is on it
-SHIFT_MAX_M = 3.0
+# The most the camera may move the map, east and north, from where the map says it is now.
+# lidar_s1 (2026-12-26), before the map told its drift: 5.5 m were needed, it was held at 3,
+# and Marine's bow ran onto the EXIT, known 2.4 m off
+SHIFT_MAX_M = 6.0
+BLUE_WAIT_S = 10.0            # beside a blue light not known which: its light this long ...
+BLUE_AGAIN_S = 60.0           # ... then elsewhere, and back to it no sooner than this
+LOST_S = 2.0                  # nothing recognised this long: with the map's own drift
 MATCH_M = 2.5                 # a box this near a landmark's place now is that landmark
 SHIFT_TAU_S = 1.0
 BIAS_TAU_S = 5.0
@@ -182,6 +188,12 @@ class Placer:
     moment; that shift, common to all, moves also the ones out of view. `bias` is what one
     landmark is off by itself (it was mapped while the drift was another).
 
+    While the camera recognises nothing (at first, and after LOST_S) it is the drift the map
+    itself says (ctx.map_drift, world_map D8): a box must be within MATCH_M of where a
+    landmark is believed to be, and shift_s1's marina (2026-12-26) was 6 m off. passage_sim
+    (GPS 1.5 m, 45 s mapping at the start), without -> with it, 270 runs: touches 19 -> 7,
+    not finished 6 -> 0, a lap short 21 -> 0.
+
     A landmark that should be in view and has not been seen for GONE_S of looking is not
     there (a second copy of a buoy, mapped with another drift): left out until it is seen.
 
@@ -197,6 +209,7 @@ class Placer:
         self.consensus = consensus    # match by the offset most boxes agree on (_match)
         self.forget = forget          # leave out what should be seen and is not (GONE_S)
         self.shift = (0.0, 0.0)
+        self._sure_at = -math.inf     # when the camera last said where the map is
         self.bias = {}                # landmark id -> (east, north)
         self.missed = {}              # landmark id -> seconds looked at and not seen
         self.at = {}                  # landmark id -> (east, north) now
@@ -207,6 +220,8 @@ class Placer:
     def update(self, ctx):
         beacons = {lm['id']: lm for lm in ctx.landmarks
                    if lm['kind'] in self.kinds and lm['confirmed']}
+        if ctx.now - self._sure_at > LOST_S:
+            self.shift = ctx.map_drift
         frame = ctx.detections_time
         if ctx.map_origin is not None and frame != self._frame \
                 and ctx.now - frame <= FRAME_AGE_S:
@@ -243,8 +258,9 @@ class Placer:
                 off.append((xy[0] - at[0], xy[1] - at[1]))
             mean = (sum(o[0] for o in off) / len(off), sum(o[1] for o in off) / len(off))
             g = 1.0 - math.exp(-dt / SHIFT_TAU_S)
-            self.shift = (max(-SHIFT_MAX_M, min(SHIFT_MAX_M, self.shift[0] + g * mean[0])),
-                          max(-SHIFT_MAX_M, min(SHIFT_MAX_M, self.shift[1] + g * mean[1])))
+            self._sure_at = ctx.now
+            self.shift = tuple(d + max(-SHIFT_MAX_M, min(SHIFT_MAX_M, s + g * m - d))
+                               for d, s, m in zip(ctx.map_drift, self.shift, mean))
             g = 1.0 - math.exp(-dt / BIAS_TAU_S)
             for i, o in zip(sure, off):
                 b = self.bias.get(i, (0.0, 0.0))
@@ -562,6 +578,8 @@ class SafePassage:
         self.placer = Placer()
         self.entry_id = self.memory.get('entry_id')
         self.waited = {}                      # landmark id -> waited to see it since
+        self.beside = {}              # undecided blue lights: beside them since
+        self.not_now = {}             # ... and left alone until
         self.since = {}                       # landmark id -> (role, since when)
         self.target = None                    # the beacon being circled (x, y)
         self.look_at = None                   # the unseen point being gone to
@@ -680,7 +698,9 @@ class SafePassage:
             return RUNNING, None
         goal = self.view.way_out
         if goal is None:
-            blue = self.view.of('blue')       # lit blue, not known which: the EXIT perhaps
+            # Lit blue, not known which: the EXIT perhaps
+            blue = [b for b in self.view.of('blue')
+                    if ctx.now >= self.not_now.get(b.landmark_id, -math.inf)]
             goal = min(blue, key=lambda b: math.dist(b.xy, ctx.boat_xy)) if blue else None
         if goal is not None:
             self.ring = self._ring_for(self._at(goal), ctx)
@@ -693,7 +713,17 @@ class SafePassage:
                 self._aim_unseen(ctx, self.memory.get('entry_xy') or self._start(ctx),
                                  field=True)
         state, cmd = self._drive(ctx)
-        if state == RUNNING or goal is None or self.view.way_out is None:
+        if state == RUNNING or goal is None:
+            return RUNNING, cmd
+        if self.view.way_out is None:
+            # There, and still not known which. Without an end to it the boat stood here for
+            # the rest of the task (passage_sim, 1 of 440 runs: a buoy mapped twice)
+            since = self.beside.setdefault(goal.landmark_id, ctx.now)
+            if ctx.now - since > BLUE_WAIT_S:
+                del self.beside[goal.landmark_id]
+                self.not_now[goal.landmark_id] = ctx.now + BLUE_AGAIN_S
+                self.result['blue_left'] = self.result.get('blue_left', 0) + 1
+                self.log('task1: the blue light here does not say which it is: looking on')
             return RUNNING, cmd
         self._enter(ctx, 'exit')
         found_here(ctx, 'task1_exit', self._at(self.view.way_out))    # for the other boat

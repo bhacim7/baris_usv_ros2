@@ -3,6 +3,7 @@
 What the 3D lidar saw in a simulated run, beside the ZED, against Gazebo's truth (a trial).
 
     python3 ws/tools/lidar_report.py BAG [--boat azure] [--other marine] [--layout 2]
+                                         [--where ahead]   # or side, behind: the lidar's tilt
 
 The run: sim.launch.py ... lidar:=azure record:=BAG (usv_sim.lidar_objects). For every kind of
 object of the course and for the other boat, by distance: in how many of its turns the lidar
@@ -28,6 +29,7 @@ from usv_core.world_map import enu  # noqa: E402
 
 BINS = (0, 3, 6, 10, 15, 20, 30)
 LIDAR_AHEAD_M = -0.10                   # usv_sim.lidar_objects.MOUNT_M
+WHERE = {'ahead': (0, 45), 'side': (45, 135), 'behind': (135, 181)}     # deg off the bow
 ZED_AHEAD_M, ZED_VIEW_DEG = 0.29, 50.0
 HULL_HALF = (0.591, 0.39)
 FLOAT_M = 0.24                          # a RoboBuoy's face from its middle
@@ -92,6 +94,7 @@ def main():
     ap.add_argument('--course', default='roboboat_2027')
     ap.add_argument('--layout', default='')
     ap.add_argument('--level', default='')
+    ap.add_argument('--where', default='', choices=['', *WHERE])
     args = ap.parse_args()
     course = report.load_course(args.course, args.layout, args.level)
     path = report.bag_file(args.bag)
@@ -107,6 +110,7 @@ def main():
         things.append((NAMES.get(spec['shape'], spec['shape']) + size, (x, y), radius))
 
     tallies, turns, loose = {}, 0, []
+    least, most = WHERE.get(args.where, (0, 181))
 
     def look(kind, far, sensor):
         k = bisect.bisect_right(BINS, far) - 1
@@ -137,7 +141,9 @@ def main():
             used = set()
             for kind, xy, edge in there(turn['t']):
                 far = edge(eye)
-                if not 0.3 < far < BINS[-1]:
+                off = math.degrees(math.atan2(xy[1] - eye[1], xy[0] - eye[0]) - yaw)
+                if not 0.3 < far < BINS[-1] \
+                        or not least <= abs((off + 180.0) % 360.0 - 180.0) < most:
                     continue
                 tally = look(kind, far, 'lidar')
                 tally.looks += 1
@@ -178,9 +184,10 @@ def main():
                     tally.errors.append(sign * off)
     if not turns:
         sys.exit('no /lidar/objects in the bag: was it run with lidar:=' + args.boat + '?')
-    print(f'{turns} turns of the lidar ({turns / 10.0:.0f} s); '
-          f'{statistics.mean(loose):.1f} heaps a turn that are none of these (marina, moored '
-          'vessels, shore, a buoy in two pieces)')
+    print(f'{turns} turns of the lidar ({turns / 10.0:.0f} s)' + (
+        f', only what was {args.where} of it (the ZED: all it saw)' if args.where else
+        f'; {statistics.mean(loose):.1f} heaps a turn that are none of these (marina, moored '
+        'vessels, shore, a buoy in two pieces)'))
     print(f'{"":18}{"distance":>9}   | lidar: seen points  off by (m)   | ZED: seen   off by (m)')
     for kind, k in sorted(tallies):
         both = tallies[kind, k]

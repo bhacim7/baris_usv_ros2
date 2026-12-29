@@ -47,9 +47,10 @@ SAME_S = 0.5                  # boxes this close in time share their error (one 
 
 class FieldPlaces:
 
-    def __init__(self):
+    def __init__(self, drift=(0.0, 0.0)):
         self.ids = []                 # landmark ids with a state of their own
-        self.x = np.zeros((1, 2))     # row 0: the common shift; then each own place
+        # Row 0: the common shift, at first the map's own drift; then each own place
+        self.x = np.array([drift], float)
         self.p = np.array([[DRIFT0_M ** 2]])
         self.frame = None
         self.headings = []            # (time, heading), the last RATE_OVER_S
@@ -102,6 +103,8 @@ class FieldPlaces:
 
         Returns the number of boxes used.
         """
+        if not self.ids:              # none seen yet: the map's own drift (world_map D8)
+            self.x[0] = ctx.map_drift
         frame = ctx.detections_time
         if ctx.map_origin is None or ctx.boat_xy is None or frame == self.frame:
             return 0

@@ -77,9 +77,11 @@ What the ZED would film, as an mp4 (looks only: the boats do not use the image)
     buoy_base:=mixed           colour under the RoboBuoys: turquoise (RobotX 2026), purple,
                                blue, pink, yellow, or mixed
 
-A 3D lidar on a boat (a trial, 2026-12-26: an Ouster OS1-32-U; the boat does not steer by it)
+A 3D lidar on a boat (a trial: a RoboSense Fairy 48; the boat does not steer by it)
     lidar:=azure               with record:=, then ws/tools/lidar_report.py; rviz:=true shows
                                its points on the boat's map
+    lidar_height:=0.8          above the water (m), and lidar_tilt:=5 nose down (deg): why
+                               these, usv_sim/lidar_objects.py
 
 What starts, in this order:
   1. make_course_world.py builds the world from the course file into /tmp, so the world
@@ -127,6 +129,7 @@ from launch_ros.actions import Node
 from usv_core import recording
 from usv_nodes import boat_nodes
 from usv_sim import course as course_mod
+from usv_sim import lidar_objects
 from usv_sim import sky as sky_mod
 from usv_sim import sun as sun_mod
 import yaml
@@ -319,13 +322,17 @@ def setup(context):
         raise RuntimeError(f'lidar:={",".join(lidars)}: not all of them are in this run '
                            f'({",".join(names)})')
 
+    lidar_height, lidar_tilt = (float(LaunchConfiguration(a).perform(context))
+                                for a in ('lidar_height', 'lidar_tilt'))
+
     make_world = ExecuteProcess(
         cmd=['python3', os.path.join(share, 'scripts', 'make_course_world.py'),
              course_file, world_file, ','.join(names)]
         + (['--video-fps', f'{video_fps:g}'] if video else [])
         + (['--sun', sun] if sun else [])
         + (['--sky', sky] if sky else [])
-        + (['--lidar', ','.join(lidars)] if lidars else [])
+        + (['--lidar', ','.join(lidars),
+            '--lidar-mount', f'{lidar_height},{lidar_tilt}'] if lidars else [])
         + ['--buoy-base', LaunchConfiguration('buoy_base').perform(context)],
         output='screen')
 
@@ -403,7 +410,9 @@ def setup(context):
                      arguments=[f'{points}@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked'],
                      remappings=[(points, f'/{name}/sim/lidar/points')]),
                 Node(package='usv_sim', executable='lidar_trial', namespace=name,
-                     output='screen', parameters=[SIM_TIME])]
+                     output='screen',
+                     parameters=[{'height_m': lidar_height, 'tilt_deg': lidar_tilt},
+                                 SIM_TIME])]
         if link:
             ours.append(boat_nodes.telemetry_node(
                 profile, list(profiles.values()), f'/tmp/usv_rfd_{name}',
@@ -529,6 +538,10 @@ def generate_launch_description():
         DeclareLaunchArgument('lidar', default_value='',
                               description='boats that carry a 3D lidar (a trial, recorded '
                               'only), e.g. azure'),
+        DeclareLaunchArgument('lidar_height', default_value=str(lidar_objects.MOUNT_M[2]),
+                              description='the lidar above the water (m)'),
+        DeclareLaunchArgument('lidar_tilt', default_value=str(lidar_objects.TILT_DEG),
+                              description='the lidar nose down (deg)'),
         DeclareLaunchArgument('video_fps', default_value='30',
                               description='frames per second of video:=true'),
         DeclareLaunchArgument('buoy_base', default_value='turquoise',

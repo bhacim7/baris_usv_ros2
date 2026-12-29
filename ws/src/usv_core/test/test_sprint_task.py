@@ -276,6 +276,19 @@ def test_the_field_off_on_the_map_it_goes_round_the_real_target(seed):
     assert task.result['shift_m'] > 2.0
 
 
+def test_far_off_on_the_map_and_the_map_says_so():
+    """shift_s1: 6 m off. The place told the other boat is the GPS's, not this boat's map's."""
+    class Told(OffMap):
+        OFF_M = (3.2, -5.5)
+
+        def look(self):
+            super().look()
+            self.ctx.map_drift = (-3.2, 5.5)
+    w = Told(AFTER_MARINA, SprintTask(CFG, SprintConfig(hint=hint_for(AFTER_MARINA, START))))
+    check(w.run(), w)
+    assert math.dist(w.ctx.memory['found']['task2'], START) < 1.0
+
+
 def test_no_sprint_while_a_new_way_is_still_searched_for():
     """badge_s5: on the old way at speed while the new one took seconds, it touched the yellow."""
     task = SprintTask(CFG, SprintConfig(hint=hint_for(AFTER_MARINA, START)))

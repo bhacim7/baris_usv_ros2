@@ -1,10 +1,13 @@
-# The boat's image: Jetson AGX Thor, JetPack 7.1 (L4T 38.4), arm64. Built on the Thor with
-# compose.boat.yaml. No Gazebo, no VRX: those are in the simulation's docker/Dockerfile.
+# The boat's image, arm64: Azure's Jetson AGX Thor (JetPack 7.1, L4T 38.4) and Marine's Jetson
+# AGX Orin (JetPack 7.2, L4T 39.2). Built on the boat's computer with compose.boat.yaml.
+# No Gazebo, no VRX: those are in the simulation's docker/Dockerfile.
 #
-# Stereolabs' image: Ubuntu 24.04, NVIDIA's JetPack 7.1 packages (CUDA 13.0, TensorRT), the
-# ZED SDK and its Python API. Its L4T must be the Thor's: `cat /etc/nv_tegra_release` says
-# "R38 ... REVISION: 4.x" for r38.4.
-FROM stereolabs/zed:5.6.1-py-devel-l4t-r38.4
+# Stereolabs' image: Ubuntu 24.04, NVIDIA's JetPack packages (CUDA, TensorRT), the ZED SDK
+# and its Python API. Its L4T must be the computer's: `cat /etc/nv_tegra_release` says
+# "R38 ... REVISION: 4.x" for r38.4 (the default) and "R39 ... REVISION: 2.x" for r39.2, which
+# docker/boat-orin.env asks for. Not the "-trt11" ones: both boats run TensorRT 10.
+ARG L4T=r38.4
+FROM stereolabs/zed:5.6.1-py-devel-l4t-${L4T}
 
 # ROS 2 package repository
 RUN curl -fsSL -o /tmp/ros2-apt-source.deb \

@@ -4,7 +4,7 @@ Kodda ya da simülasyonda varsaydığımız, ama gerçeğini Barış'ın vermesi
 gereken her şey burada. Barış "benden beklenen ne var?" diye sorunca Claude bu listeyi özetler.
 Bir madde bitince silinir (geçmişi git'te); Claude her adımda yeni maddeleri ekler.
 
-Son güncelleme: 25 Aralık 2026. (31 Ekim'den kalan `open-items.md` kaldırıldı; hâlâ geçerli maddeleri
+Son güncelleme: 30 Aralık 2026. (31 Ekim'den kalan `open-items.md` kaldırıldı; hâlâ geçerli maddeleri
 buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
@@ -23,9 +23,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       Full Parameter List → `RC2_DZ` → 30 → Write Params; bağlantıyı kesip yeniden bağlan, hâlâ 30 mu bak.
       (Kumandanın dümen çubuğunda "oynadı" sayılacak en küçük hareket. 0 iken sinyalin titremesi bile dümeni
       Thor'dan alabilir; motor çubukları `RC1_DZ`, `RC3_DZ` zaten 30.)
-- [ ] **AGX Orin:** `tekne-bilgisayari-kurulumu.md` §5.1'deki komutların çıktısı (en önemlisi
-      `cat /etc/nv_tegra_release`). Hocaya sor: hangi JetPack, sistem dahili diskte mi NVMe'de mi, hangi
-      adresten bağlanıyor, silinmemesi gereken bir şey var mı?
+- [ ] **AGX Orin (29 Aralık: imaj, testler, YOLO, iki ZED, Gazebo koşusu tamam; `tekne-bilgisayari-kurulumu.md` §5):**
+      sırada Orange Cube ve radyo (6 numara), sonra motorlar, statik IP. Marine'in Cube'unda da `RC2_DZ`'ye bak. Hocaya haber ver: güç modu 50 W oldu (eskisi `sudo nvpmodel -m 2`).
 
 ## 2. Readiness videosundan önce çözülecekler
 
@@ -83,8 +82,9 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       simülasyonda 0,25 m varsayıldı. GPS anteninin yüksekliğini de aynı anda ölç (modelde 0,68 m).
 - [ ] Gövde merkezleri arası: çizim 0,52 m, STL 0,60 m; modelde 0,52. ZED ve GPS anteni teknenin orta
       çizgisinde mi? (Öyle kabul edildi.)
-- [ ] **Adım 8:** Marine'de iki ZED2i aynı AGX Orin'de: FPS ve GPU yükü. Kaldırmazsa taret kamerasında
-      derinliksiz ya da Logitech Brio.
+- [ ] **Üç ZED'in yeri (Barış, 29 Aralık):** 33281053 polarize değil, her durumda Marine'in **taretinde** (pusulası `GOOD`).
+      38590495 (`GOOD`) ve kalibre edilecek 39364399 iki teknenin gövdesinde; hangisi hangi teknede daha belli değil.
+      Karar verince gövde ölçüleri (antene göre yer, sudan yükseklik) o tekneye göre alınır.
 - [ ] **Adım 7, taret (Marine): hâlâ çizimde, yazılımını takımdan bir arkadaş yazıyor (Barış, 26 Aralık).** Önce
       Raspberry Pi'de ateşletilecek, çalışınca AGX Orin'e alınacak. Ona iletilecek: donanım komutları ayrı bir
       dosyada dursun (Orin'de yalnız o değişir); dışarıya dört iş: başa dön, şu açıya dön, N saniye su, bir top.
@@ -94,19 +94,29 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
   - taret kamerası namluyla **birlikte** dönsün, aralarındaki uzaklık ölçülsün;
   - program kapanınca kalan toplar düşmesin (2026'da `cleanup()` servoları 0'a çekiyordu).
   Çalışınca: kod, motor ve sürücü modelleri, bağlantı şeması. ROS tarafı ve Orin'e taşıma o zaman.
-- [ ] **3D LiDAR (Azure), aday: ikinci el Ouster OS1-32-U, Rev D (26 Aralık'ta incelendi; sisteme eklenmedi).**
-      Kontrol: `RUNNING`, yazılım sürümü, 32 satır dolu, şeritle uzaklık, fiş oynatınca kopma, 30 dakika. Son
-      yazılımı 2.5.3 (**3.x yüklenmez**); Jazzy sürücüsü `ros-jazzy-ouster-ros` 2.4 ve üstünü ister. Alınırsa gerekecek:
-      24 V (22–26 V) regülatör, gigabit ağ anahtarı (Thor'da tek ethernet), arayüz kutusu için su geçirmez yer,
-      alüminyum taban, sudan ~0,8 m yükseklik.
+- [ ] **3D LiDAR (Azure): RoboSense Fairy 48 sipariş edildi (Barış, 30 Aralık), yaklaşık 6 Ocak'ta gelecek.** O zamana kadar her
+      şey LiDAR'sız. Simülasyon denemesi `lidar-deneme` dalında (30 Aralık'ta Fairy'nin değerlerine çevrildi).
+  - **Satıcıya sor:** kılavuzda kablo (1,5 m, 11 uçlu), adaptör (12 V 3,34 A) ve bağlantı kutusu "isteğe bağlı". **Kablo şart**, kutu değil:
+    kablo güç (DC 5,5/2,1 mm), RJ45 ve GPS uçlarına kendisi ayrılıyor.
+  - 9-32 V, <10 W, 12 V'ta açılışta en az 2 A: teknenin 4S bataryasından regülatörsüz, sigortayla. Gövdesi eksiye bağlı.
+  - Ağ: kendisi 192.168.1.200, veriyi 192.168.1.102'ye yollar (port 6699, 7788); tarayıcıdan `http://192.168.1.200` ile değişir. 100 Mbit,
+    <19 Mbit/s. Thor'da tek ethernet var: ağ anahtarı gerekir.
+  - Sürücü: apt'teki `ros-jazzy-rslidar-sdk` 1.5.16 Fairy'yi **tanımıyor** (1.5.19'da geldi): kaynaktan 1.5.20 kurulacak (Claude hazırlar).
+    Gelince bak: kılavuz model baytına 0x02 = 48 ışın diyor, sürücü 0x02'yi 96 sayıyor.
+  - **Yeri (hesaplandı, `roboboat-2027.md` "LiDAR"): sudan 0,80 m, 5° burun aşağı**, braket 0-10° ayarlı. Üç M4 vida, alüminyum taban; RJ45 ve güç uçları su geçirmez kutuda.
 - [ ] Hidrofon (Task 2 ileri seviyeler, pinger): alınacak mı? (Şimdilik yokmuş gibi.)
 - [ ] İsteğe bağlı: eski sistemin bir koşusundan telemetri CSV'si (uzun düz gidişli). Simülasyonun ileri
       direnci 14 Ekim videosundan ayarlandı (1680 PWM'de 1,28 m/s); doğrulanır.
 
 ## 5. Veri seti ve etiketleme
 
-Veri işi durdu (Aralık); devamı suda çekilecek görüntüyle. Teknenin filmi yeter:
-`svo_export.py --every 1.0`.
+Kopyaları ayıklanmış veri setiyle eğitim sürüyor (28 Aralık; 19.358 eğitim, 1.758 doğrulama karesi). Devamı suda
+çekilecek görüntüyle; teknenin filmi yeter: `svo_export.py --every 1.0`.
+
+- [ ] **Eğitim bitince** `results.csv` ve `best.pt` Claude'a: sınıf sınıf bakılacak. `window_red` (7 kutu) ve `plus`
+      (37 kutu) doğrulamada az, puanları güvenilmez.
+- [ ] **Hiç gerçek fotoğrafı olmayanlar:** beyaz Polyform, beyaz levhada siyah daire ve kare. Çok az olanlar: yeşil ve
+      mavi yanan pencere.
 
 - [ ] **Sınıf adları `ws/src/usv_core/usv_core/classes.py`'dekiyle aynı olmalı** (alfabetik). Yeni model
       gelince `perception.yaml`'daki `class_names` da değişir. Başka ad kullanırsan haber ver.
@@ -124,6 +134,10 @@ Veri işi durdu (Aralık); devamı suda çekilecek görüntüyle. Teknenin filmi
 
 ## 6. Kararını beklediklerim
 
+- [ ] **Pusula filtresi kare hızından bağımsız olsun mu?** (Bulundu 29 Aralık: Marine 21 fps'te giderken pusula 0,12 s daha
+      geride kalır.) Önerim evet; küçük değişiklik, `roboboat-2027.md` "AGX Orin" madde 1.
+- [ ] **E-posta adresin herkese açık depoda** (6 dosyada: `package.xml`, `setup.py`, `model.config`): GitHub'ın gizli
+      adresiyle değiştirilsin mi? Eski commit'lerde kalır.
 - [ ] GCS sağ tık "For USV 2..." ne için kullanılacak?
 - [ ] Rozette öbür tekneye giden görev bu teknenin planından da çıksın mı? (Koşu kısalır; el kitabı
       çıkınca. Kodda küçük bir değişiklik: Barış, 15 Aralık.)

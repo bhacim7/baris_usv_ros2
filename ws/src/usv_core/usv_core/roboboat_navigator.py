@@ -46,6 +46,7 @@ PEER_MAX_MPS = 5.0            # a jump faster than this is not the boat moving
 class Perception:
     landmarks: list = field(default_factory=list)     # /usv/map
     origin: tuple = None                              # /usv/map origin (lat, lon)
+    drift: tuple = (0.0, 0.0)                         # /usv/map: the GPS off the map
     detections: list = field(default_factory=list)    # latest /usv/detections frame
     detections_time: float = 0.0
 
@@ -198,6 +199,7 @@ class RoboBoatNavigator(NavigatorBase):
                          detections=perception.detections,
                          detections_time=perception.detections_time,
                          boat_xy=boat_xy, map_origin=perception.origin,
+                         map_drift=perception.drift,
                          course=self.course, peers=self._peers(now, perception.origin),
                          boat_number=self.boat_number)
         command = self.run.step(ctx, self.mission_active)

@@ -250,6 +250,7 @@ class NavigatorNode(Node):
             (msg.origin_latitude, msg.origin_longitude),
             [landmark_to_dict(lm) for lm in msg.landmarks])
         self.perception.origin = self.map_frame.origin
+        self.perception.drift = (msg.drift_east_m, msg.drift_north_m)
         if self.map_frame.restarts > before:
             self.get_logger().warn('The mapper has restarted: its new map is put into the '
                                    'old frame (home and the places found stay)')

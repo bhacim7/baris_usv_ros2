@@ -4,12 +4,14 @@ lidar_trial: what a 3D lidar on the boat would see (sim only, lidar:=azure; 2026
 Nothing on the boat reads it: the run is the same with and without (usv_sim.lidar_objects).
 
   in   sim/lidar/points  sensor_msgs/PointCloud2  Gazebo's lidar, every turn
-       sim/imu           sensor_msgs/Imu          roll and pitch (the OS1 has an IMU of its own)
+       sim/imu           sensor_msgs/Imu          roll and pitch (the Fairy has an IMU too)
        fix, heading, map                          to draw it on the boat's own map in RViz
   out  lidar/objects     std_msgs/String          JSON: t (the turn's time, s), n (points
                                                   above the water), objects (lidar_objects)
        lidar/cloud       sensor_msgs/PointCloud2  the points above the water, frame usv_map,
                                                   only while somebody (RViz) listens
+
+  height_m, tilt_deg (parameters)  how it is mounted: as make_course_world.py put it
 """
 
 import json
@@ -41,6 +43,10 @@ class LidarTrial(Node):
 
     def __init__(self):
         super().__init__('lidar_trial')
+        p = self.declare_parameter
+        self.mount = (*lidar_objects.MOUNT_M[:2],
+                      float(p('height_m', lidar_objects.MOUNT_M[2]).value))
+        self.mount_tilt = float(p('tilt_deg', lidar_objects.TILT_DEG).value)
         self.tilt = (0.0, 0.0)
         self.fix = self.heading = self.origin = None
         self.turns = 0
@@ -51,7 +57,8 @@ class LidarTrial(Node):
         self.create_subscription(LandmarkArray, 'map', self.on_map, 10)
         self.objects_pub = self.create_publisher(String, 'lidar/objects', 10)
         self.cloud_pub = self.create_publisher(PointCloud2, 'lidar/cloud', 5)
-        self.get_logger().info('waiting for the lidar')
+        self.get_logger().info(f'waiting for the lidar: {self.mount[2]:.2f} m above the water, '
+                               f'{self.mount_tilt:.0f} deg nose down')
 
     def on_imu(self, msg):
         q = msg.orientation
@@ -67,8 +74,8 @@ class LidarTrial(Node):
         self.origin = (msg.origin_latitude, msg.origin_longitude)
 
     def on_points(self, msg):
-        points = lidar_objects.level(xyz(msg), *self.tilt)
-        found = lidar_objects.objects(points)
+        points = lidar_objects.level(xyz(msg), *self.tilt, self.mount, self.mount_tilt)
+        found = lidar_objects.objects(points, self.mount)
         above = points[points[:, 2] > lidar_objects.ABOVE_WATER_M]
         t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         self.objects_pub.publish(String(data=json.dumps(

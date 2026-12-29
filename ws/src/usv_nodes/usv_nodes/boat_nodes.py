@@ -77,6 +77,7 @@ def heading_node(profile, clock):
 
 def perception_node(profile, overrides):
     """Return the ZED and YOLO; only on the boat (the simulation has fake_perception)."""
+    overrides = {'turret_serial': profile.turret_serial(), **overrides}
     return Node(package='usv_nodes', executable='perception', namespace=profile.name,
                 output='screen',
                 parameters=[os.path.join(config_dir(), 'perception.yaml'), overrides],

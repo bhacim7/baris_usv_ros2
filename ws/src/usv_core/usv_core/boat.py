@@ -18,6 +18,7 @@ class Camera:
     model: str
     mount: str = 'hull'           # hull: fixed, looks ahead; turret: turns with the turret
     depth: bool = True
+    serial: int = 0               # the camera's S/N; 0 = not said
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,10 @@ class BoatProfile:
                 'balls': self.balls > 0,
                 'lidar': self.lidar,
                 'turret_camera': any(c.mount == 'turret' for c in self.cameras)}[capability]
+
+    def turret_serial(self):
+        """Return the turret camera's S/N, never to be opened as the hull's; 0 = none."""
+        return next((c.serial for c in self.cameras if c.mount == 'turret'), 0)
 
     def capabilities(self):
         return tuple(c for c in CAPABILITIES if self.can(c))

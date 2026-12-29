@@ -142,7 +142,7 @@ common frame for two boats.
 | `/usv/mission/waypoints` | `usv_interfaces/WaypointArray` *latched* | `navigator` | telemetry_bridge |
 | `/usv/plan` | `nav_msgs/Path` | `navigator` | RViz, recorder |
 | `/usv/detections` | `usv_interfaces/DetectionArray` (every camera frame) | `perception` / `fake_perception` (RoboBoat courses) | mapper |
-| `/usv/map` | `usv_interfaces/LandmarkArray` (2 Hz) | `mapper` | navigator (R2-R3), telemetry_bridge, recorder |
+| `/usv/map` | `usv_interfaces/LandmarkArray` (2 Hz), with how far the GPS is off the map now (`drift_*`) | `mapper` | navigator (R2-R3), telemetry_bridge, recorder |
 | `/usv/map/markers` | `visualization_msgs/MarkerArray`, frame `usv_map` | `mapper` | RViz |
 | `/usv/task_request` | `usv_interfaces/TaskRequest` (2027) | `telemetry_bridge` (a task from the GCS / RoboCommand) | navigator |
 | `/usv/task_report` | `usv_interfaces/TaskReport` (2027) | navigator | telemetry_bridge (to the GCS, on to RoboCommand) |
@@ -453,11 +453,13 @@ adaptation comes first, in simulation; the boat phases follow and then run along
 | 7 | Boat image (arm64, Thor), `fc_bridge`, `perception`, the launch for the boat, recording, the radios; then the same on the Orin | Sensors flowing on land and at the pier; GCS connects unchanged |
 | 8 | Sea trials, then alongside the simulation | The ROS 2 version completes RoboBoat tasks on the water |
 
-Phase 7 progress (2026-12-25): the AGX Thor is set up; ZED + YOLO at 28-30 fps, the Orange Cube, the
+Phase 7 progress (2026-12-29): the AGX Thor is set up; ZED + YOLO at 28-30 fps, the Orange Cube, the
 relay and the four motors one by one, the whole boat with one command and its recording work on
 land; the three radios are one multipoint network, tried with our own messages indoors (every
-byte arrives; what the GCS misread is fixed, section 13). Next: the radio on the Thor, GPS / compass /
-map outdoors, the steering servos, the kill switch rule, then the water. The AGX Orin (Marine) has not been touched.
+byte arrives; what the GCS misread is fixed, section 13), and the Thor runs with it. The AGX Orin (Marine,
+L4T 39.2.2, 50 W) has the same image: tests, YOLO, two ZEDs at once (the hull camera at 21 fps) and the
+navigator driving the simulated boat over the network work. Next: the Orange Cube, the radio and the motors
+on the Orin, GPS / compass / map outdoors, the steering servos, the kill switch rule, then the water.
 
 Phase 6, RoboBoat 2027 (2026-11-06 to 2026-12-21): the 2027 Primer changed the tasks and
 brought two boats; the work followed `roboboat-2027.md` section 8 (steps 1-13). Done in
@@ -470,7 +472,7 @@ and giving way), Mission Badges as we read Task 5 Advanced / Disruptive (speed a
 All nodes run on Gazebo's clock (`use_sim_time`). Last full two-boat run `thorough_s6`
 (2026-12-23): no contact; the bow stops as near as 0.09 m to the marina's deck (touching it is fine: Baris).
 Not done: the turret
-(step 7), two ZEDs on the Orin (step 8), water / ball levels, the pinger, the 2027 handbook's
+(step 7), water / ball levels, the pinger, the 2027 handbook's
 answers.
 
 Phase 6 progress (2026-11-01): R1.1-R1.6 done, R1.7 D1 + D2 done (measurement-chain target met), D4 + D5 + D6 done, R1 closed; R2.1 (navigator base split, RoboBoat run skeleton, profile switch) done; R2.2 (course model on the map: Task 1 gates and gate frame, channel and debris, Task 3, marina slips, Task 6 zones; `ws/tools/course_report.py`) done: on `survey1_d6` with the GPS true, gates and channel within 0.11-0.14 m, frame 0.8 deg, hints 0.24-0.61 m; on the boat's own map (GPS drift) gates 0.8-1.5 m, frame 4.6 deg, hints 0.9-4.0 m. The best slip is given only once the whole marina is seen. Next for R2.4: take the frame's direction from the compass while passing straight through the Task 1 gates, free of the GPS; R2.3 (`roboboat_drive`: one Pure Pursuit path follower with the TEKNOFEST tuning, moves DriveTo with A* on the map's landmarks, PassGate and Circle refined from the camera frame, Search) written; `guidance` / `costmap` split into the shared grid and `teknofest_guidance` / `teknofest_costmap`; R2.4 (`roboboat_tasks`: Task 1 entry through both gates with the frame's direction from the compass, return to the gates with A*, exit the other way; `ws/tools/roboboat_report.py`: gate crossings, contacts and steering from the ground truth) done in Gazebo: entry and exit clean, no contact (t1_run1/2), but weaving on straight legs (~10 s period, +/-30-40 deg) with the TEKNOFEST Pure Pursuit look-ahead (~1.3 m): RoboBoat gets its own `roboboat.drive.lookahead_m`: 1.3 / 2.5 / 4.0 m measured on Task 1 (run 54.6 / 46.0 / 43.5 s), 4.0 chosen, 2.0 m on A*-bent paths (4.0 cut a buoy wall's corner). **R2 done** (2026-11-01): Task 1 entry and exit clean with no contact on three seeds (runs 43.5 / 45.5 / 46.5 s). Next: R3, Task 2; D3 deferred (fix age now 0.14 m; the real GPS rate is in the unseen `.param`). 13 RoboBoat classes; one course reader for

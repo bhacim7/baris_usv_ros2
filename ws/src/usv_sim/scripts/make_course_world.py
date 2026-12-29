@@ -31,11 +31,12 @@ others SPACING_M to its right, one after the other.
 Usage (inside the container):
     python3 /ws/src/usv_sim/scripts/make_course_world.py COURSE.yaml OUTPUT.sdf [BOATS]
         [--video-fps 30] [--sun morning] [--sky cloudy]
-        [--buoy-base mixed] [--lidar azure]
+        [--buoy-base mixed] [--lidar azure] [--lidar-mount 0.8,5]
 BOATS: comma separated names, default azure.
 --video-fps: a real camera at the ZED's left lens on every boat (topic /usv_<boat>/zed/image),
     for sim.launch.py video:=true. Mount and size from config/fake_perception.yaml.
---lidar: these boats carry an Ouster OS1-32-U (a trial: usv_sim/lidar_objects.py).
+--lidar: these boats carry a RoboSense Fairy 48 (a trial: usv_sim/lidar_objects.py);
+    --lidar-mount: its height above the water (m) and how far its nose is down (deg).
 --buoy-base: the colour of the foam under the RoboBuoys; mixed = one after the other.
 --sun, --sky: the light (usv_sim/sun.py) and the weather (usv_sim/sky.py); one alone goes
     with noon / clear. The water and sky models are written to WATER_DIR, which must be on
@@ -359,12 +360,13 @@ def add_camera(model, fps, k=0):
     sub(camera, 'visibility_mask', str(0xFFFFFFFF & ~(own | selectable)))
 
 
-def add_lidar(model):
-    """Put the OS1-32-U on the boat (usv_sim.lidar_objects), topic /usv_<boat>/lidar/points."""
+def add_lidar(model, height, tilt_deg):
+    """Put the Fairy 48 on the boat (usv_sim.lidar_objects), topic /usv_<boat>/lidar/points."""
     lo = lidar_objects
     link = next(li for li in model.findall('link') if li.get('name') == 'base_link')
     sensor = sub(link, 'sensor', name='lidar', type='gpu_lidar')
-    sub(sensor, 'pose', ' '.join(f'{v}' for v in lo.MOUNT_M) + ' 0 0 0')
+    x, y, _ = lo.MOUNT_M
+    sub(sensor, 'pose', f'{x} {y} {height} 0 {math.radians(tilt_deg):.6f} 0')
     sub(sensor, 'always_on', '1')
     sub(sensor, 'update_rate', f'{lo.RATE_HZ}')
     sub(sensor, 'topic', f"/{model.get('name')}/lidar")
@@ -467,6 +469,8 @@ def main():
     ap.add_argument('boats', nargs='?', default='azure')
     ap.add_argument('--video-fps', type=float, default=0.0)
     ap.add_argument('--lidar', default='', help='boats with a 3D lidar, e.g. azure')
+    ap.add_argument('--lidar-mount', default=f'{lidar_objects.MOUNT_M[2]},'
+                    f'{lidar_objects.TILT_DEG}', help='height (m), nose down (deg)')
     ap.add_argument('--buoy-base', choices=[*BASES, 'mixed'], default='turquoise')
     ap.add_argument('--sun', choices=sorted(sun_mod.LOOKS), default=None)
     ap.add_argument('--sky', choices=sorted(sky_mod.SKIES), default=None)
@@ -496,7 +500,7 @@ def main():
         if args.video_fps:
             add_camera(model, args.video_fps, k)
         if boat in args.lidar.split(','):
-            add_lidar(model)
+            add_lidar(model, *(float(v) for v in args.lidar_mount.split(',')))
         world.append(model)
 
     # GUI camera 12 m behind the boat, 6 m up, looking down the course

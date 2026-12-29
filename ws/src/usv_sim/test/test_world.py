@@ -10,6 +10,8 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 
+import pytest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location(
     'make_course_world', os.path.join(HERE, '..', 'scripts', 'make_course_world.py'))
@@ -75,4 +77,6 @@ def test_the_lidar_only_when_asked_for(tmp_path):
     assert len(lidars['usv_azure']) == 1 and not lidars['usv_marine']
     sensor = lidars['usv_azure'][0]
     assert sensor.findtext('topic') == '/usv_azure/lidar'
-    assert sensor.findtext('lidar/scan/vertical/samples') == '32'
+    assert sensor.findtext('lidar/scan/vertical/samples') == '48'
+    x, _, z, _, pitch, _ = (float(v) for v in sensor.findtext('pose').split())
+    assert (x, z) == (-0.1, 0.8) and pitch == pytest.approx(math.radians(5.0), abs=1e-4)

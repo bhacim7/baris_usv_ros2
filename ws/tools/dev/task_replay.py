@@ -72,6 +72,7 @@ def frames(bag, boat):
         elif topic == '/usv/map':
             origin, ctx.landmarks = bag_read.landmarks(data)
             ctx.map_origin = origin
+            ctx.map_drift = bag_read.map_drift(data)
         elif topic == '/usv/peers':
             c = bag_read._Cdr(data)
             c.header()

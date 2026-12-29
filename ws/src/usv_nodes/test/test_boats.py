@@ -29,6 +29,7 @@ def test_marine_delivers_and_azure_does_not():
     assert azure.capabilities() == ()
     assert marine.capabilities() == ('water', 'balls', 'turret_camera')
     assert marine.balls == 3
+    assert marine.turret_serial() == 33281053 and azure.turret_serial() == 0
     assert azure.computer == 'jetson_agx_thor' and marine.computer == 'jetson_agx_orin'
 
 

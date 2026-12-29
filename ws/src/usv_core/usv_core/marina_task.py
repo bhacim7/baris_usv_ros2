@@ -19,7 +19,10 @@ Task 3, Navigate the Marina, Core (RoboBoat 2027, step 10): dock in the free bay
             minus the boat's fix, both from the same GPS, so the drift cancels; between
             boxes the boat's own motion carries it on. Only the bay's direction comes from
             the map. A hull more than off_line_m off the line going in backs out and tries
-            again (at most tries times)
+            again (at most tries times). Before the fingers the camera must have measured
+            the bay in BAY_FRAMES frames, else there is no bay here: back, and look for the
+            marina again. shift_s1 (2026-12-26): the map had it 6 m off, no box matched, and
+            Marine docked in open water and reported it (18 true dockings: 149-316 frames)
   hold      hold_s still in the bay (decided 2026-12-02: 5 s), the docking reported
   out       astern, straight out, until clear of the fingers
   clear     on along the bay's line to CLEAR_M off the dock; done. A boat that waits next
@@ -79,6 +82,7 @@ SCAN_DEG = 45.0               # turning this far either way of it
 SCAN_SHARE = 0.35             # of the spot-turn PWM: slow enough for the map (20 deg/s)
 SCAN_S = 30.0
 BAY_MATCH_M = 1.0             # a box this near the bay's back (as now known) is of that bay
+BAY_FRAMES = 15               # the bay measured in this many frames since align, or it is not here
 BAY_ALPHA = 0.3               # a new measurement of the bay's back counts this much
 FREE_CLASSES = ('just_green', 'indicator_green')   # YOLO may call it either
 RECHOOSE_M = 2.6              # a green indicator this near (a bay's pitch and more) is ours
@@ -133,6 +137,7 @@ class MarinaTask:
         self.placer = Placer(MARINA_KINDS, consensus=True, forget=False,
                              colored=('indicator', 'just'))
         self.back = None              # the chosen bay's back as measured (map place)
+        self.measured = 0             # frames that measured it since align
         self.scan = None              # (since when, which way)
         self._frame_at = None
         self.cover = Coverage()
@@ -318,6 +323,8 @@ class MarinaTask:
         if phase in ('find', 'approach'):
             self.side.goal = None
             self.side.start(ctx)
+        if phase == 'align':
+            self.measured = 0
         if phase == 'hold':
             self.held_from = ctx.now
         if phase == 'dock':
@@ -428,6 +435,13 @@ class MarinaTask:
         self._measure(ctx)
         here = self._centre(ctx)
         off, out = self._bay_local(ctx, here)
+        if out < marina_model.FINGER_M + 0.5 and self.measured < BAY_FRAMES:
+            self.tries += 1
+            self.result['not_there'] = self.result.get('not_there', 0) + 1
+            self.log(f'marina: the camera does not see bay {self.bay} here, '
+                     'looking for the marina again')
+            self._enter(ctx, 'out' if self.tries >= self.task.tries else 'retry')
+            return RUNNING, None
         if out <= self._stop_out() + 0.05:
             self._enter(ctx, 'hold')
             self.memory['marina_docked'] = True
@@ -459,9 +473,15 @@ class MarinaTask:
         return RUNNING, cmd
 
     def _retry(self, ctx):
-        """Astern out of the bay, then from the approach again."""
+        """Astern out of the bay, then from the approach again (never seen: from find)."""
         self._measure(ctx)
         if self._out_done(ctx):
+            if self.measured < BAY_FRAMES:
+                self.bay = self.back = self.view = self.scan = self.look_at = None
+                self.votes = {n: deque(maxlen=FRAME_VOTES) for n in self.votes}
+                self.cover = Coverage()
+                self._enter(ctx, 'find')
+                return RUNNING, None
             self._enter(ctx, 'approach')
             return RUNNING, None
         return RUNNING, (BACK_PWM, 0)
@@ -579,6 +599,7 @@ class MarinaTask:
                 seen = min(pairs, key=lambda p: math.dist(p, now))
         if seen is None:
             return
+        self.measured += 1
         if self.back is None:
             self.back = seen
             self.result['measured'] = True
