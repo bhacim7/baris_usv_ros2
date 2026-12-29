@@ -4,7 +4,7 @@ Kodda ya da simülasyonda varsaydığımız, ama gerçeğini Barış'ın vermesi
 gereken her şey burada. Barış "benden beklenen ne var?" diye sorunca Claude bu listeyi özetler.
 Bir madde bitince silinir (geçmişi git'te); Claude her adımda yeni maddeleri ekler.
 
-Son güncelleme: 29 Aralık 2026. (31 Ekim'den kalan `open-items.md` kaldırıldı; hâlâ geçerli maddeleri
+Son güncelleme: 30 Aralık 2026. (31 Ekim'den kalan `open-items.md` kaldırıldı; hâlâ geçerli maddeleri
 buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
@@ -94,11 +94,16 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
   - taret kamerası namluyla **birlikte** dönsün, aralarındaki uzaklık ölçülsün;
   - program kapanınca kalan toplar düşmesin (2026'da `cleanup()` servoları 0'a çekiyordu).
   Çalışınca: kod, motor ve sürücü modelleri, bağlantı şeması. ROS tarafı ve Orin'e taşıma o zaman.
-- [ ] **3D LiDAR (Azure): RoboSense Fairy 48 bekleniyor (Barış, 28 Aralık).** İkinci el Ouster OS1-32-U bozuk çıktı:
-      arayüz kutusundan 24 V geliyor, LiDAR'da çalışma belirtisi yok. Sipariş öncesi: teslim süresi, 48 ışınlı model,
-      kablo ve bağlantı kutusu dahil mi, `rslidar_sdk`'nın Jazzy sürümü Fairy'yi tanıyor mu. Fairy: 9–32 V, <10 W,
-      100 Mbit ethernet, ±16°. Thor'da tek ethernet var: ağ anahtarı gerekir. O zamana kadar her şey LiDAR'sız.
-      Simülasyon denemesi `lidar-deneme` dalında (OS1 ayarlarıyla; Fairy gelince değerleri değişecek).
+- [ ] **3D LiDAR (Azure): RoboSense Fairy 48 sipariş edildi (Barış, 30 Aralık), yaklaşık 6 Ocak'ta gelecek.** O zamana kadar her
+      şey LiDAR'sız. Simülasyon denemesi `lidar-deneme` dalında (OS1 ayarlarıyla; değerleri değişecek).
+  - **Satıcıya sor:** kılavuzda kablo (1,5 m, 11 uçlu), adaptör (12 V 3,34 A) ve bağlantı kutusu "isteğe bağlı". **Kablo şart**, kutu değil:
+    kablo güç (DC 5,5/2,1 mm), RJ45 ve GPS uçlarına kendisi ayrılıyor.
+  - 9-32 V, <10 W, 12 V'ta açılışta en az 2 A: teknenin 4S bataryasından regülatörsüz, sigortayla. Gövdesi eksiye bağlı.
+  - Ağ: kendisi 192.168.1.200, veriyi 192.168.1.102'ye yollar (port 6699, 7788); tarayıcıdan `http://192.168.1.200` ile değişir. 100 Mbit,
+    <19 Mbit/s. Thor'da tek ethernet var: ağ anahtarı gerekir.
+  - Sürücü: apt'teki `ros-jazzy-rslidar-sdk` 1.5.16 Fairy'yi **tanımıyor** (1.5.19'da geldi): kaynaktan 1.5.20 kurulacak (Claude hazırlar).
+    Gelince bak: kılavuz model baytına 0x02 = 48 ışın diyor, sürücü 0x02'yi 96 sayıyor.
+  - Yeri: sudan ~0,8 m; en alt ışın (-15,84°) suya 2,8 m'de değer. Üç M4 vida, alüminyum taban; RJ45 ve güç uçları su geçirmez kutuda.
 - [ ] Hidrofon (Task 2 ileri seviyeler, pinger): alınacak mı? (Şimdilik yokmuş gibi.)
 - [ ] İsteğe bağlı: eski sistemin bir koşusundan telemetri CSV'si (uzun düz gidişli). Simülasyonun ileri
       direnci 14 Ekim videosundan ayarlandı (1680 PWM'de 1,28 m/s); doğrulanır.
