@@ -2258,7 +2258,20 @@ Tekne hâlâ onunla **sürmüyor**, yalnız kaydediliyor. `lidar:=azure`, isteğ
 - İskelenin güvertesi (0,35 m) burun 0,49 m kalana kadar görünüyor (düz takılsa 0,90 m); bina hep görünür.
 - Teknenin gerçek burun kalkması ve sallanması ölçülmedi: braket 0-10° ayarlanabilir olsun.
 - Saniyede bir, turun 30°'lik parçası boş geliyor (kılavuz 2.3): web sayfasından arkaya alınacak.
-- Gazebo'da daha koşulmadı: `fairy_s1` (5°) ve düz hâli (`lidar_tilt:=0`), `lidar_report.py ... --where ahead`.
+- **Gazebo'da ölçüldü (`fairy_s1`, 30 Aralık; yalnız Azure, `seed:=1`, 0,80 m, 5°):** tam koşu 229 s, temas yok. Turların yüzde
+  kaçında görüldüğü (önü kapalı anlar "görmedi" sayılır):
+
+  | | 0-3 m | 3-6 | 6-10 | 10-15 | 15-20 | 20-30 |
+  |---|---|---|---|---|---|---|
+  | RoboBuoy, Fairy / ZED | 100 / 98 | 100 / 80 | 100 / 77 | 99 / 58 | 91 / 15 | 67 / 1 |
+  | Polyform, Fairy / ZED | 71 / 61 | 100 / 93 | 96 / 59 | 84 / 33 | 64 / 19 | 39 / 0 |
+
+  Önde 0-3 m'de Polyform %100: hesap tuttu, eksik olan yanlar (%64). Uzaklık hatası (ortanca) en çok 0,09 m, ZED'de 15 m'den sonra 0,2-0,5 m.
+  Yarışma alanındaki 23 şamandıradan LiDAR 21'ini, ZED 17'sini gördü; ikisinin de gördüğünü LiDAR ortanca 20 s önce.
+- **Dalgadan yanlış nesne:** turda ortalama 4,9 (12 m içinde 0,7), çoğu burun oynarken. Yükseklik eşiği uzaklıkla artarsa (0,12 + 0,004 x uzaklık)
+  0,08'e iniyor; RoboBuoy 15 m'ye kadar etkilenmiyor, ama Polyform 10-15 m'de %84 → %63. **Uygulanmadı:** art arda birkaç turda aynı
+  yerde görülme şartı denenecek, küçük şamandırayı kaybetmeden ayıklayabilir.
+- Denenmeyen: düz hâli (`lidar_tilt:=0`), yanaşma, gerçek suyun yansıması.
 
 
 ### Bekleyenler
