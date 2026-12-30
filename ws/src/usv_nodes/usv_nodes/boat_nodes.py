@@ -99,6 +99,18 @@ def fc_node(profile, outputs, motors_wait_for_relay=True, transmitter_in_manual=
                 respawn=True, respawn_delay=2.0)
 
 
+def lidar_node(profile):
+    """
+    Return the 3D lidar's driver, RoboSense's own (docker/Dockerfile.boat); out: lidar/points.
+
+    Without a name: the driver makes several ROS nodes, a name would go to all of them.
+    """
+    return Node(package='rslidar_sdk', executable='rslidar_sdk_node', namespace=profile.name,
+                output='screen',
+                parameters=[{'config_path': os.path.join(config_dir(), 'fairy48.yaml')}],
+                respawn=True, respawn_delay=2.0)
+
+
 def mapper_node(profile, overrides, clock):
     """Return the world map, from power-on (written to map_file on Ctrl+C)."""
     return Node(package='usv_nodes', executable='mapper', namespace=profile.name,

@@ -1,0 +1,28 @@
+# Azure's 3D lidar, a RoboSense Fairy 48, for RoboSense's own driver (rslidar_sdk 1.5.20): its
+# format, not a ROS 2 parameter file. `ros2 launch usv_nodes boat.launch.py only:=lidar`.
+#
+# The lidar is 192.168.1.200 and sends to 192.168.1.102 (its user guide 1.0): this computer must
+# have that address on the lidar's network, or http://192.168.1.200 changes where it sends.
+
+common:
+  msg_source: 1                 # 1: the lidar itself; 3: a pcap file
+  send_packet_ros: false
+  send_point_cloud_ros: true
+
+lidar:
+  - driver:
+      lidar_type: RSFAIRY       # 48 or 96 beams: the lidar says so in its packets
+      msop_port: 6699           # the points
+      difop_port: 7788          # what it is, its beams' measured angles
+      min_distance: 0.2
+      max_distance: 150         # its own limit; a RoboBuoy is gone far before
+      use_lidar_clock: false    # it has no GPS time: the turn is stamped by this computer
+      dense_points: true        # beams that met nothing are left out
+      ts_first_point: true      # the stamp is the turn's start
+      start_angle: 0
+      end_angle: 360
+
+    ros:
+      ros_frame_id: lidar
+      ros_send_point_cloud_topic: lidar/points      # no slash: in the boat's namespace
+      ros_queue_length: 5

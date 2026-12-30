@@ -30,6 +30,9 @@ Parts of it, one by one. No navigator, and fc_bridge only listens (but for outpu
     ros2 launch usv_nodes boat.launch.py only:=fc             the Orange Cube and its GPS
     ros2 launch usv_nodes boat.launch.py only:=sensors        both, and the map they make
                                                               (/ws/bags/map_<boat>.json)
+    ros2 launch usv_nodes boat.launch.py only:=lidar          the 3D lidar's driver, for
+                                                              /ws/tools/lidar_check.py (with
+                                                              record:= ~1 GB a minute)
 
     outputs:=true          with only:=fc: fc_bridge drives the motors and the relay, for
                            /ws/tools/motor_test.py. PROPELLERS REMOVED
@@ -73,7 +76,7 @@ import yaml
 COURSE = '/ws/src/usv_sim/courses/roboboat_2027.yaml'
 BAGS = '/ws/bags'
 VIDEOS = '/ws/videos'
-PARTS = ('perception', 'fc', 'sensors')
+PARTS = ('perception', 'fc', 'sensors', 'lidar')
 HINT_ARGS = {task: 'hint_' + task for task in boat_nodes.HINTS}
 
 
@@ -100,7 +103,7 @@ def setup(context):
     if yes('sim'):
         return with_gazebo(arg, profile)
 
-    name, film, recorder = record(arg, profile, has_camera=only != 'fc', always=not only)
+    name, film, recorder = record(arg, profile, only)
     look = {'snapshot_s': float(arg('look')), 'svo_file': film}
     if arg('declination'):
         look['magnetic_declination_deg'] = float(arg('declination'))
@@ -110,6 +113,8 @@ def setup(context):
         look['camera_serial'] = int(arg('zed'))
     if not only:
         return recorder + whole_boat(arg, profile, outputs, look, name)
+    if only == 'lidar':
+        return recorder + [boat_nodes.lidar_node(profile)]
     camera = [boat_nodes.heading_node(profile, {}), boat_nodes.perception_node(profile, look)]
     cube = [boat_nodes.fc_node(profile, outputs, motors_wait_for_relay=not outputs)]
     the_map = [boat_nodes.mapper_node(
@@ -122,14 +127,16 @@ def map_file(profile):
     return {'map_file': os.path.join(BAGS, f'map_{profile.name}.json')}
 
 
-def record(arg, profile, has_camera, always):
+def record(arg, profile, only):
     """Return the recording's name ('' = none), its film's path and the actions that make it."""
+    has_camera = only not in ('fc', 'lidar')
+
     def taken(name):
         return os.path.exists(os.path.join(BAGS, name)) or \
             os.path.exists(os.path.join(VIDEOS, name + '.svo2'))
     try:
         name = recording.choose_name(arg('record'), profile.name, time.localtime(), taken,
-                                     always)
+                                     always=not only)
     except ValueError as e:
         raise RuntimeError(str(e))
     if not name:
@@ -142,6 +149,8 @@ def record(arg, profile, has_camera, always):
     film = os.path.join(VIDEOS, name + '.svo2') \
         if has_camera and arg('video').lower() == 'true' else ''
     topics = [f'/{profile.name}/{t}' for t in recording.BOAT_TOPICS] + [recording.LOG_TOPIC]
+    if only == 'lidar':
+        topics.append(f'/{profile.name}/lidar/points')
     return name, film, [
         LogInfo(msg=f'Recording {bag}' + (f' and {film}' if film else ', no film')
                 + f' ({free:.0f} GB free)'),
@@ -203,8 +212,8 @@ def generate_launch_description():
                               description='true = the sensors come from Gazebo on another '
                               'computer'),
         DeclareLaunchArgument('only', default_value='',
-                              description='perception, fc or sensors: that part alone; empty = '
-                              'the whole boat'),
+                              description='perception, fc, sensors or lidar: that part alone; '
+                              'empty = the whole boat'),
         DeclareLaunchArgument('outputs', default_value='false',
                               description='true = the motors and the relay are driven: by the '
                               'navigator, or with only:=fc by motor_test.py (propellers '

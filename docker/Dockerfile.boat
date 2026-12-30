@@ -35,8 +35,26 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # pymavlink talks to the Orange Cube (fc_bridge)
 RUN python3 -m pip install --no-cache-dir opencv-python-headless==4.14.0.94 pymavlink==2.4.50
 
-# Source ROS 2 and (if built) our workspace in every shell
+# The driver of Azure's 3D lidar, the RoboSense Fairy 48 (`boat.launch.py only:=lidar`). From
+# source: apt's ros-jazzy-rslidar-sdk is 1.5.16, the Fairy came with 1.5.19. XYZIRT: every point
+# with its beam's number and its time (upstream's XYZI has neither). Not in /ws: it is not ours.
+RUN apt-get update && apt-get install -y --no-install-recommends libpcap-dev libyaml-cpp-dev \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /opt/rslidar/src && cd /opt/rslidar/src \
+ && git clone -q --depth 1 -b v1.5.20 --recurse-submodules --shallow-submodules \
+      https://github.com/RoboSense-LiDAR/rslidar_sdk.git \
+ && test "$(git -C rslidar_sdk rev-parse HEAD)" = 8b4b4b7ff910799260347821084c59e1c73d50d5 \
+ && git clone -q https://github.com/RoboSense-LiDAR/rslidar_msg.git \
+ && git -C rslidar_msg checkout -q fe8a95cb242bd294cc3d5e3422f2093fb49a56ee \
+ && sed -i 's/^set(POINT_TYPE XYZI)/set(POINT_TYPE XYZIRT)/' rslidar_sdk/CMakeLists.txt \
+ && grep -q '^set(POINT_TYPE XYZIRT)' rslidar_sdk/CMakeLists.txt \
+ && cd /opt/rslidar && . /opt/ros/jazzy/setup.sh \
+ && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+ && rm -rf build log
+
+# Source ROS 2, the lidar's driver and (if built) our workspace in every shell
 RUN echo 'source /opt/ros/jazzy/setup.bash' >> /etc/bash.bashrc \
+ && echo 'source /opt/rslidar/install/setup.bash' >> /etc/bash.bashrc \
  && echo '[ -f /ws/install/setup.bash ] && source /ws/install/setup.bash' >> /etc/bash.bashrc
 
 WORKDIR /ws

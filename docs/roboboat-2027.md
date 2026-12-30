@@ -335,7 +335,7 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 **Şu anki iş: Faz 7, gerçek tekne (23 Aralık'ta başladı).** Plan ve durum aşağıda, "Faz 7: AGX
 Thor": Thor'da bütün tekne karada çalıştı, üç radyo tek ağda. Radyolar kendi mesajlarımızla da
 denendi, GCS'nin alışındaki kayıp düzeltildi; radyo Thor'da da çalıştı. AGX Orin'de (Marine) imaj, iki ZED ve Gazebo koşusu
-tamam ("AGX Orin", aşağıda). Sırada Orin'de Orange Cube ve radyo, dışarıda GPS / pusula / harita, dümen servoları. Simülasyon
+tamam ("AGX Orin", aşağıda). Orange Cube, radyo 6 ve motorlar Orin'le Azure'un teknesinde çalıştı (30 Aralık). Sırada dışarıda GPS / pusula / harita, dümen servoları. Simülasyon
 tarafında son durum:
 
 Simülasyonda (Gazebo, iki tekne) çalışanlar; ayrıntı ve geçmiş ilgili adımda:

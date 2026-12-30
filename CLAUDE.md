@@ -31,16 +31,16 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   çalıştı (`radyo_1`, `radyo_2`: 288/288 paket). Bekleyen: dışarıda uzaklık.
 - **AGX Orin (Marine, 28-29 Aralık):** flash gerekmedi (L4T 39.2.2), imaj `docker/boat-orin.env` ile, 50 W; testler, YOLO
   (1280 modeli 19,5 ms) ve iki ZED birlikte (seyir kamerası 21 fps) tamam; Gazebo bilgisayarda, tekne Orin'de `orin_s1`,
-  `orin_s3` temiz. Taretin ZED'i 33281053 (polarize değil): `config/boats/marine.yaml`. Kalan: Orange Cube, radyo 6, motorlar,
-  statik IP (`tekne-bilgisayari-kurulumu.md` §5).
+  `orin_s3` temiz. Taretin ZED'i 33281053 (polarize değil): `config/boats/marine.yaml`. 30 Aralık'ta Azure'un
+  teknesinde Orange Cube, radyo 6 ve dört motor çalıştı. Kalan: Marine'in kendi Cube'u ve motorları, statik IP (`tekne-bilgisayari-kurulumu.md` §5).
 - Pusula filtresinin gecikmesi artık kare hızından bağımsız, ~0,3 s (30 Aralık; 21 fps'te 0,44 s'ydi).
-- **Sıradaki (Barış):** Orin'e Orange Cube ve radyo, dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
+- **Sıradaki (Barış):** dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
   Liste `docs/baris-yapacaklar.md`.
 - Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşular `drift_s1`,
   `drift_s2`, 27 Aralık: temas yok, iki tekne de bölmede; marinaya değmek sorun değil, Barış'ın kararı).
   `fleet_report` yanaşmanın gerçek olup olmadığını göstermez: `marina_report --boat ...` da çalıştırılır.
-- 3D LiDAR yok: ikinci el Ouster bozuk çıktı, Fairy 48 bekleniyor (28 Aralık). Simülasyon denemesi ayrı dalda
-  (`lidar-deneme`, OS1 ayarlarıyla), birleştirilmedi.
+- 3D LiDAR yok: ikinci el Ouster bozuk çıktı, Fairy 48 yaklaşık 6 Ocak'ta. Sürücüsü tekne imajında (`only:=lidar`,
+  `lidar_check.py`; 30 Aralık), haritaya bağlı değil. Simülasyon denemesi ayrı dalda (`lidar-deneme`), birleştirilmedi.
 - TEKNOFEST kodu donmuş (`teknofest_*`); altın testler koruyor, dokunma. Readiness koşusu
   (`mission:=readiness`) yalnız Primer s. 11'deki iki kapı: gir, geç, dur (23 Aralık).
 - Adımlar ve commit'ler (kısaca): 1 isim alanları `bb16137`; 2 tekne profilleri `4cf5496`;

@@ -989,6 +989,8 @@ başka model, `declination:=-6.0` Sarasota.
 Orange Cube tek başına, yalnız dinler (motor, röle açma, arm yok): `only:=fc`. İkisi birden ve harita:
 `only:=sensors`; harita Ctrl+C'de `/ws/bags/map_azure.json`.
 
+3D LiDAR'ın sürücüsü tek başına: `only:=lidar`, ötekinde `python3 /ws/tools/lidar_check.py` (`tekne-bilgisayari-kurulumu.md` §4.2).
+
 Motor denemesi, karada, **PERVANELER SÖKÜLÜ**: bir terminalde `boat.launch.py only:=fc outputs:=true`,
 ötekinde `python3 /ws/tools/motor_test.py --no-motors` (röle kapalı, yalnız kanallar), sonra seçeneksiz
 (röle açılır, motorlar tek tek 1560/1440). `q`, Ctrl+C ya da kumandadan röle kapatmak durdurur.

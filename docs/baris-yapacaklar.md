@@ -23,8 +23,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
       Full Parameter List → `RC2_DZ` → 30 → Write Params; bağlantıyı kesip yeniden bağlan, hâlâ 30 mu bak.
       (Kumandanın dümen çubuğunda "oynadı" sayılacak en küçük hareket. 0 iken sinyalin titremesi bile dümeni
       Thor'dan alabilir; motor çubukları `RC1_DZ`, `RC3_DZ` zaten 30.)
-- [ ] **AGX Orin (29 Aralık: imaj, testler, YOLO, iki ZED, Gazebo koşusu tamam; `tekne-bilgisayari-kurulumu.md` §5):**
-      sırada Orange Cube ve radyo (6 numara), sonra motorlar, statik IP. Marine'in Cube'unda da `RC2_DZ`'ye bak. Hocaya haber ver: güç modu 50 W oldu (eskisi `sudo nvpmodel -m 2`).
+- [ ] **AGX Orin (30 Aralık: Azure'un teknesinde Orange Cube, radyo 6 ve dört motor da çalıştı; `tekne-bilgisayari-kurulumu.md` §5):**
+      sırada Marine'in kendi teknesi: `fc_params.py save`, `motor_test.py --boat marine`, statik IP. Marine'in Cube'unda da `RC2_DZ`'ye bak. Hocaya haber ver: güç modu 50 W oldu (eskisi `sudo nvpmodel -m 2`).
 
 ## 2. Readiness videosundan önce çözülecekler
 
@@ -101,8 +101,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
   - 9-32 V, <10 W, 12 V'ta açılışta en az 2 A: teknenin 4S bataryasından regülatörsüz, sigortayla. Gövdesi eksiye bağlı.
   - Ağ: kendisi 192.168.1.200, veriyi 192.168.1.102'ye yollar (port 6699, 7788); tarayıcıdan `http://192.168.1.200` ile değişir. 100 Mbit,
     <19 Mbit/s. Thor'da tek ethernet var: ağ anahtarı gerekir.
-  - Sürücü: apt'teki `ros-jazzy-rslidar-sdk` 1.5.16 Fairy'yi **tanımıyor** (1.5.19'da geldi): kaynaktan 1.5.20 kurulacak (Claude hazırlar).
-    Gelince bak: kılavuz model baytına 0x02 = 48 ışın diyor, sürücü 0x02'yi 96 sayıyor.
+  - Sürücü: apt'teki `ros-jazzy-rslidar-sdk` 1.5.16 Fairy'yi **tanımıyor** (1.5.19'da geldi): kaynaktan 1.5.20, tekne imajına
+    eklendi (30 Aralık). Thor'da `docker compose build`, sonra gelince yapılacaklar: `tekne-bilgisayari-kurulumu.md` §4.2.
   - Yeri: sudan ~0,8 m; en alt ışın (-15,84°) suya 2,8 m'de değer. Üç M4 vida, alüminyum taban; RJ45 ve güç uçları su geçirmez kutuda.
 - [ ] Hidrofon (Task 2 ileri seviyeler, pinger): alınacak mı? (Şimdilik yokmuş gibi.)
 - [ ] İsteğe bağlı: eski sistemin bir koşusundan telemetri CSV'si (uzun düz gidişli). Simülasyonun ileri

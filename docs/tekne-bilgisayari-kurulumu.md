@@ -4,7 +4,7 @@ Bu belge iki iş görür: Azure'un bilgisayarını (AGX Thor) sıfırdan nasıl 
 Marine'in bilgisayarında (AGX Orin) aynısını yaparken izlenecek listedir. Günlük komutlar
 `daily-startup.md` §16'da, kararların gerekçesi `roboboat-2027.md` "Faz 7"de.
 
-Son güncelleme: 29 Aralık 2026 (Thor ve radyolar kuruldu; Orin'de imaj, testler, YOLO, iki ZED ve Gazebo koşusu tamam).
+Son güncelleme: 30 Aralık 2026 (Orin, Azure'un teknesinde Orange Cube, radyo 6 ve dört motorla denendi; LiDAR sürücüsü hazırlandı).
 
 ---
 
@@ -174,11 +174,35 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 - Bütün ayar ve ölçümler: Barış'ın bilgisayarında `~/Downloads/RFD900x_Windows_sonuclari.pdf` (depoda
   değil).
 
+### 4.2 3D LiDAR (Azure): RoboSense Fairy 48, sürücüsü hazır, kendisi yolda
+**Gelmeden (Thor):** `git pull`, `docker compose build` (yalnız son katmanlar), `docker compose up -d`, container'da derle. Sonra:
+1. `ros2 pkg prefix rslidar_sdk` → `/opt/rslidar/install/rslidar_sdk`
+2. `ros2 launch usv_nodes boat.launch.py only:=lidar` → `RSLidar_SDK Version: v1.5.20`, sonra saniyede bir
+   `ERRCODE_MSOPTIMEOUT`: paket gelmiyor demek, LiDAR yokken doğrusu bu.
+
+**Gelince:** LiDAR 192.168.1.200'dür ve 192.168.1.102'ye yollar; Thor'un LiDAR'ın ağında o adresi olmalı.
+1. Launch açıkken ikinci terminalde `python3 /ws/tools/lidar_check.py`: saniyede 10 tur, 48 ışın, -15,8 ile +15,8°.
+2. Karşısına geç: "nearest" listesinde **ahead** sen olmalısın; değilse LiDAR'ın önü orası değil.
+3. **48'den çok ışın görünürse:** kılavuz (1.0) model baytında 0x02 = 48 diyor, sürücü 0x01 = 48, 0x02 = 96 sayıyor
+   (`decoder_RSFAIRY.hpp`, `getLidarModel`). O zaman noktalar yanlıştır; düzeltme `docker/Dockerfile.boat`'ta.
+4. Kayıt: `record:=<ad>` (dakikada en çok ~1 GB).
+
+Ayarlar `usv_nodes/config/fairy48.yaml`; nokta bulutu `/azure/lidar/points`. Haritaya ve görevlere daha **bağlı değil**.
+
 ---
 
 ## 5. AGX Orin (Marine): izlenecek yol
 
-**Durum (29 Aralık):** flash gerekmedi, ZED (2.7) ve Gazebo koşusu (2.5; `orin_s1`, `orin_s3`) tamam. Sırada Orange Cube (2.8), motorlar (2.9), statik IP (5.4).
+**Durum (30 Aralık):** flash gerekmedi, ZED (2.7) ve Gazebo koşusu (2.5; `orin_s1`, `orin_s3`) tamam. Orin, Thor'un yerine **Azure'un
+teknesine** takıldı: Orange Cube (2.8), radyo 6 ve dört motor (2.9) çalıştı. Sırada Marine'in kendi Cube'u ve motorları, statik IP (5.4).
+
+**Azure'un teknesinde (30 Aralık, içeride):**
+- `orin_radyo_1` (bütün program, film açık, tek ZED): 21,6–22,7 fps; GCS'nin AUTO ve MANUAL komutları radyodan geldi.
+- `motor_test.py --boat marine`: beş kanal ve dört motor doğru (dümen servosu yoktu). Kanallar Azure'unki: Marine'in kablolarını **göstermez**.
+- Röleyi program açtıysa kumandadaki anahtar kapalı durumdadır: kesmek için **aç-kapa**. Motor testinde röle açılınca
+  anahtarı da aç, o zaman tek hareketle kesilir.
+- **Orin'in saati program çalışırken ~145 s ileri atladı** (log'dan; büyük olasılıkla açılışta geriydi, internetten düzeldi).
+  Launch'tan önce `timedatectl` → `System clock synchronized: yes`.
 
 | Ne | Orin'de bulunan |
 |---|---|
