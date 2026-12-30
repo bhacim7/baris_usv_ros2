@@ -35,7 +35,10 @@ TaskRequest), some of them urgent (2027 Task 4 delivery, Task 5 rally):
               beginning either way): fleet_s3 asked marina / task1 again while waiting and
               the stack held task1 and marina twice
 
-  plan        the tasks of the mission, in order (course file: mission roboboat_2027)
+  plan        the tasks of the mission, in order (course file: mission roboboat_2027), or the
+              operator's list from the GCS (set_list, usv_core.task_list): it takes the plan's
+              place and the run starts over with it at the next AUTO; its 'to_<task>' steps go
+              to a point near the task first
   request     a task asked during the run; urgent: the current task is put aside (pushed
               on a stack) and the new one starts now; not urgent: it runs when the current
               task ends, before the rest of the plan. A task that has safe_to_leave() and
@@ -62,10 +65,11 @@ reports are built from them (step 6d). ROS-free, unit tested (test/test_mission.
 """
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import math
 
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
+from usv_core.task_list import steps, TO
 
 WAIT_START, HOME, WAIT_PEER = 'WAIT_START', 'HOME', 'WAIT_PEER'
 CLAIM = 'WAIT:'               # status prefix while claiming / waiting for an exclusive task
@@ -100,6 +104,7 @@ class MissionConfig:
     exclusive: tuple = ()                             # tasks one boat at a time ...
     stagger_s: float = 0.0                            # ... or this long after it; 0 = after
     start_stagger_s: float = 0.0                      # start_after's; 0 = stagger_s
+    items: tuple = ()                                 # the operator's list, in the plan's place
 
 
 @dataclass
@@ -150,10 +155,11 @@ class MissionManager:
         self.capabilities = set(capabilities)
         self.home_factory = home
         self.log = log or (lambda msg: None)
-        unknown = [t for t in cfg.plan if t not in self.factories]
+        plan = steps(cfg.items) if cfg.items else [(t, {}) for t in cfg.plan]
+        unknown = [t for t, _ in plan if t not in self.factories]
         if unknown:
             raise ValueError(f'plan tasks without a factory: {unknown}')
-        self.plan = deque(Request(t, source='plan') for t in cfg.plan)
+        self.plan = deque(Request(t, params=p, source='plan') for t, p in plan)
         self.queue = deque()              # requests waiting, before the rest of the plan
         self.stack = []                   # (request, task) put aside by urgent requests
         self.phase = WAIT_START
@@ -250,7 +256,7 @@ class MissionManager:
     def _interrupt(self, req, now, ctx=None):
         """Put the current task aside (not HOME) and begin the urgent request."""
         self._drop(req.task, now)
-        if self.current is not None and self.phase != HOME and self.phase != req.task:
+        if self.current is not None and self.phase not in (HOME, req.task, TO + req.task):
             self.stack.append(self.current)
             self._event(now, 'task_suspended', task=self.phase)
             self.log(f'{self.phase} put aside for urgent {req.task}')
@@ -264,9 +270,10 @@ class MissionManager:
         when the plan comes to it.
         """
         before = len(self.stack) + len(self.queue) + len(self.plan)
-        self.stack = [(r, t) for r, t in self.stack if r.task != task]
-        self.queue = deque(r for r in self.queue if r.task != task)
-        self.plan = deque(r for r in self.plan if r.task != task)
+        same = (task, TO + task)          # nor is its point gone to for nothing
+        self.stack = [(r, t) for r, t in self.stack if r.task not in same]
+        self.queue = deque(r for r in self.queue if r.task not in same)
+        self.plan = deque(r for r in self.plan if r.task not in same)
         if len(self.stack) + len(self.queue) + len(self.plan) < before:
             self._event(now, 'request_merged', task=task)
 
@@ -292,6 +299,24 @@ class MissionManager:
         self._event(now, 'jump', task=name)
         self._begin(Request(name, source='jump'), now)
         return True
+
+    def set_list(self, items):
+        """
+        Take the operator's list (task_list.Item) instead of the plan; the run starts over.
+
+        Returns '' or why not (nothing changes then). Waiting for the other boat's task
+        (start_after) stays only if this boat does that task too.
+        """
+        for name, _ in steps(items):
+            why = self._refusal(name)
+            if why:
+                return f'{name}: {why}'
+        after = self.cfg.start_after
+        if after.partition(':')[2] not in [item.task for item in items if item.do]:
+            after = ''
+        self.__init__(replace(self.cfg, items=tuple(items), start_after=after), self.factories,
+                      self.capabilities, self.home_factory, self.log)
+        return ''
 
     def restart_task(self):
         """Start the current task over at the next step (after an emergency stop)."""
@@ -460,8 +485,8 @@ class MissionManager:
             return command
         self._event(now, 'task_done' if state == DONE else 'task_skipped', task=self.phase,
                     request_id=req.request_id, source=req.source)
-        if self.phase not in self.ended:
-            self.ended.append(self.phase)
+        if self.phase not in self.ended and not self.phase.startswith(TO):
+            self.ended.append(self.phase)     # the other boat waits for tasks, not for points
         summary = getattr(task, 'summary', None)
         self.log(f'{self.phase}: {state.lower()}' + (f' ({summary(ctx)})' if summary else ''))
         self._advance(now, ctx)

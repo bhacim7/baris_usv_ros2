@@ -59,6 +59,7 @@ RESEND_S = 0.6                    # the 2026 GCS's resend period and tries
 MAX_TRIES = 8
 AT_ONCE = ('emergency_stop',)     # goes past the queue ...
 AT_ONCE_TRIES = 100               # ... and is resent for a minute, not 5 s
+QUEUE_MAX = 80                    # characters of the tasks to come in the telemetry (kq)
 MAX_LINE = 8192                   # a line longer than this lost its newline: resync
 TO_LOWER = bytes(c & 0x7f for c in range(256))     # the lanes (LineReader)
 TO_UPPER = bytes(c | 0x80 for c in range(256))
@@ -396,7 +397,7 @@ def telemetry(state, boat, q, aq):
         'ts': 1 if state.get('target_color_source') == 'drone' else 0,
         'aq': int(aq),
         # 2027: the tasks still to come, short (one radio frame); '' for the readiness run
-        'kq': '>'.join(str(t) for t in state.get('task_queue', ()))[:48],
+        'kq': '>'.join(str(t) for t in state.get('task_queue', ()))[:QUEUE_MAX],
         # 2027 step 12: what the boat has finished with; the other boat may wait for it
         'kd': '>'.join(str(t) for t in state.get('tasks_done', ()))[:48],
         # 2027 (decided 2026-12-14): where it found a task and began it, 'task@lat,lon'

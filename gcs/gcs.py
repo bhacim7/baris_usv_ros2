@@ -22,6 +22,8 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, os.path.join(REPO, 'ws', 'src', 'usv_core'))
 from usv_core import gcs_link, version  # noqa: E402
 from usv_core.allocation import allocate, BADGES, BoatState, share_badge  # noqa: E402
+from usv_core.task_list import steps as list_steps, TO as TO_POINT  # noqa: E402
+from task_dialog import TaskDialog  # noqa: E402
 from PySide6.QtGui import QImageReader
 from collections import OrderedDict
 
@@ -2454,6 +2456,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._told = {}                   # number -> the tasks it has said it finished (kd)
         self._code = {}                   # number -> the commit it runs (cv), as last logged
         self._fence_t = {}                # number -> when it was last stopped at the fence
+        self._task_dialogs = {}           # number -> its task list's window
+        self._list_sent = {}              # number -> the list the boat has not confirmed yet
         self._profiles = boat_profiles()
         self._rc_timer = QtCore.QTimer(self)
         self._rc_timer.timeout.connect(self._robocommand_tick)
@@ -2820,10 +2824,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # --- NEW BUTTON: CHANGE TASK ---
         btn_task = QtWidgets.QPushButton("📝 TASK")
-        btn_task.setToolTip("Change the current task by hand")
+        btn_task.setToolTip("What the boat will do: tasks, points, order")
         btn_task.setFixedHeight(btn_h)
         btn_task.setStyleSheet(style_purple)  # A different colour so it catches the eye
-        btn_task.clicked.connect(lambda: self._set_manual_task(bid))
+        btn_task.clicked.connect(lambda: self._open_task_list(bid))
         # ------------------------------------------
 
         b_s = QtWidgets.QPushButton("💾");
@@ -2848,6 +2852,61 @@ class MainWindow(QtWidgets.QMainWindow):
 
         table.itemChanged.connect(lambda item: self._refresh_map_mission(bid))
         return table
+
+    def _open_task_list(self, bid):
+        """Open the boat's task list (task_dialog.py); it stays open beside the map."""
+        dialog = self._task_dialogs.get(bid)
+        if dialog is None:
+            name = self._profiles.get(bid, {}).get("name", "").upper()
+            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs",
+                                f"task_list_{bid}.json")
+            dialog = self._task_dialogs[bid] = TaskDialog(
+                f"USV {bid} {name}: what it will do", path,
+                lambda items, text, words: self._send_task_list(bid, items, text, words),
+                lambda: self._send_task_name(bid, "HOME"),
+                lambda: self._set_manual_task(bid), self)
+        dialog.show()
+        dialog.raise_()
+
+    def _send_task_name(self, bid, name):
+        if self._send_reliable({"target_id": bid, "cmd": "set_task", "task_name": name}):
+            self._boat_log(bid, f"TX: set_task -> {name}")
+            self._warn_unheard(bid)
+            return True
+        return False
+
+    def _send_task_list(self, bid, items, text, words):
+        """Send a list from the window; returns (what to say there, good / bad / None)."""
+        st = self._boat_state.get(bid, {})
+        fresh = time.monotonic() - st.get("t", -math.inf) < 5.0
+        if fresh and not int(st.get("mod", 1) or 0):
+            return "The boat is in AUTO. Press MANUAL first, then SEND.", False
+        if not self._send_task_name(bid, text):
+            return "NOT CONNECTED: not sent.", False
+        self._list_sent[bid] = (text, [name for name, _ in list_steps(items)], words,
+                                time.monotonic())
+        return "Sent, waiting for the boat to confirm ...", None
+
+    def _check_task_list(self, bid):
+        """Whether the boat has the list that was sent: its own tasks to come say so."""
+        if bid not in self._list_sent:
+            return
+        text, names, words, since = self._list_sent[bid]
+        st = self._boat_state.get(bid, {})
+        waiting = any(p.get("task_name") == text for p in self._senders[bid].pending)
+        has = st.get("t", -math.inf) > since and str(st.get("task_queue", "")) == \
+            ">".join(names)[:gcs_link.QUEUE_MAX] and st.get("task") in ("WAIT_START", "WAIT_PEER")
+        if not waiting and has:
+            say, good = f"✓ THE BOAT HAS THE LIST: {words}. AUTO starts it.", True
+        elif time.monotonic() - since > 6.0:
+            say, good = ("⚠ THE BOAT DID NOT TAKE THE LIST. Is it heard, in MANUAL, and not "
+                         "running mission:=readiness?"), False
+        else:
+            return
+        del self._list_sent[bid]
+        self._boat_log(bid, say)
+        if bid in self._task_dialogs:
+            self._task_dialogs[bid].say(say, good)
 
     def _set_manual_task(self, bid):
         """Ask the user for a task name and send it to the vehicle."""
@@ -3329,8 +3388,8 @@ class MainWindow(QtWidgets.QMainWindow):
         s("DIST_TO_GO", "dist")
         s("TASK", "task")
         if "task_queue" in d:
-            ui["NEXT"].setText(" → ".join(t for t in str(d["task_queue"]).split(">") if t)
-                                   or "-")
+            ui["NEXT"].setText(" → ".join(
+                t.replace(TO_POINT, "⌖") for t in str(d["task_queue"]).split(">") if t) or "-")
         if "tasks_done" in d and "DONE" in ui:
             done = [t for t in str(d["tasks_done"]).split(">") if t]
             ui["DONE"].setText(" ✓ ".join(done) or "-")
@@ -3377,6 +3436,7 @@ class MainWindow(QtWidgets.QMainWindow):
             for key in ("task", "mod", "task_queue", "position"):
                 if key in d:
                     st[key] = d[key]
+            self._check_task_list(bid)
 
         relay_lbl = self.relay_lbls.get(bid)
         if relay_lbl is not None and "relay" in d:
@@ -3511,6 +3571,7 @@ class MainWindow(QtWidgets.QMainWindow):
         now = time.time()
         for bid, sender in self._senders.items():
             sender.service(now)
+            self._check_task_list(bid)
             while sender.dropped:
                 gone = sender.dropped.pop(0)
                 self._boat_log(bid, f"NOT SENT: {gone.get('cmd')} (the emergency stop "
@@ -3978,7 +4039,8 @@ class MainWindow(QtWidgets.QMainWindow):
         now, out = time.monotonic(), []
         for number, prof in sorted(self._profiles.items()):
             st = self._boat_state.get(number, {})
-            queue = [t for t in str(st.get("task_queue", "")).split(">") if t]
+            queue = [t for t in str(st.get("task_queue", "")).split(">")
+                     if t and not t.startswith(TO_POINT)]
             out.append(BoatState(number, prof["name"], prof.get("capabilities", ()),
                                  heard_s=(now - st["t"]) if "t" in st else None,
                                  manual=bool(int(st.get("mod", 1) or 0)),

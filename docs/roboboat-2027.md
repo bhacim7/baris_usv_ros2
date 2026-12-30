@@ -2237,6 +2237,21 @@ Teknede, gerçek radyoyla ve iki tekneyle daha denenmedi:
 Eklenen: hangi commit çalışıyor (`usv_core/version.py`; launch, kayıt, `boat_check.py` ve GCS'de). Bunun için `.git` container'a salt
 okunur bağlanıyor: `docker compose up -d` container'ı bir kez yeniden kurar.
 
+### Görev listesi (31 Aralık, Barış istedi)
+Görev artık elle yazılarak değil listeden seçilir: `gcs/task_dialog.py` (pencere), `usv_core/task_list.py` (metni), `mission.py` `set_list`.
+- **Yaklaşma noktası her görev için ayrı tik** (`to_task1`, `to_task2`, `to_marina`; `mission_tasks.Approach`): görevler şamandıralarını başladıkları
+  yerin çevresinde arıyor, tekne önce oraya götürülüyor. Nokta **AUTO'ya basıldığı** yerden ve pruvadan sayılır, önceki görevin bittiği yerden değil.
+  3 m kala bitti sayılır. Yalnız nokta, yalnız görev ya da ikisi birden seçilebilir.
+- Hatta yeni mesaj yok: `set_task` ile `plan:task1@10,-15>go:task2@30,5>marina`. Yalnız MANUAL'de alınır; koşu baştan başlar, acil
+  durdurma kilidini (röle açıkken) görev seçmek gibi çözer. GCS, teknenin "sıradaki görevler"i listeyle aynı olunca onaylandı der.
+- Hakemin istediği görev listedeki yerinden ve noktasıyla birlikte çıkar. Task 4 yazılmadı, Task 5 hakemden gelir: seçilemez.
+- Launch'taki `hint_task1:=` gibi ipuçları duruyor: verilirse görev yine önce oraya bakar.
+- **Gazebo'da `liste_s1` (31 Aralık, yalnız Task 2, nokta 10 m ileri 30 m sağ): liste doğru çalıştı** (nokta 2,7 m kala, Task 2, ev).
+- **Bulunan: Task 2 tek başına yapılınca sprint 105,8 s** (listeden önceki koşularda 48-53 s). Sebep liste değil: saat START'ın yanından
+  geçince başlıyor, ama o an haritada mavi şamandıra yoktu. Önceki koşularda tekne Task 1 ve marinadan gelirken sahanın kırmızısını ve
+  sarısını görmüş oluyordu, yönü biliyordu; burada 68 s boyunca saat işlerken maviyi aradı. Seçenekler (Barış karar verecek): mavi haritaya
+  girmeden START'tan geçmemek (önce sahaya bak, sonra başla) ya da yaklaşma noktasını saha görünecek yere koymak.
+
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).
 - Teknenin kamerasının öbür tekneyi görmesi (iki tekne birbirini engel olarak görmeli).

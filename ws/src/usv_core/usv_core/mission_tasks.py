@@ -6,6 +6,8 @@ The first tasks of the 2027 mission manager (step 6c): rally, hold, home.
          after holding that long (factories' default: RALLY_HOLD_S); 0 = it holds until
          the manager moves on (the next request, the task's or the run's timeout)
   hold   keep station where the boat is when the task starts
+  to_<task>  go to the point near a task that the operator's list gives (usv_core.task_list):
+         metres ahead and right of the boat as the run started. DONE once there, no holding
   home   back to where the run started (memory start_xy) and keep station there: what
          the boat does when nothing is left or time is up (decided 2026-11-11)
 
@@ -30,9 +32,11 @@ import math
 
 from usv_core.roboboat_drive import DriveTo, PEER_FRESH_S
 from usv_core.roboboat_run import DONE, RUNNING, SKIPPED
+from usv_core.task_list import point as list_point, TASKS, TO
 from usv_core.world_map import enu
 
 HOLD_M = 2.0
+APPROACH_M = 3.0              # a task's point is reached this near: from there it looks round
 # A rally holds its point this long, then the interrupted task goes on (decided 2026-12-02;
 # nothing says the judges will send an end)
 RALLY_HOLD_S = 15.0
@@ -162,6 +166,35 @@ class Home(Hold):
         self.point = ctx.memory.get('start_xy') or ctx.boat_xy
 
 
+class Approach:
+    """Go to the point near a task (ahead, right of the run's start) and be done there."""
+
+    def __init__(self, cfg, ahead, right, drive=None):
+        self.cfg, self.drive_cfg = cfg, drive
+        self.ahead, self.right = float(ahead), float(right)
+        self.move = self.goal = None
+
+    def start(self, ctx):
+        self.move = self.goal = None
+
+    def step(self, ctx):
+        if self.move is None:
+            start = ctx.memory.get('start_xy') or ctx.boat_xy
+            if start is None:
+                return RUNNING, None              # no map yet: wait, neutral
+            self.goal = list_point(start, ctx.memory.get('start_heading', ctx.heading),
+                                   self.ahead, self.right)
+            self.move = DriveTo(self.cfg, self.goal, arrive_m=APPROACH_M, drive=self.drive_cfg,
+                                see=True)
+            self.move.start(ctx)
+        return self.move.step(ctx)
+
+    def summary(self, ctx):
+        left = f', {math.dist(ctx.boat_xy, self.goal):.1f} m from it' \
+            if ctx.boat_xy is not None and self.goal is not None else ''
+        return f'the point {self.ahead:g} m ahead, {self.right:g} m right of the start{left}'
+
+
 class Refused:
     """A task whose parameters are wrong: skipped at once, saying why."""
 
@@ -180,7 +213,7 @@ class Refused:
 
 def factories(cfg, drive=None, rally_hold_s=RALLY_HOLD_S):
     """
-    Return {name: factory(params)} for rally and hold, and the home factory.
+    Return {name: factory(params)} for rally, hold and to_<task>, and the home factory.
 
     A rally holds its point rally_hold_s once there unless the request says how long
     (hold_s), then the task it interrupted goes on.
@@ -199,4 +232,7 @@ def factories(cfg, drive=None, rally_hold_s=RALLY_HOLD_S):
 
     def home(params):
         return Home(cfg, drive=drive)
-    return {'rally': rally, 'hold': hold}, home
+
+    def approach(params):
+        return Approach(cfg, params['ahead'], params['right'], drive)
+    return {'rally': rally, 'hold': hold, **{TO + t: approach for t, _, _ in TASKS}}, home

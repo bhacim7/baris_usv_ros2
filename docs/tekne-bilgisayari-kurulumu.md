@@ -12,7 +12,7 @@ Son güncelleme: 30 Aralık 2026 (Orin, Azure'un teknesinde Orange Cube, radyo 6
 
 | Bilgisayar | Son bilinen commit | Ne zaman | Eksiği |
 |---|---|---|---|
-| Thor (Azure) | `094c340`, derlendi, imaj yeni (LiDAR sürücüsü var) | 30 Aralık gecesi, `thor_radyo_5` | - (önceki: `6e41dd6`, 27 Aralık) |
+| Thor (Azure) | `d6226b5`, derlendi, imaj yeni (LiDAR sürücüsü var) | 30 Aralık gecesi, `thor_radyo_6` | Görev listesi (31 Aralık) |
 | Orin (Marine) | `a17b479` (pusula filtresi; pull çıktısı görülmedi, büyük olasılıkla) | 30 Aralık, motor testi | LiDAR sürücüsü (gerekmiyor), 30 Aralık düzeltmeleri |
 | Barış'ın bilgisayarı | `main`'in ucu | - | - |
 

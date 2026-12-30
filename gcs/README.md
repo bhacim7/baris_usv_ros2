@@ -17,6 +17,10 @@
   hangi tekneye gittiği); her teknenin panelinde yalnız o teknenin satırları (ona giden
   komutlar, aldığı görevler, gönderdiği raporlar). Her satırın başında saat. Açılamayan bir
   hat bir kez yazılır, her saniye değil.
+- **Görev listesi** (teknenin panelinde **📝 TASK**, 31 Aralık): her satır bir görev. İki tik: önce yakınındaki bir noktaya git (teknenin
+  AUTO'ya basıldığı yerinden ve baktığı yönden kaç metre ileride, sağda), görevi yap. Sıra ☰'dan tutup sürüklenerek değişir. **SEND** listeyi
+  yollar, tekne aldığını söyleyince pencere yeşil yazar; **AUTO** listeyi yapar, bitince başladığı yere döner. Yalnız MANUAL'de
+  gönderilir; koşudan sonra yeni liste yeni koşudur. Son liste `logs/task_list_<numara>.json`'da kalır. `mission:=readiness` liste almaz.
 - İHA kutusu gizli (silinmedi; başka yarışmalarda gerekebilir).
 - Görseller `resources/` altında.
 

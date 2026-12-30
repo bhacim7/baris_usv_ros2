@@ -15,7 +15,8 @@ manual / auto, emergency latch, relay request, mixer); what differs is the missi
            asked during the run come in through request()
   set_task the name of a run phase (T1_ENTRY, task2 ..., RETURN, T1_EXIT, FINISHED, or
            WAIT_START to start over) jumps there; as in TEKNOFEST it also releases the
-           emergency latch while the relay is on
+           emergency latch while the relay is on. 'plan:...' is the operator's task list
+           (usv_core.task_list), taken in MANUAL only: the run starts over with it at AUTO
   set_gps  not used: RoboBoat tasks are found on the map (decision 2026-11-01)
 
 step() keeps the TEKNOFEST order where it applies: commands first, then the emergency latch
@@ -26,6 +27,7 @@ the loop carries on.
 from dataclasses import dataclass, field
 import math
 
+from usv_core import task_list
 from usv_core.nav_base import NavigatorBase
 from usv_core.nav_config import NavConfig
 from usv_core.roboboat_course import CourseModel
@@ -121,10 +123,29 @@ class RoboBoatNavigator(NavigatorBase):
 
     # ------------------------------------------------------------------ profile hooks
     def _select_task(self, task):
+        if task.startswith(task_list.PREFIX):
+            self._take_list(task)
+            return
         if self.run.jump(task, self.now):
             self.log(f'Run phase set to {task}')
         else:
             self.log(f'set_task {task!r}: no such phase in this run ({self.run.plan})')
+
+    def _take_list(self, text):
+        """Take the operator's task list; the log says what of it or why not."""
+        if not hasattr(self.run, 'set_list'):
+            why = 'the readiness run takes none (mission:=roboboat_2027)'
+        elif not self.manual:
+            why = 'the boat is in AUTO: MANUAL first'
+        else:
+            try:
+                why = self.run.set_list(task_list.parse(text))
+            except ValueError as e:
+                why = str(e)
+        if why:
+            self.log(f'TASK LIST REFUSED ({text}): {why}')
+            return
+        self.log(f'Task list: {", ".join(self.upcoming())}; it starts at AUTO')
 
     def request(self, req):
         """Hand a task asked during the run (mission.Request) to the mission manager."""

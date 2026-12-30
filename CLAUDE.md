@@ -35,7 +35,8 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   teknesinde Orange Cube, radyo 6 ve dört motor çalıştı. Kalan: Marine'in kendi Cube'u ve motorları, statik IP (`tekne-bilgisayari-kurulumu.md` §5).
 - **Hangi bilgisayarda hangi commit var:** `docs/tekne-bilgisayari-kurulumu.md` §0. Barış'ın attığı çıktıda `Code:` satırını
   görünce tabloyu güncelle.
-- **30 Aralık incelemesi:** altı düzeltme (`docs/roboboat-2027.md` "30 Aralık incelemesi"); teknede daha denenmedi.
+- **30 Aralık incelemesi:** altı düzeltme (`docs/roboboat-2027.md` "30 Aralık incelemesi"); Thor'da kuru denemede radyo ve acil durdurma çalıştı (`thor_radyo_6`).
+- **Görev listesi (31 Aralık):** GCS'de TASK düğmesi; `task_list.py`, `gcs/task_dialog.py` (`docs/roboboat-2027.md` "Görev listesi").
 - Pusula filtresinin gecikmesi artık kare hızından bağımsız, ~0,3 s (30 Aralık; 21 fps'te 0,44 s'ydi).
 - **Sıradaki (Barış):** dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
   Liste `docs/baris-yapacaklar.md`.
