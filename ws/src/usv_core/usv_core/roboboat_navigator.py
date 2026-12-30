@@ -81,7 +81,7 @@ class RoboBoatNavigator(NavigatorBase):
 
     def __init__(self, cfg=None, run_cfg=None, start_time=0.0, mission_started=True,
                  manual=False, log=None, phases=None, drive_cfg=None, debris_cfg=None,
-                 mission=None):
+                 mission=None, first_report=0):
         cfg = cfg or NavConfig()
         super().__init__(cfg, start_time, mission_started, manual, log)
         run_cfg = run_cfg or RunConfig()
@@ -97,7 +97,7 @@ class RoboBoatNavigator(NavigatorBase):
                 ends_there=not run_cfg.task_order and not run_cfg.gates_back)
             self.run = RoboBoatRun(run_cfg, {**written, **(phases or {})}, self.log)
         self.reports = []                   # report dicts for the GCS (step 6d)
-        self._report_id = 0
+        self._report_id = int(first_report)     # the last number used
         self._events_seen = 0
         self.course_model = CourseModel()
         self.course = None                  # latest CourseView

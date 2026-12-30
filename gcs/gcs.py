@@ -20,7 +20,7 @@ import serial.tools.list_ports
 # the repository (ws/src/usv_core/usv_core/gcs_link.py); plain Python, no ROS
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, os.path.join(REPO, 'ws', 'src', 'usv_core'))
-from usv_core import gcs_link  # noqa: E402
+from usv_core import gcs_link, version  # noqa: E402
 from usv_core.allocation import allocate, BADGES, BoatState, share_badge  # noqa: E402
 from PySide6.QtGui import QImageReader
 from collections import OrderedDict
@@ -265,7 +265,7 @@ _WIRE_KEYS = {
     "i": "id", "t": "t_ms", "a": "pwm_L", "b": "pwm_R", "c": "pwm_FL", "d": "pwm_FR",
     "s": "pwm_STEER", "v": "spd", "h": "hdg", "th": "trg_hdg", "ea": "err_ang",
     "ce": "ctrl_err", "k": "task", "ds": "dist", "m": "mod", "f": "FPS", "r": "relay",
-    "tc": "tcol", "kq": "task_queue", "kd": "tasks_done", "sf": "sensor_fault",
+    "tc": "tcol", "kq": "task_queue", "kd": "tasks_done", "sf": "sensor_fault", "cv": "code",
 }
 
 
@@ -2447,6 +2447,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._reports_seen = {}
         self._boat_state = {}             # number -> what the last telemetry said
         self._told = {}                   # number -> the tasks it has said it finished (kd)
+        self._code = {}                   # number -> the commit it runs (cv), as last logged
+        self._fence_t = {}                # number -> when it was last stopped at the fence
         self._profiles = boat_profiles()
         self._rc_timer = QtCore.QTimer(self)
         self._rc_timer.timeout.connect(self._robocommand_tick)
@@ -2473,8 +2475,7 @@ class MainWindow(QtWidgets.QMainWindow):
         # late would be worse than losing them.
         # 2027: one numbered queue per boat (gcs_link.ReliableSender): the radio is shared
         # and each boat acks only its own commands
-        self._senders = {bid: gcs_link.ReliableSender(bid, self._tx, self._first_cq())
-                         for bid in BOATS}
+        self._senders = self._new_senders()
         self._sensor_fault = {}           # number -> the sensors it has stopped for ('' = none)
         self._lk_by = {}
         self._connected = False
@@ -2936,8 +2937,12 @@ class MainWindow(QtWidgets.QMainWindow):
         msg.setDefaultButton(QtWidgets.QMessageBox.No)
 
         if msg.exec() == QtWidgets.QMessageBox.Yes:
-            self._send_cmd(bid, "emergency_stop", True)
-            self._boat_log(bid, "⚠️ EMERGENCY STOP SENT!")
+            if self._send_cmd(bid, "emergency_stop", True):
+                self._boat_log(bid, "⚠️ EMERGENCY STOP SENT!")
+            else:
+                self.on_status(f"USV {bid}: NOT CONNECTED, the emergency stop was NOT sent. "
+                               "Use the transmitter")
+                QtWidgets.QApplication.beep()
 
     def _add_modern_frame(self, parent_layout, title):
         """
@@ -3324,7 +3329,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if "tasks_done" in d and "DONE" in ui:
             done = [t for t in str(d["tasks_done"]).split(">") if t]
             ui["DONE"].setText(" ✓ ".join(done) or "-")
-            told = self._told.setdefault(bid, [])
+            # A new run has finished nothing yet: its tasks are told again
+            told = self._told[bid] = [t for t in self._told.get(bid, []) if t in done]
             for t in done:
                 if t not in told:
                     told.append(t)
@@ -3351,6 +3357,12 @@ class MainWindow(QtWidgets.QMainWindow):
                 self._senders[bid].on_ack(int(d["aq"]), time.time())
             except (TypeError, ValueError):
                 pass
+
+        if d.get("code") and d["code"] != self._code.get(bid):
+            self._code[bid] = d["code"]
+            here = version.code_version(os.path.join(REPO, ".git"))[0]
+            self._boat_log(bid, f"CODE {d['code']}" + (
+                f" - NOT this GCS's ({here})" if here and here != d["code"] else ""))
 
         if self._rc is not None and bid in BOATS:
             self._rc.on_telemetry(bid, d)     # heartbeats for RoboCommand
@@ -3441,7 +3453,11 @@ class MainWindow(QtWidgets.QMainWindow):
                 # A fence needs at least 3 points
                 if cur_lat and cur_lon and len(fence_pts) >= 3:
                     # If the point is NOT inside the polygon (outside)
-                    if not is_point_in_polygon(cur_lat, cur_lon, fence_pts):
+                    # Once, then again only if it does not listen: every packet until it is in
+                    # MANUAL would queue a command each
+                    if not is_point_in_polygon(cur_lat, cur_lon, fence_pts) and \
+                            time.monotonic() - self._fence_t.get(bid, -math.inf) >= 3.0:
+                        self._fence_t[bid] = time.monotonic()
                         msg = f"⚠️ GEOFENCE BREACH! STOPPING USV {bid}!"
                         self._boat_log(bid, msg)
                         self.on_status(msg)
@@ -3465,15 +3481,25 @@ class MainWindow(QtWidgets.QMainWindow):
         """Start numbering at the time, so a restarted GCS is past its earlier commands."""
         return int(time.time()) % 1000000
 
+    def _new_senders(self):
+        return {bid: gcs_link.ReliableSender(bid, self._tx, self._first_cq())
+                for bid in BOATS}
+
     def _send_reliable(self, payload):
-        """Queue a command for its boat (payload's target_id): numbered, resent until acked."""
-        if not self.worker_1:
-            return
+        """
+        Queue a command for its boat (payload's target_id): numbered, resent until acked.
+
+        Returns False, and says so, when the GCS is not connected: nothing goes out then.
+        """
         bid = int(payload.get("target_id", 1))
+        if not self.worker_1:
+            self._boat_log(bid, f"⚠ NOT CONNECTED, NOT SENT: {payload['cmd']}")
+            return False
         sender = self._senders.setdefault(
             bid, gcs_link.ReliableSender(bid, self._tx, self._first_cq()))
         fields = {k: v for k, v in payload.items() if k not in ("target_id", "cmd", "cq")}
         sender.command(payload["cmd"], time.time(), **fields)
+        return True
 
     def _service_cmds(self, force_head=False):
         """Driven by the 300 ms UI timer and by every ack (ReliableSender.on_ack)."""
@@ -3490,13 +3516,15 @@ class MainWindow(QtWidgets.QMainWindow):
                                     "(the boat did not answer)")
 
     def _send_cmd(self, bid, cmd, val):
-        self._send_reliable({"target_id": bid, "cmd": cmd, "value": val})
-        self._boat_log(bid, f"TX: {cmd} -> {val}")
+        sent = self._send_reliable({"target_id": bid, "cmd": cmd, "value": val})
+        if sent:
+            self._boat_log(bid, f"TX: {cmd} -> {val}")
+        return sent
 
     def _send_relay(self, bid, state):
-        """Motor gucu rolesini ac/kapat. Kumandadaki anahtarla ayni roleye gider."""
-        self._send_reliable({"target_id": bid, "cmd": "set_relay", "value": int(state)})
-        self._boat_log(bid, f"TX: RELAY -> {'ON' if state else 'OFF'}")
+        """Switch the motor power relay: the same one as the transmitter's switch."""
+        if self._send_reliable({"target_id": bid, "cmd": "set_relay", "value": int(state)}):
+            self._boat_log(bid, f"TX: RELAY -> {'ON' if state else 'OFF'}")
 
     def _send_target_color(self):
         """
@@ -3841,6 +3869,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
             if hasattr(self, '_polling_timer'):
                 self._polling_timer.stop()
+            # What still waited is not for later: an AUTO pressed now must not go out at the
+            # next CONNECT
+            for bid, sender in self._senders.items():
+                for gone in sender.pending:
+                    self._boat_log(bid, f"NOT SENT: {gone.get('cmd')} (disconnected)")
+            self._senders = self._new_senders()
 
             self._connected = False
             self.btn_connect.setText("CONNECT")

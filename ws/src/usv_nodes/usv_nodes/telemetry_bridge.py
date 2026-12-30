@@ -56,13 +56,15 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import NavSatFix
 from std_msgs.msg import Float32, Int8, String
 from std_srvs.srv import SetBool, Trigger
-from usv_core import gcs_link
+from usv_core import gcs_link, version
 from usv_interfaces.msg import (NavStatus, Peer, TaskReport, TaskRequest, ThrusterPwm,
                                 WaypointArray)
 from usv_interfaces.srv import SetTargetColor, SetTask, SetWaypoint
 
+from usv_nodes.node_time import NodeTime
 
 IN_FLIGHT_S = 3.0                 # a service that has not answered for this long: try again
+CODE_S = 10.0                     # which code runs goes with the telemetry this often
 
 
 class TelemetryBridge(Node):
@@ -140,8 +142,11 @@ class TelemetryBridge(Node):
             'emergency_stop': self.create_client(Trigger, 'emergency_stop'),
             'nav_emergency_stop': self.create_client(Trigger, 'navigator/emergency_stop'),
         }
-        self.create_timer(0.02, self.poll)
-        self.create_timer(self.period, self.broadcast)
+        self.code, self.code_sent = version.code_version()[0], -math.inf
+        steady = NodeTime(self).clock
+        self.create_timer(0.02, self.poll, clock=steady)
+        self.create_timer(self.period, self.broadcast, clock=steady)
+        self.get_logger().info(f'code: {version.describe()}')
         names = ', '.join(link.name for link in self.links.links) or 'NONE'
         self.get_logger().info(f'telemetry_bridge: boat {self.boat}, links {names}, '
                                f'telemetry every {self.period:.1f} s on each')
@@ -289,6 +294,12 @@ class TelemetryBridge(Node):
             return
         self.in_flight, self.in_flight_t = cq, time.monotonic()
         left = {'n': len(ready)}
+        # An emergency stop is two services. With one of the nodes just starting again the other
+        # is told at once, but no ack: the GCS sends it again until both have done it
+        missing = [name for name, _ in calls if name not in dict(ready)]
+        if missing:
+            self.get_logger().error(f'{cmd}: {", ".join(missing)} not there yet; the GCS will '
+                                    'resend', throttle_duration_sec=1.0)
 
         def answered(future, name):
             left['n'] -= 1
@@ -298,7 +309,11 @@ class TelemetryBridge(Node):
                     self.get_logger().warn(f'{name}: {getattr(res, "message", "")}')
             except Exception as e:     # noqa: B902 (a failed call must not stop the bridge)
                 self.get_logger().error(f'{name}: {e}')
-            if left['n'] == 0:
+            if left['n'] > 0:
+                return
+            if missing:
+                self.in_flight = None     # its next copy is taken at once
+            else:
                 self.finish(cq)
 
         for name, req in ready:
@@ -328,6 +343,8 @@ class TelemetryBridge(Node):
         if packet is None or self.filter.last != self.acked:
             try:
                 packet = gcs_link.telemetry(self.state, self.boat, self.q, self.filter.last)
+                if self.code and now - self.code_sent >= CODE_S:
+                    packet['cv'], self.code_sent = self.code, now
             except (TypeError, ValueError) as e:
                 # A bad value must not take the link down (the boat would go deaf to the
                 # GCS, emergency stop included): skip this packet, say so

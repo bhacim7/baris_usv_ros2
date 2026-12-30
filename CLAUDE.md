@@ -18,7 +18,7 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
 - `docs/ARCHITECTURE.md` (İngilizce): mimari, konular, servisler, kararlar.
 - `docs/sistem-raporu.md`: kodun haritası ve veri akışı (§9 gerçek tekne, §10 RoboBoat 2027).
 
-## Durum (29 Aralık 2026)
+## Durum (30 Aralık 2026)
 - **Şu anki iş: Faz 7, gerçek tekne** (`docs/roboboat-2027.md` "Faz 7: AGX Thor"; hedefler §8 "Karar
   (Barış, 14 Kasım)" ve ARCHITECTURE §15). Azure'da (Thor) container, YOLO (28–30 fps), ZED, Orange Cube,
   röle, dört motor (pervanesiz) ve bütün tekne + kayıt (`boat.launch.py`, `daily-startup.md` §16.1)
@@ -33,6 +33,9 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   (1280 modeli 19,5 ms) ve iki ZED birlikte (seyir kamerası 21 fps) tamam; Gazebo bilgisayarda, tekne Orin'de `orin_s1`,
   `orin_s3` temiz. Taretin ZED'i 33281053 (polarize değil): `config/boats/marine.yaml`. 30 Aralık'ta Azure'un
   teknesinde Orange Cube, radyo 6 ve dört motor çalıştı. Kalan: Marine'in kendi Cube'u ve motorları, statik IP (`tekne-bilgisayari-kurulumu.md` §5).
+- **Hangi bilgisayarda hangi commit var:** `docs/tekne-bilgisayari-kurulumu.md` §0. Barış'ın attığı çıktıda `Code:` satırını
+  görünce tabloyu güncelle.
+- **30 Aralık incelemesi:** altı düzeltme (`docs/roboboat-2027.md` "30 Aralık incelemesi"); teknede daha denenmedi.
 - Pusula filtresinin gecikmesi artık kare hızından bağımsız, ~0,3 s (30 Aralık; 21 fps'te 0,44 s'ydi).
 - **Sıradaki (Barış):** dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
   Liste `docs/baris-yapacaklar.md`.

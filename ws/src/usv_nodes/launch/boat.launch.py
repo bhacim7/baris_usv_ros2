@@ -69,7 +69,7 @@ import time
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
-from usv_core import recording
+from usv_core import recording, version
 from usv_nodes import boat_nodes
 import yaml
 
@@ -98,6 +98,20 @@ def setup(context):
     if yes('auto') and not yes('sim'):
         raise RuntimeError('auto:=true is for sim:=true: the real boat starts in MANUAL, the '
                            'GCS puts it in AUTO')
+    return code_now() + parts(arg, yes, only, outputs)
+
+
+def code_now():
+    """Say which code this is, and when it was pulled but not built (new files, messages)."""
+    said = [LogInfo(msg=f'Code: {version.describe()}')]
+    if version.stale_build():
+        said.append(LogInfo(msg='!!! PULLED AFTER THE LAST BUILD: Ctrl+C, then colcon build '
+                            '--symlink-install --packages-select usv_interfaces usv_core '
+                            'usv_nodes'))
+    return said
+
+
+def parts(arg, yes, only, outputs):
     profile = boat_nodes.load_profile(arg('boat'))
     os.makedirs(BAGS, exist_ok=True)           # not in git: a new computer has none
     if yes('sim'):

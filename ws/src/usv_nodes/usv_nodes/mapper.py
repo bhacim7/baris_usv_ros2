@@ -35,6 +35,8 @@ from usv_core.world_map import enu, MapConfig, WorldMap
 from usv_interfaces.msg import DetectionArray, Landmark, LandmarkArray
 from visualization_msgs.msg import Marker, MarkerArray
 
+from usv_nodes.node_time import NodeTime
+
 COLORS = {    # RGB per kind; indicators take their current colour
     'buoy_red': (0.9, 0.1, 0.1), 'buoy_green': (0.1, 0.75, 0.2),
     'pole_red': (0.6, 0.0, 0.0), 'pole_green': (0.0, 0.45, 0.1),
@@ -84,6 +86,7 @@ class MapperNode(Node):
         # drifts, and what the camera sees would be put where it is not
         self.watch = SensorWatch({'gps': p('fix_max_age_s', FIX_MAX_AGE_S).value,
                                   'heading': p('heading_max_age_s', HEADING_MAX_AGE_S).value})
+        self.time = NodeTime(self)
         self.fix = None
         self.heading = None
         self.yaw_rate = 0.0           # deg/s, from /usv/imu
@@ -94,7 +97,7 @@ class MapperNode(Node):
         self.create_subscription(Imu, 'imu', self.on_imu, 50)
         self.map_pub = self.create_publisher(LandmarkArray, 'map', 10)
         self.marker_pub = self.create_publisher(MarkerArray, 'map/markers', 10)
-        self.create_timer(1.0 / publish_hz, self.publish)
+        self.create_timer(1.0 / publish_hz, self.publish, clock=self.time.clock)
         self.get_logger().info('mapper: mapping from power-on; origin = first GPS fix')
 
     # ------------------------------------------------------------------ inputs
@@ -112,7 +115,7 @@ class MapperNode(Node):
             self.track.append((e, n))
 
     def now_s(self):
-        return self.get_clock().now().nanoseconds * 1e-9
+        return self.time.now()
 
     def on_heading(self, msg):
         if math.isfinite(msg.data):

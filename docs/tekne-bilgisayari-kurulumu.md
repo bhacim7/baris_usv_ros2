@@ -8,6 +8,20 @@ Son güncelleme: 30 Aralık 2026 (Orin, Azure'un teknesinde Orange Cube, radyo 6
 
 ---
 
+## 0. Hangi bilgisayarda hangi kod var
+
+| Bilgisayar | Son bilinen commit | Ne zaman | Eksiği |
+|---|---|---|---|
+| Thor (Azure) | 25-26 Aralık'ın kodu (`c315090` ya da sonrası; tam numarası yazılmamış) | 26 Aralık, `uzun_1` | GPS kaymasının görevlere söylenmesi (mesaj değişti: **derlemek şart**), ZED seri numarası, pusula filtresi, LiDAR sürücüsü (**imaj**), 30 Aralık düzeltmeleri |
+| Orin (Marine) | `a17b479` (pusula filtresi; pull çıktısı görülmedi, büyük olasılıkla) | 30 Aralık, motor testi | LiDAR sürücüsü (gerekmiyor), 30 Aralık düzeltmeleri |
+| Barış'ın bilgisayarı | `main`'in ucu | - | - |
+
+Artık tahmin gerekmiyor: `boat.launch.py` ilk satırda `Code: <commit> (<dal>)` yazar, her kayıtta da vardır
+(`telemetry_bridge`'in `code:` satırı), GCS teknenin panelinde `CODE <commit>` der ve kendininkiyle aynı değilse söyler.
+`git pull` yapılıp derlenmemişse launch `PULLED AFTER THE LAST BUILD` yazar. Claude çıktıda gördükçe bu tabloyu günceller.
+
+---
+
 ## 1. Thor'un son hali
 
 | Ne | Değer |
@@ -113,7 +127,7 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 | ZED bir kez 3 s koptu | Bilinmiyor (başka kabloyla, kamera oynatılırken); sonra 10 dk sorunsuz | Orijinal kablo, vidası sıkı |
 | Cube'un verdiği yön kuzeye göre değil | Ayarı iki GPS bekliyor (`EK3_SRC1_YAW` 2), teknede bir tane var; dururken ~10°/dk kayıyor | Yön yalnız ZED'den; Cube'unki log'da `EKF heading` |
 | Cube hep `ARMED` | `ARMING_REQUIRE` 0 | Motor gücünü yalnız röle keser |
-| Kumanda kapanınca Cube fark etmiyor | Alıcı kayıtlı değerleri gönderiyor: çubuklar ortada, kanal 7 = 2011 | "RC satırında sayı var" kumandanın açık olduğunu **göstermez** |
+| Kumanda kapanınca Cube fark etmiyor | Alıcı kayıtlı değerleri gönderiyor: çubuklar ortada, kanal 7 = 2011 | `receiver OK` (30 Aralık'a kadar `transmitter OK`) kumandanın açık olduğunu **göstermez**: çubuğu oynat, `RC` sayısı değişmeli |
 | **Röle kendiliğinden açılabiliyor** | Röle anahtardan kapalıyken kumanda kapanırsa 988 → 2011 "anahtar açıldı" sayılır | Şimdilik böyle (Barış). Röle kapalıyken kumandayı kapatma; tekneye dokunmadan önce itici bataryasını çıkar |
 | Thor ya da USB giderse motorlar son komutta kalır | Cube son PWM'i tutar | Röleyi kumandadan kapat. Çözüm önerisi (Cube'da küçük betik) ertelendi |
 | Program açıkken kumandayla sürülemezdi (denenmeden, koddan bulundu) | Cube, Thor'un her yazışından sonra çubuk **oynayana** kadar Thor'un değerini tutar; Thor MANUAL'de de yarım saniyede bir 1500 yazıyordu | Bütün teknede `fc_bridge` MANUAL'de 1 s 1500 yazıp elini çeker |
@@ -202,7 +216,7 @@ teknesine** takıldı: Orange Cube (2.8), radyo 6 ve dört motor (2.9) çalışt
 - Röleyi program açtıysa kumandadaki anahtar kapalı durumdadır: kesmek için **aç-kapa**. Motor testinde röle açılınca
   anahtarı da aç, o zaman tek hareketle kesilir.
 - **Orin'in saati program çalışırken ~145 s ileri atladı** (log'dan; büyük olasılıkla açılışta geriydi, internetten düzeldi).
-  Launch'tan önce `timedatectl` → `System clock synchronized: yes`.
+  Düğümler artık saatten bağımsız (`node_time.py`); yine de kayıtların tarihi doğru olsun diye `timedatectl`'e bak.
 
 | Ne | Orin'de bulunan |
 |---|---|

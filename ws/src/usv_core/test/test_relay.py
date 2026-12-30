@@ -95,3 +95,19 @@ def test_retries_until_confirmed_then_stops():
     assert r.update(1, 2000.0) == 0
     assert r.update(0, 2000.04) is None                         # confirmed: done
     assert r.target is None
+
+
+def test_off_is_asked_for_until_it_is_off():
+    """An emergency stop does not give up (fc_bridge); ON still does, and takes OFF's place."""
+    said = []
+    r = RelayRetry(insist_off=True, log=said.append)
+    r.request(False)
+    sends = [t for t in (0.1 * k for k in range(1, 101)) if r.update(1, 100.0 + t) == 0]
+    assert len(sends) == 5 + 8                                  # 1.25 s of tries, then 1 a s
+    assert sum('NOT KNOWN TO BE OFF' in s for s in said) == 1
+    assert r.update(None, 111.5) == 0                           # not known is not off
+    assert r.update(0, 111.6) is None and r.target is None
+    r.request(False)
+    r.request(True)
+    assert [r.update(0, 200.0 + 0.3 * k) for k in range(8)] == [1] * 5 + [None] * 3
+    assert r.target is None

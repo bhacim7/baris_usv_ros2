@@ -13,8 +13,8 @@ Packets (as in 2026, usv_legacy utils/telem.py and core/nav_process.py):
                r relay (-1 unknown), tc ts Task 3 colour and its source, aq the last
                command done, kq (2027) the tasks still to come, '>'-joined, kd (2027)
                the tasks finished with, '>'-joined, sf (2027) the sensors the boat has
-               stopped for (gps, heading), only while it has; waypoint mini packets
-               {i, q, w, wa, wo}
+               stopped for (gps, heading), only while it has, cv (2027) the commit it
+               runs, every 10 s; waypoint mini packets {i, q, w, wa, wo}
   GCS -> boat  {target_id, cmd, ..., cq}: set_manual, set_task, set_gps, set_target_color,
                set_relay, emergency_stop, (2027) task (see task_request); cq = the
                command's number, the boat answers with aq in its telemetry; the GCS

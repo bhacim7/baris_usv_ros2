@@ -9,6 +9,9 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
 
+- [ ] **Thor açılınca (internet gerekir):** `git pull`, `docker compose build`, `docker compose up -d`, container'da derle, `boat_check.py`,
+      `only:=lidar`. Thor 26 Aralık'ın koduyla duruyor: **güncellemeden AUTO'ya geçme.** Orin'de de bir dahaki açılışta `git pull`,
+      `up -d`, derle.
 - [ ] **Dışarıda (Azure), kayıt açık. Adım adım liste: `disari-cikis.md`:**
   - Radyoyla uzaklık: GCS'de CSV işaretli, tekneden uzaklaş; `gcs/logs/`'taki dosyayı Claude okur.
   - GPS uydu sayısı ve doğruluğu; Cube'un yanında GPS beslemesi.

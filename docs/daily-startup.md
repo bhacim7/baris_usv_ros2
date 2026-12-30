@@ -969,7 +969,7 @@ Thor'da VS Code (SSH) terminali, klasör `~/usv_ros2`. Bir kez: `cp docker/boat.
 | İmajı kur (Dockerfile.boat değişince) | Thor | `docker compose build` |
 | Container'ı aç, içine gir | Thor | `docker compose up -d`, `docker compose exec usv bash` |
 | Derle (Gazebo paketleri yok) | container | `colcon build --symlink-install --packages-select usv_interfaces usv_core usv_nodes` |
-| Her şey yerinde mi | container | `python3 /ws/tools/boat_check.py` |
+| Her şey yerinde mi, hangi commit | container | `python3 /ws/tools/boat_check.py` |
 
 Kod bu bilgisayarda değişir ve push edilir; Thor yalnız çeker.
 
@@ -982,6 +982,7 @@ ZED + YOLO tek başına, itici komutu yok (container içinde):
 ```bash
 ros2 launch usv_nodes boat.launch.py only:=perception
 ```
+`boat.launch.py` her zaman önce `Code: <commit> (<dal>)` yazar; `PULLED AFTER THE LAST BUILD` derse kapat, derle.
 5 saniyede bir hızı ve sürenin nereye gittiğini yazar; saniyede bir kutulu kareyi
 `/ws/bags/perception.jpg` yapar (VS Code'da açık dursun). `look:=0` resmi kapatır, `model:=<dosya.engine>`
 başka model, `declination:=-6.0` Sarasota.

@@ -24,6 +24,7 @@ services:
     volumes:
       - /dev:/dev               # a camera or a serial port plugged in later is seen too
       - ./ws:/ws
+      - ./.git:/repo.git:ro     # which commit this is (usv_core/version.py)
       - ${HOME}/usv_models:/models
       - /usr/local/zed/settings:/usr/local/zed/settings       # the ZED's calibration files
       - zed_resources:/usr/local/zed/resources                # its depth models, once made

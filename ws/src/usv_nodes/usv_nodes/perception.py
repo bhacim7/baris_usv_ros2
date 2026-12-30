@@ -54,6 +54,8 @@ from usv_core.safety import usable_fix
 from usv_core.yolo import decode, Letterbox
 from usv_interfaces.msg import Detection, DetectionArray
 
+from usv_nodes.node_time import NodeTime
+
 GRAB_TIMEOUT_S = 5.0
 REPORT_S = 5.0
 ATTITUDE_S = 0.2
@@ -121,7 +123,7 @@ class Perception(Node):
         self.last_report = time.monotonic()
         self.compass_good = None
         self.compass = 'compass nothing'
-        self.create_timer(1.0, self.publish_fps)
+        self.create_timer(1.0, self.publish_fps, clock=NodeTime(self).clock)
         self.stopping = threading.Event()
         self.failure = None
         self.thread = threading.Thread(target=self.run, name='camera')

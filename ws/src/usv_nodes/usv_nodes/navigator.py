@@ -44,7 +44,8 @@ back (usv_core.safety.SensorWatch). The map stays in the frame of its first orig
 mapper restarts (usv_core.world_map.MapFrame). On shutdown (Ctrl+C or SIGTERM from launch)
 one neutral command goes out.
 
-Every time comes from the node clock; the buoys' last_seen uses the same clock.
+Every time is NodeTime's (node_time.py): Gazebo's clock in the simulation, on the boat one that
+setting the computer's clock does not move; the frames' and buoys' stamps are turned into it.
 
 Topic and service names are relative to the boat's namespace (sim.launch.py
 boat:=azure|marine): the /usv/... names above are /azure/... on Azure, /marine/... on Marine.
@@ -52,6 +53,7 @@ boat:=azure|marine): the /usv/... names above are /azure/... on Azure, /marine/.
 
 import math
 import signal
+import time
 
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Path
@@ -86,6 +88,7 @@ from usv_nodes.navigator_io import (buoy_to_object, debris_config_from, detectio
                                     mission_config_from, nav_config_from, path_points,
                                     marina_config_from, run_config_from, safe_passage_config_from,
                                     sprint_config_from, target_color)
+from usv_nodes.node_time import NodeTime
 
 NAN = float('nan')
 
@@ -99,6 +102,7 @@ class NavigatorNode(Node):
     def __init__(self):
         super().__init__('navigator')
         any_type = ParameterDescriptor(dynamic_typing=True)
+        self.time = NodeTime(self)
 
         def lookup(name, default):
             # Several readers may ask for the same parameter (roboboat.task_timeout_s: the
@@ -146,7 +150,7 @@ class NavigatorNode(Node):
                                          mission_started=False, manual=start_manual,
                                          log=self.get_logger().info,
                                          drive_cfg=self.drive_cfg, debris_cfg=self.debris_cfg,
-                                         mission=mission)
+                                         mission=mission, first_report=self.first_report())
         else:
             self.nav = TeknofestNavigator(self.cfg, start_time=self.now_s(),
                                           mission_started=False, manual=start_manual,
@@ -194,8 +198,8 @@ class NavigatorNode(Node):
         self.create_service(SetTargetColor, 'set_target_color', self.srv_set_color)
         self.create_service(Trigger, 'navigator/emergency_stop', self.srv_emergency)
 
-        self.create_timer(1.0 / max(1.0, self.cfg.loop_hz), self.tick)
-        self.create_timer(1.0 / status_hz, self.publish_status)
+        self.create_timer(1.0 / max(1.0, self.cfg.loop_hz), self.tick, clock=self.time.clock)
+        self.create_timer(1.0 / status_hz, self.publish_status, clock=self.time.clock)
         if self.roboboat and self.mission_name == 'roboboat_2027':
             m = self.nav.run
             self.get_logger().info(
@@ -225,7 +229,17 @@ class NavigatorNode(Node):
             '(GPS fix and heading)')
 
     def now_s(self):
-        return self.get_clock().now().nanoseconds * 1e-9
+        return self.time.now()
+
+    @staticmethod
+    def first_report():
+        """
+        Return where the reports' numbers begin: at the time, not at 1 again.
+
+        The GCS drops a number it has had: started again with the GCS open, the boat's second
+        run had none of its reports passed on to RoboCommand (found 2026-12-30).
+        """
+        return int(time.time()) % 10**6
 
     # ------------------------------------------------------------------ inputs
     def on_fix(self, msg):
@@ -243,6 +257,8 @@ class NavigatorNode(Node):
 
     def on_buoys(self, msg):
         self.buoys = [buoy_to_object(b) for b in msg.buoys]
+        for buoy in self.buoys:
+            buoy['last_seen'] = self.time.of(buoy['last_seen'])
 
     def on_map(self, msg):
         before = self.map_frame.restarts
@@ -276,8 +292,8 @@ class NavigatorNode(Node):
             self.get_logger().info(f'IVC: {msg.name} on {msg.task} ({msg.link}): our turn')
 
     def on_detections(self, msg):
-        self.perception.detections, self.perception.detections_time = \
-            detections_to_dicts(msg)
+        self.perception.detections, stamp = detections_to_dicts(msg)
+        self.perception.detections_time = self.time.of(stamp)
 
     def on_relay(self, msg):
         self.nav.relay_on = None if msg.data < 0 else int(msg.data)

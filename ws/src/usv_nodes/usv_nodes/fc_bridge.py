@@ -56,6 +56,8 @@ from usv_core import fc  # noqa: E402
 from usv_core.relay import RelayRetry  # noqa: E402
 from usv_interfaces.msg import NavStatus, ThrusterPwm  # noqa: E402
 
+from usv_nodes.node_time import NodeTime  # noqa: E402
+
 FIELDS = ('rear_left', 'rear_right', 'front_left', 'front_right', 'steer')
 RELAY_STATUS_ID = 376
 RC_RECEIVER = 65536                    # MAV_SYS_STATUS_SENSOR_RC_RECEIVER
@@ -104,7 +106,7 @@ class FcBridge(Node):
             release_s=release_s if hand_over else None)
         if min(self.outputs.channels.values()) < 1:
             raise RuntimeError(f'output channels not set: {self.outputs.channels}')
-        self.relay = RelayRetry(log=lambda m: self.get_logger().info(m))
+        self.relay = RelayRetry(log=lambda m: self.get_logger().info(m), insist_off=True)
         self.lock = threading.Lock()          # one writer on the port at a time
 
         self.get_logger().info(f'{port}: waiting for the flight controller')
@@ -156,8 +158,9 @@ class FcBridge(Node):
         self.stopping = threading.Event()
         self.thread = threading.Thread(target=self.listen, name='mavlink', daemon=True)
         self.thread.start()
-        self.create_timer(0.02, self.tick)
-        self.create_timer(0.5, self.publish_relay)
+        steady = NodeTime(self).clock         # the watch goes on when the clock is set
+        self.create_timer(0.02, self.tick, clock=steady)
+        self.create_timer(0.5, self.publish_relay, clock=steady)
         self.get_logger().info(
             f'fc_bridge ready: system {self.fc.target_system}, channels '
             f'{self.outputs.channels}, outputs '
@@ -356,10 +359,10 @@ class FcBridge(Node):
         if power is not None and power.voltage_battery not in (0, fc.UNKNOWN_16):
             parts.append(f'{power.voltage_battery / 1000.0:.1f} V')
         parts.append('relay ' + {None: '?', 0: 'off', 1: 'on'}[self.relay_state()])
-        # The channel values stay when the transmitter is gone (seen on Azure, 2026-12-23): the
-        # FC's own word on it goes first
+        # Of the RECEIVER: it goes on sending its stored values when the transmitter is off (seen
+        # on Azure, 2026-12-23 and 30). That the transmitter is on shows only in values that move
         if power is not None:
-            parts.append('transmitter ' + (
+            parts.append('receiver ' + (
                 'not heard yet' if not power.onboard_control_sensors_present & RC_RECEIVER else
                 'OK' if power.onboard_control_sensors_health & RC_RECEIVER else 'LOST'))
         rc = self.last.get('RC_CHANNELS')

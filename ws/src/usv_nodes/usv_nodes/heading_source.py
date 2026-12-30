@@ -25,6 +25,8 @@ from std_msgs.msg import Float32
 from usv_core.heading import current_heading, SOURCES
 from usv_core.safety import HEADING_MAX_AGE_S
 
+from usv_nodes.node_time import NodeTime
+
 
 class HeadingSource(Node):
 
@@ -37,12 +39,13 @@ class HeadingSource(Node):
             self.get_logger().warn(
                 f'unknown source {self.source!r}: legacy falls back to the ZED heading')
 
+        self.time = NodeTime(self)
         self.zed = None               # (value, when heard)
         self.fc = None
         self.create_subscription(Float32, 'heading/zed', self.on_zed, 10)
         self.create_subscription(Float32, 'heading/fc', self.on_fc, 10)
         self.pub = self.create_publisher(Float32, 'heading', 10)
-        self.create_timer(1.0 / rate_hz, self.publish)
+        self.create_timer(1.0 / rate_hz, self.publish, clock=self.time.clock)
         self.get_logger().info(f'heading_source: {self.source} at {rate_hz:.0f} Hz')
 
     def on_zed(self, msg):
@@ -52,7 +55,7 @@ class HeadingSource(Node):
         self.fc = (msg.data, self.now_s())
 
     def now_s(self):
-        return self.get_clock().now().nanoseconds * 1e-9
+        return self.time.now()
 
     def current(self, sample):
         """Return a source's value, or None if it was not heard within max_age_s."""

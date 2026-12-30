@@ -330,7 +330,7 @@ RoboCommand (10.10.10.1:50000) ──Ethernet── GCS ──Ubiquiti (ana)─�
 
 **Zaman çizelgesi:** teslimler (Proof of Readiness videosu) Ocak 2027 → yarışma 18 Şubat 2027.
 
-### Güncel durum (29 Aralık 2026)
+### Güncel durum (30 Aralık 2026)
 
 **Şu anki iş: Faz 7, gerçek tekne (23 Aralık'ta başladı).** Plan ve durum aşağıda, "Faz 7: AGX
 Thor": Thor'da bütün tekne karada çalıştı, üç radyo tek ağda. Radyolar kendi mesajlarımızla da
@@ -2219,6 +2219,23 @@ Kurulum ve ölçümler `tekne-bilgisayari-kurulumu.md` §5'te. Gazebo bilgisayar
    süreyi söylüyor, gecikme 10-30 fps arasında ~0,3 s; 30 fps'te sonuç eskisiyle aynı. Tekne ve simülasyon aynı kodu kullanır.
 2. **Motor kanalları iki tekne için tek** (`fc_bridge.yaml`, Azure'da ölçülen). Marine'de farklı çıkarsa tekne profiline
    taşınacak; `motor_test.py --boat marine` söyleyecek. Kameranın antene göre yeri de tek (`perception.yaml`).
+
+### 30 Aralık incelemesi (teknede çalışan düğümler, haberleşme, görev yöneticisi, GCS)
+Bu dosyaları okuyarak bulunan ve düzeltilen. Birim testleri geçti; Gazebo'da `ready_s3` temiz (17,5 s, kapı ortasından 4 ve 1 cm, temas 0).
+Teknede, gerçek radyoyla ve iki tekneyle daha denenmedi:
+1. **İkinci koşunun raporları kayboluyordu.** Raporların numarası her koşuda 1'den başlıyor, GCS gördüğü numarayı atıyordu: GCS
+   açık kalıp teknenin programı yeniden başlayınca hiçbir rapor RoboCommand'a gitmezdi. Numara artık saatten başlıyor.
+2. **Acil durdurma yarım kalabiliyordu.** İki parçası var (navigator, Cube). Biri o an yeniden başlıyorsa yalnız öbürü duruyor,
+   ama GCS'ye "yapıldı" deniyordu. Artık ikisi de yapana kadar onay yok, GCS yineliyor.
+3. **Röle kapatma 1,25 s sonra vazgeçiyordu** (eski kodda da). `fc_bridge` artık röle kapandı diyene kadar saniyede bir istiyor.
+4. **Bilgisayarın saati değişirse** (Orin'de ~145 s atladı) görev süreleri şaşıyor, geri alınırsa zamanlayıcılar ve "navigator sustu, 1500"
+   koruması duruyordu. Tekne düğümleri artık saatten bağımsız sayıyor (`usv_nodes/node_time.py`); simülasyon Gazebo saatinde, aynı.
+5. **GCS bağlı değilken "EMERGENCY STOP SENT" yazıyordu**, oysa bir şey gitmiyordu. Artık `NOT CONNECTED, NOT SENT`. Bağlantı kesilince
+   bekleyen komutlar siliniyor (bekleyen AUTO sonraki CONNECT'te gitmesin). Çit ihlalinde her pakette bir komut kuyruğa giriyordu, artık bir kez.
+6. `transmitter OK` alıcıyı anlatıyordu: `receiver OK` oldu.
+
+Eklenen: hangi commit çalışıyor (`usv_core/version.py`; launch, kayıt, `boat_check.py` ve GCS'de). Bunun için `.git` container'a salt
+okunur bağlanıyor: `docker compose up -d` container'ı bir kez yeniden kurar.
 
 ### Bekleyenler
 - Gazebo'da taret; ikinci kameranın haritaya katılması (taret açısı + tekne yönü).

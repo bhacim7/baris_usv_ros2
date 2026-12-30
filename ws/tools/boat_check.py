@@ -5,8 +5,8 @@ Say whether the boat's computer has what the boat's nodes need; changes nothing.
     python3 /ws/tools/boat_check.py          # in the boat's container, on the Thor
 
 One line each: ROS 2, our packages, OpenCV, the GPU, TensorRT, the ZED SDK and its cameras,
-pymavlink, the serial ports. MISSING is a fault of the image or the build; NOT CONNECTED is
-only hardware that is not plugged in.
+pymavlink, the serial ports, which commit it is. MISSING is a fault of the image or the build;
+NOT CONNECTED is only hardware that is not plugged in (the lidar's driver: only Azure's image).
 """
 
 import ctypes
@@ -51,8 +51,20 @@ def ports():
                             + glob.glob('/dev/ttyUSB*')))
 
 
+def code():
+    from usv_core import version
+    return version.describe() + (', PULLED AFTER THE LAST colcon build' if version.stale_build()
+                                 else '')
+
+
+def lidar_driver():
+    from ament_index_python.packages import get_package_prefix
+    return get_package_prefix('rslidar_sdk')
+
+
 SOFTWARE = (('ROS 2 (rclpy)', module('rclpy')),
             ('usv_core', module('usv_core')),
+            ('code', code),
             ('usv_interfaces', module('usv_interfaces.msg')),
             ('NumPy', module('numpy')),
             ('OpenCV', module('cv2')),
@@ -60,7 +72,7 @@ SOFTWARE = (('ROS 2 (rclpy)', module('rclpy')),
             ('TensorRT', module('tensorrt')),
             ('ZED', zed),
             ('pymavlink', module('pymavlink.mavutil')))
-HARDWARE = (('ZED camera', cameras), ('serial ports', ports))
+HARDWARE = (('ZED camera', cameras), ('serial ports', ports), ('lidar driver', lidar_driver))
 
 
 def main():
