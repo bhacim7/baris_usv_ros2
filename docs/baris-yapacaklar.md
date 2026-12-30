@@ -134,8 +134,6 @@ Kopyaları ayıklanmış veri setiyle eğitim sürüyor (28 Aralık; 19.358 eği
 
 ## 6. Kararını beklediklerim
 
-- [ ] **Pusula filtresi kare hızından bağımsız olsun mu?** (Bulundu 29 Aralık: Marine 21 fps'te giderken pusula 0,12 s daha
-      geride kalır.) Önerim evet; küçük değişiklik, `roboboat-2027.md` "AGX Orin" madde 1.
 - [ ] **E-posta adresin herkese açık depoda** (6 dosyada: `package.xml`, `setup.py`, `model.config`): GitHub'ın gizli
       adresiyle değiştirilsin mi? Eski commit'lerde kalır.
 - [ ] GCS sağ tık "For USV 2..." ne için kullanılacak?

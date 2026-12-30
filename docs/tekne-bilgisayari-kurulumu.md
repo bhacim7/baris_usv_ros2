@@ -210,7 +210,7 @@ Yani ikinci ZED derinliğiyle birlikte taşınıyor, USB kameraya gerek yok. Şi
 şamandıra); son karar yeni modelin iki boydaki doğruluğuyla. Ölçülmeyen: taret görüntüsünde de YOLO, film, bütün düğümler,
 bir saatlik ısı. Hız gerekirse: hazırlık (6 ms) ve okuma YOLO'yla aynı anda yapılabilir, şimdi sırayla.
 - Başka programın kullandığı ZED listede numara yerine `0` görünür.
-- 21 fps'te pusula filtresi 0,12 s daha geride kalır: düzeltilecek (`roboboat-2027.md` "AGX Orin", madde 1).
+- 21 fps'te pusula filtresi 0,12 s daha geride kalıyordu: düzeltildi, 30 Aralık (`roboboat-2027.md` "AGX Orin", madde 1).
 
 **Bilgisayar ortak kullanılıyor:** içinde başka projeler, bir durmuş container ve imajlar var. `docker system prune`
 ve `sudo apt upgrade` yok. Wi-Fi ağı 192.168.1.x olabiliyor, teknelerin Ubiquiti adresleriyle aynı aralık: suda Wi-Fi kapalı.

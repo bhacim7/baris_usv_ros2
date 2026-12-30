@@ -2211,12 +2211,12 @@ Kurulum ve ölçümler `tekne-bilgisayari-kurulumu.md` §5'te. Gazebo bilgisayar
 `orin_s2` yanlışlıkla kapatıldı, yok. Bilgisayarda Azure, Orin'de Marine ya da iki tekne iki Jetson'da **hiç denenmedi**:
 `sim.launch.py boat_nodes:=false` tek tekne için yazıldı, birden çoğunu kabul etmiyor.
 
-**29 Aralık incelemesi (son gözden geçirmeden, 25 Aralık'tan beri değişen tekne ve GCS kodu, belgeler). Bulunan, düzeltilmedi:**
+**29 Aralık incelemesi (son gözden geçirmeden, 25 Aralık'tan beri değişen tekne ve GCS kodu, belgeler). Bulunan:**
 1. **Pusula filtresi kare başına çalışıyor** (`usv_core/heading.py`, eski koddan), gecikmesi kare hızıyla büyüyor: 30 fps 0,32 s,
    25 fps 0,38, 21 fps 0,44, 15 fps 0,63. Görevler ve harita 30 fps'e göre ayarlı (`HEADING_LAG_S` 0,35, `heading_lag_s` 0,25).
    Marine 21 fps'te 20 °/s dönerken yönü 2,5° daha geride sanır: 10 m'deki şamandıra 0,4 m yana kayar. Simülasyon bunu göstermedi:
-   orada kamera ~28-30 fps. Çözüm hazır ve hesapla denendi: `process_variance` geçen süreye göre ölçeklenirse gecikme
-   21 fps'te 0,31 s kalıyor, dururken gürültü aynı (±0,2°). Eski filtrenin gövdesi (altın testler) değişmez, çağıran verir.
+   orada kamera ~28-30 fps. **Düzeltildi (30 Aralık):** `zed_heading(..., dt_s)` filtreye geçen
+   süreyi söylüyor, gecikme 10-30 fps arasında ~0,3 s; 30 fps'te sonuç eskisiyle aynı. Tekne ve simülasyon aynı kodu kullanır.
 2. **Motor kanalları iki tekne için tek** (`fc_bridge.yaml`, Azure'da ölçülen). Marine'de farklı çıkarsa tekne profiline
    taşınacak; `motor_test.py --boat marine` söyleyecek. Kameranın antene göre yeri de tek (`perception.yaml`).
 

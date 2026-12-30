@@ -93,6 +93,7 @@ class Perception(Node):
         self.heading = None           # /usv/heading
         self.fix = None               # /usv/fix (lat, lon)
         self.filter = HeadingFilter()
+        self.compass_at = None        # when the filter had its last sample
         self.create_subscription(Float32, 'heading', self.on_heading, 10)
         self.create_subscription(NavSatFix, 'fix', self.on_fix, 10)
         self.heading_pub = self.create_publisher(Float32, 'heading/zed', 10)
@@ -256,8 +257,10 @@ class Perception(Node):
             say = self.get_logger().info if good else self.get_logger().warn
             say(f'ZED compass: {state}')
         if math.isfinite(compass.magnetic_heading):
-            heading = float(zed_heading(self.filter, compass.magnetic_heading,
-                                        self.declination))
+            now, last = time.monotonic(), self.compass_at
+            self.compass_at = now
+            heading = float(zed_heading(self.filter, compass.magnetic_heading, self.declination,
+                                        None if last is None else now - last))
             self.heading_pub.publish(Float32(data=heading))
             self.compass = f'compass {heading:.0f} deg {str(state).split(".")[-1]}'
 

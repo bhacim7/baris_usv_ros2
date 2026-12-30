@@ -55,6 +55,32 @@ def test_zed_heading_is_filter_then_declination():
     assert LEGACY_DECLINATION_DEG == 6.0
 
 
+@pytest.mark.parametrize('fps', (30, 25, 21, 15, 10))
+def test_the_lag_is_the_same_at_any_frame_rate(fps):
+    f, h, behind = HeadingFilter(), 350.0, None
+    for _ in range(5 * fps):
+        zed_heading(f, h, 0.0, 1.0 / fps)
+    for _ in range(8 * fps):                              # 20 deg/s, through north
+        h = (h + 20.0 / fps) % 360.0
+        behind = (h - zed_heading(f, h, 0.0, 1.0 / fps) + 180.0) % 360.0 - 180.0
+    assert behind / 20.0 == pytest.approx(0.30, abs=0.04)      # field_places counts on 0.35
+
+
+def test_at_30_a_second_the_time_changes_nothing():
+    ours, legacy = HeadingFilter(), LegacyFilter(process_variance=1e-3,
+                                                 measurement_variance=1e-1)
+    for raw in raw_heading_stream(3, 1000):
+        assert zed_heading(ours, raw, 0.0, 1.0 / 30.0) == pytest.approx(
+            legacy.update(raw), abs=1e-6)
+
+
+def test_a_long_gap_does_not_stop_the_filter():
+    f = HeadingFilter()
+    zed_heading(f, 100.0, 0.0)
+    assert 160.0 < zed_heading(f, 180.0, 0.0, 30.0) < 180.0
+    assert zed_heading(f, 180.0, 0.0, 0.0) <= 180.0            # twice at the same time
+
+
 def test_declination_is_a_parameter():
     assert zed_heading(HeadingFilter(), 10.0, declination_deg=-6.0) == pytest.approx(4.0)
     assert zed_heading(HeadingFilter(), 3.0, declination_deg=-6.0) == pytest.approx(357.0)

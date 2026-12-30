@@ -91,6 +91,7 @@ class FakePerception(Node):
             normal_mean_s=p('fps_normal_mean_s', 20.0).value,
             slow_mean_s=p('fps_slow_mean_s', 2.0).value)
         self.heading_filter = HeadingFilter()   # camera_process: process 1e-3, measurement 1e-1
+        self.compass_at = None        # when it had its last sample, as in perception
 
         # Camera and YOLO
         self.cam = CameraModel(
@@ -214,7 +215,10 @@ class FakePerception(Node):
         field = body_field(self.field_enu, self.orientation)
         raw = magnetic_heading_deg(field, self.orientation, self.hard_iron)
         raw = (raw + self.compass_offset + self.rng.gauss(0.0, self.heading_noise)) % 360.0
-        heading = zed_heading(self.heading_filter, raw, self.declination)
+        now, last = self.now(), self.compass_at
+        self.compass_at = now
+        heading = zed_heading(self.heading_filter, raw, self.declination,
+                              None if last is None else now - last)
         self.heading_pub.publish(Float32(data=float(heading)))
 
         if self.antenna_enu is None:

@@ -33,8 +33,7 @@ Docker içinde (Gazebo Harmonic + VRX), gerçek tekneler Jetson. Hedef: RoboBoat
   (1280 modeli 19,5 ms) ve iki ZED birlikte (seyir kamerası 21 fps) tamam; Gazebo bilgisayarda, tekne Orin'de `orin_s1`,
   `orin_s3` temiz. Taretin ZED'i 33281053 (polarize değil): `config/boats/marine.yaml`. Kalan: Orange Cube, radyo 6, motorlar,
   statik IP (`tekne-bilgisayari-kurulumu.md` §5).
-- **Bulundu, düzeltilmedi (29 Aralık):** pusula filtresinin gecikmesi kare hızına bağlı (30 fps 0,32 s, 21 fps 0,44 s);
-  `roboboat-2027.md` "AGX Orin".
+- Pusula filtresinin gecikmesi artık kare hızından bağımsız, ~0,3 s (30 Aralık; 21 fps'te 0,44 s'ydi).
 - **Sıradaki (Barış):** Orin'e Orange Cube ve radyo, dışarıda GPS / pusula / harita, dümen servoları, acil durdurma kuralı. Başvurular 13 Ocak 2027; Proof of Readiness videosu Ocak'ta (günü ve yeri daha belli değil).
   Liste `docs/baris-yapacaklar.md`.
 - Simülasyonda 2027 görevlerinin Core seviyeleri iki teknede çalışıyor (son koşular `drift_s1`,
