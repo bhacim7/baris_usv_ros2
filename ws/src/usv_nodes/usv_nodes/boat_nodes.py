@@ -10,7 +10,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch_ros.actions import Node
-from usv_core import boat as usv_boat
+from usv_core import boat as usv_boat, gcs_link
 import yaml
 
 
@@ -146,20 +146,7 @@ def telemetry_node(profile, boats, serial_port, gcs_host=None, boat_host=None):
                 respawn=True, respawn_delay=2.0)
 
 
-def find_rfd(ports=None):
-    """
-    Return the RFD900x radio's port: the one serial adapter that is not the Orange Cube.
-
-    '' = none plugged in; more than one is an error (say which: rfd:=/dev/serial/by-id/...).
-    """
-    if ports is None:
-        ports = glob.glob('/dev/serial/by-id/*')
-    ports = sorted(p for p in ports
-                   if not any(n in p.lower() for n in ('cube', 'ardupilot', 'hex')))
-    if len(ports) > 1:
-        raise RuntimeError('more than one serial adapter, say which is the radio (rfd:=...): '
-                           + ', '.join(ports))
-    return ports[0] if ports else ''
+find_rfd = gcs_link.find_radio
 
 
 # The course file's hints say where things are in the simulation's course

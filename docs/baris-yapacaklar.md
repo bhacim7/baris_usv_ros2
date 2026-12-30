@@ -9,9 +9,9 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 ## 1. Sıradaki işler
 
-- [ ] **Thor açılınca (internet gerekir):** `git pull`, `docker compose build`, `docker compose up -d`, container'da derle, `boat_check.py`,
-      `only:=lidar`. Thor 26 Aralık'ın koduyla duruyor: **güncellemeden AUTO'ya geçme.** Orin'de de bir dahaki açılışta `git pull`,
-      `up -d`, derle.
+- [ ] **Thor (30 Aralık gecesi güncellendi, LiDAR sürücüsü kuruldu):** yeni kodla kuru deneme (Cube, kamera, radyo, acil durdurma).
+      **Orin'de** bir dahaki açılışta `git pull`, `up -d`, derle.
+- [ ] **Thor'un Type-C'si:** batarya ile açılınca da çoğaltıcıyı kaçırıyor mu? Aynı girişte çıkarıp takmak yetiyor mu?
 - [ ] **Dışarıda (Azure), kayıt açık. Adım adım liste: `disari-cikis.md`:**
   - Radyoyla uzaklık: GCS'de CSV işaretli, tekneden uzaklaş; `gcs/logs/`'taki dosyayı Claude okur.
   - GPS uydu sayısı ve doğruluğu; Cube'un yanında GPS beslemesi.

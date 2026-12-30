@@ -272,6 +272,26 @@ def test_a_radio_that_goes_away_is_opened_again(tmp_path, monkeypatch):
         gcs_link.SerialLink(str(port), 12345)
 
 
+def test_a_radio_seen_only_later_is_found_by_itself(monkeypatch):
+    monkeypatch.setattr(gcs_link, 'REOPEN_S', 0.0)
+    cube, plugged = '/dev/serial/by-id/usb-CubePilot_CubeOrange+-if00', []
+    monkeypatch.setattr(gcs_link.glob, 'glob', lambda pattern: [cube] + plugged)
+    link = gcs_link.SerialLink(gcs_link.AUTO, must_open=False)
+    assert link.lost == 'no radio plugged in' and link.read() == b''
+    master, slave = pty.openpty()
+    tty.setraw(slave)
+    plugged.append(os.ttyname(slave))
+    assert link.read() == b'' and link.lost == ''    # open: what was waiting unread is old
+    os.write(master, b'{"i":2}\n')
+    assert link.read() == b'{"i":2}\n'
+    plugged.append('/dev/serial/by-id/another')
+    link._gone('pulled out')
+    assert link.read() == b'' and 'more than one' in link.lost
+    link.close()
+    os.close(slave)
+    os.close(master)
+
+
 def test_windows_has_no_termios():
     """Check that the GCS can import the link there (2026-12-25: it could not)."""
     code = ('import sys; sys.modules["termios"] = sys.modules["fcntl"] = None; '

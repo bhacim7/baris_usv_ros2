@@ -39,6 +39,7 @@ the air (Peers).
 """
 
 import binascii
+import glob
 import json
 import math
 import os
@@ -552,6 +553,23 @@ BAUDS = {} if termios is None else {
     9600: termios.B9600, 19200: termios.B19200, 38400: termios.B38400,
     57600: termios.B57600, 115200: termios.B115200}
 REOPEN_S = 1.0                    # a radio that has gone is looked for this often
+AUTO = 'auto'                     # SerialLink's path: whichever port the radio is on (find_radio)
+
+
+def find_radio(ports=None):
+    """
+    Return the RFD900x radio's port: the one serial adapter that is not the Orange Cube.
+
+    '' = none plugged in; more than one is an error (say which: rfd:=/dev/serial/by-id/...).
+    """
+    if ports is None:
+        ports = glob.glob('/dev/serial/by-id/*')
+    ports = sorted(p for p in ports
+                   if not any(n in p.lower() for n in ('cube', 'ardupilot', 'hex')))
+    if len(ports) > 1:
+        raise RuntimeError('more than one serial adapter, say which is the radio (rfd:=...): '
+                           + ', '.join(ports))
+    return ports[0] if ports else ''
 
 
 class SerialLink:
@@ -564,7 +582,9 @@ class SerialLink:
 
     A port that goes away while in use (the USB plug, a power dip) is opened again as soon as
     it is back, whoever holds the link does nothing: `lost` says why it is gone, '' = open.
-    must_open=False: a port that is not there yet is waited for in the same way.
+    must_open=False: a port that is not there yet is waited for in the same way. path AUTO: the
+    radio's port, looked for each time (the Thor's USB-C often shows its hub only once it was
+    pulled out and put back, after the program had started; 2026-12-30).
     """
 
     name = 'rfd'
@@ -587,8 +607,19 @@ class SerialLink:
                 raise
             self._gone(e)
 
+    def _path(self):
+        if self.path != AUTO:
+            return self.path
+        try:
+            path = find_radio()
+        except RuntimeError as e:
+            raise OSError(str(e)) from e
+        if not path:
+            raise OSError('no radio plugged in')
+        return path
+
     def _open(self):
-        fd = os.open(self.path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        fd = os.open(self._path(), os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         # One reader per radio: a second program reading the port would take half the bytes
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

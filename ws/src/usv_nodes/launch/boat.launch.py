@@ -15,7 +15,8 @@ nowhere (they are recorded).
     hint_marina:=  hint_task2:=      starts, seen from the shore; empty = it looks for it. The
                            course file's own hints are the simulation's and are left out
     gcs:=192.168.1.10      the GCS on the network; empty = telemetry_bridge.yaml's; no = none
-    rfd:=<port>            the radio; empty = the serial adapter that is not the Cube; no = none
+    rfd:=<port>            the radio; empty = the serial adapter that is not the Cube, looked for
+                           until it is there; no = none
 
 Recording, with the whole boat always (record:=no: none), else with record:=<name> or yes:
 
@@ -69,13 +70,15 @@ import time
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
-from usv_core import recording, version
+from usv_core import gcs_link, recording, version
 from usv_nodes import boat_nodes
 import yaml
 
 COURSE = '/ws/src/usv_sim/courses/roboboat_2027.yaml'
 BAGS = '/ws/bags'
 VIDEOS = '/ws/videos'
+NO_RADIO = ('!!! NOT PLUGGED IN (or not seen: pull its USB out and put it back). It is looked '
+            'for all the time')
 PARTS = ('perception', 'fc', 'sensors', 'lidar')
 HINT_ARGS = {task: 'hint_' + task for task in boat_nodes.HINTS}
 
@@ -193,7 +196,8 @@ def whole_boat(arg, profile, outputs, look, name):
     navigator['start_manual'] = True
     gcs, rfd = arg('gcs'), arg('rfd')
     gcs = '' if gcs.lower() in recording.NO else gcs or None
-    rfd = '' if rfd.lower() in recording.NO else rfd or boat_nodes.find_rfd()
+    rfd = '' if rfd.lower() in recording.NO else \
+        rfd or boat_nodes.find_rfd() or gcs_link.AUTO
     given = ', '.join(f'{t} {h}' for t, h in hints.items() if h) or 'none'
     return [
         LogInfo(msg=f'Boat {profile.name} (number {profile.number}), mission '
@@ -201,7 +205,7 @@ def whole_boat(arg, profile, outputs, look, name):
         LogInfo(msg='MOTORS: the navigator drives them in AUTO, the transmitter in MANUAL. '
                 'Starting in MANUAL' if outputs else
                 'A DRY RUN: nothing goes to the motors (outputs:=true)'),
-        LogInfo(msg=f'Radio: {rfd or "NONE"}'),
+        LogInfo(msg='Radio: ' + (NO_RADIO if rfd == gcs_link.AUTO else rfd or 'NONE')),
         boat_nodes.perception_node(profile, look),
         boat_nodes.fc_node(profile, outputs, transmitter_in_manual=True),
         boat_nodes.telemetry_node(profile, boat_nodes.fleet(), rfd, gcs_host=gcs),

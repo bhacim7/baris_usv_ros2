@@ -12,7 +12,7 @@ Son güncelleme: 30 Aralık 2026 (Orin, Azure'un teknesinde Orange Cube, radyo 6
 
 | Bilgisayar | Son bilinen commit | Ne zaman | Eksiği |
 |---|---|---|---|
-| Thor (Azure) | 25-26 Aralık'ın kodu (`c315090` ya da sonrası; tam numarası yazılmamış) | 26 Aralık, `uzun_1` | GPS kaymasının görevlere söylenmesi (mesaj değişti: **derlemek şart**), ZED seri numarası, pusula filtresi, LiDAR sürücüsü (**imaj**), 30 Aralık düzeltmeleri |
+| Thor (Azure) | `1b80f2f`, derlendi, imaj yeni (LiDAR sürücüsü var) | 30 Aralık gecesi | Radyoyu sonradan da arayan düzeltme. Yeni kodla bütün tekne daha denenmedi (önceki: `6e41dd6`, 27 Aralık) |
 | Orin (Marine) | `a17b479` (pusula filtresi; pull çıktısı görülmedi, büyük olasılıkla) | 30 Aralık, motor testi | LiDAR sürücüsü (gerekmiyor), 30 Aralık düzeltmeleri |
 | Barış'ın bilgisayarı | `main`'in ucu | - | - |
 
@@ -188,7 +188,15 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
 - Bütün ayar ve ölçümler: Barış'ın bilgisayarında `~/Downloads/RFD900x_Windows_sonuclari.pdf` (depoda
   değil).
 
+- **Thor'un Type-C girişi açılışta takılı çoğaltıcıyı görmeyebiliyor** (Barış, 30 Aralık: `lsusb`'de ne Lenovo ne FTDI vardı). Fişi çıkarıp
+  öbür girişe takınca, sonra geri alınca ikisi de geldi. Arıza çoğaltıcıda değil: NVIDIA forumunda aynı kitte çok kişide var
+  (38.4'te de), kesin çözümü yayımlanmamış. **Her açılıştan sonra** `lsusb`'de `FT232` var mı bak. Program artık radyoyu
+  sonradan da buluyor: launch `NOT PLUGGED IN` derse fişi çıkar tak, `rfd is back` yazmalı, yeniden başlatmak gerekmez.
+
 ### 4.2 3D LiDAR (Azure): RoboSense Fairy 48, sürücüsü hazır, kendisi yolda
+**30 Aralık:** Thor'da imaj kuruldu, sürücü açıldı, LiDAR yokken beklenen `ERRCODE_MSOPTIMEOUT` geldi. Ctrl+C'de `terminate called` /
+`exit code -6` RoboSense'in kendi kapanış hatası, zararsız.
+
 **Gelmeden (Thor):** `git pull`, `docker compose build` (yalnız son katmanlar), `docker compose up -d`, container'da derle. Sonra:
 1. `ros2 pkg prefix rslidar_sdk` → `/opt/rslidar/install/rslidar_sdk`
 2. `ros2 launch usv_nodes boat.launch.py only:=lidar` → `RSLidar_SDK Version: v1.5.20`, sonra saniyede bir
@@ -325,6 +333,7 @@ Sıra yine aynı: 2.2 bak → 2.3 kur → 2.4 derle → 2.6 model → 2.7 ZED �
 ## 6. Kaynaklar (24 Aralık 2026'da bakıldı)
 - NVIDIA, AGX Orin hızlı başlangıç: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/quick_start.html
 - NVIDIA, flash yolları: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/setup_bsp.html
+- NVIDIA forumu, Thor'un Type-C girişleri: https://forums.developer.nvidia.com/t/issues-with-the-usb-c-port-5b-on-the-jetson-thor-developer-kit/372586
 - NVIDIA, JetPack bileşenleri: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/setup_jetpack.html
 - NVIDIA, Docker: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/setup_docker.html
 - NVIDIA, USB-C girişleri, 192.168.55.1: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/howto.html
