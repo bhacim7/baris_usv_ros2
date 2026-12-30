@@ -3520,16 +3520,36 @@ class MainWindow(QtWidgets.QMainWindow):
                 self._boat_log(bid, f"⚠ COMMAND NOT DELIVERED: {dead.get('cmd')} "
                                     "(the boat did not answer)")
 
+    def _warn_unheard(self, bid):
+        """
+        Say at once when a button is pressed for a boat that is not heard while another is.
+
+        2026-12-30: AUTO, MANUAL and EMERGENCY STOP were pressed on Marine's panel with only
+        Azure on the air; the panel's own log said so 5 s later, where nobody looked.
+        """
+        now = time.monotonic()
+        heard = [b for b in BOATS if now - self._boat_state.get(b, {}).get("t", -math.inf) < 5.0]
+        if bid in heard or not heard:
+            return
+        names = {b: self._profiles.get(b, {}).get("name", "").upper() for b in BOATS}
+        text = (f"⚠ USV {bid} {names[bid]} IS NOT HEARD. The boat on the air is "
+                + ", ".join(f"USV {b} {names[b]}" for b in heard) + ": the right panel?")
+        self._boat_log(bid, text)
+        self.on_status(text)
+        QtWidgets.QApplication.beep()
+
     def _send_cmd(self, bid, cmd, val):
         sent = self._send_reliable({"target_id": bid, "cmd": cmd, "value": val})
         if sent:
             self._boat_log(bid, f"TX: {cmd} -> {val}")
+            self._warn_unheard(bid)
         return sent
 
     def _send_relay(self, bid, state):
         """Switch the motor power relay: the same one as the transmitter's switch."""
         if self._send_reliable({"target_id": bid, "cmd": "set_relay", "value": int(state)}):
             self._boat_log(bid, f"TX: RELAY -> {'ON' if state else 'OFF'}")
+            self._warn_unheard(bid)
 
     def _send_target_color(self):
         """

@@ -11,10 +11,8 @@ buraya taşındı, tamamı `git show 83cbabb:docs/open-items.md`.)
 
 - [ ] **Thor (30 Aralık gecesi güncellendi, LiDAR sürücüsü kuruldu):** yeni kodla kuru deneme (Cube, kamera, radyo, acil durdurma).
       **Orin'de** bir dahaki açılışta `git pull`, `up -d`, derle.
-- [ ] **AÇIK SORUN: GCS'nin komutları Thor'a ulaşmadı (`thor_radyo_5`, 30 Aralık gecesi).** Radyo program açıkken takıldı; telemetri GCS'ye
-      kayıpsız geldi (89/89), ama basılan komutlar Thor'un log'unda yok. Aynı sıra sanal radyoyla çalışıyor: kod değil gibi. Eklendi:
-      `telemetry_bridge` 30 saniyede bir radyodan kaç bayt geldiğini yazar, GCS'nin CSV'sinde gönderilen her komut var (`tx`).
-      **Çözülmeden AUTO'ya güvenme:** acil durdurma da bu yoldan gidiyor.
+- [ ] **Azure panelinden komut doğrulaması:** `thor_radyo_5`'te basılan komutlar Thor'a gelmedi, çünkü sağdaki (Marine) panelden basılmıştı. GCS artık
+      duyulmayan tekneye komut verilince hemen uyarıyor. Soldaki panelden AUTO, MANUAL, EMERGENCY STOP bir kez daha denenecek.
 - [ ] **Thor'un Type-C'si:** batarya ile açılınca da çoğaltıcıyı kaçırıyor mu? Kaçırınca NVIDIA'nın komutunu dene (`tekne-bilgisayari-kurulumu.md` §4).
 - [ ] **Dışarıda (Azure), kayıt açık. Adım adım liste: `disari-cikis.md`:**
   - Radyoyla uzaklık: GCS'de CSV işaretli, tekneden uzaklaş; `gcs/logs/`'taki dosyayı Claude okur.
