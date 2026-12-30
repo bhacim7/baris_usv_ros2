@@ -344,7 +344,8 @@ class PySerialLink:
 
 class PacketLog:
     """
-    The CSV box: every packet as it arrives, over each link, with the time (2026-12-25).
+    The CSV box: every packet as it arrives, over each link, with the time (2026-12-25), and
+    every command as it is sent (link `tx`, boat = whom to; a row for each try, 2026-12-30).
 
     A packet that came over both links has two rows (`new` 0 = the later copy), and `q` counts
     each boat's packets, so what a link lost can be read from the file. `packet` is all of it.
@@ -365,7 +366,8 @@ class PacketLog:
     def write(self, link, pkt, new):
         t = time.time()
         stamp = time.strftime("%H:%M:%S", time.localtime(t)) + f".{int(t % 1 * 1000):03d}"
-        self.rows.writerow([stamp, link, pkt.get("i", ""), pkt.get("q", ""), int(new),
+        self.rows.writerow([stamp, link, pkt.get("i", pkt.get("target_id", "")),
+                            pkt.get("q", ""), int(new),
                             *(pkt.get(k, "") for k in self.KEYS),
                             json.dumps(pkt, separators=(",", ":"), ensure_ascii=False)])
 
@@ -509,7 +511,10 @@ class LinkWorker(QThread):
                             self.status.emit(f"{kind.upper()} opened")
             try:
                 while self._tx_queue:
-                    self._links.send(self._tx_queue.pop(0))
+                    obj = self._tx_queue.pop(0)
+                    self._links.send(obj)
+                    if log is not None:
+                        log.write("tx", obj, True)
                 for name, obj in self._links.read(now):
                     new = "i" not in obj or self._newest.is_new(obj["i"], obj.get("q"), now)
                     if log is not None:

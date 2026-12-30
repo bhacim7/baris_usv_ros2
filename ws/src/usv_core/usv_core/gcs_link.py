@@ -116,7 +116,7 @@ class LineReader:
 
     def __init__(self):
         self.lanes = [b'', b'']
-        self.bad = self.unsummed = 0
+        self.good = self.bad = self.unsummed = 0
 
     def feed(self, data):
         # In order of arrival: a line belongs where its newline is
@@ -131,6 +131,7 @@ class LineReader:
                 obj = parse_line(line)
                 if obj is not None:
                     out.append(obj)
+                    self.good += 1
                     continue
                 self.bad += 1
                 self.unsummed += whole_json(line)
@@ -719,6 +720,15 @@ class Links:
                     self.heard[link.name] = now
                     out.append((link.name, obj))
         return out
+
+    def counts(self):
+        """Return what each link has carried so far, for the log."""
+        out = []
+        for link in self.links:
+            reader = self.readers[link.name]
+            out.append(f'{link.name} in {link.rx_bytes} bytes ({reader.good} lines, {reader.bad} '
+                       f'unreadable), out {link.tx_bytes} bytes')
+        return '; '.join(out)
 
     def older(self):
         """Return how many lines came without a checksum: from software older than this."""

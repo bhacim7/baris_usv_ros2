@@ -12,7 +12,7 @@ Son güncelleme: 30 Aralık 2026 (Orin, Azure'un teknesinde Orange Cube, radyo 6
 
 | Bilgisayar | Son bilinen commit | Ne zaman | Eksiği |
 |---|---|---|---|
-| Thor (Azure) | `1b80f2f`, derlendi, imaj yeni (LiDAR sürücüsü var) | 30 Aralık gecesi | Radyoyu sonradan da arayan düzeltme. Yeni kodla bütün tekne daha denenmedi (önceki: `6e41dd6`, 27 Aralık) |
+| Thor (Azure) | `094c340`, derlendi, imaj yeni (LiDAR sürücüsü var) | 30 Aralık gecesi, `thor_radyo_5` | - (önceki: `6e41dd6`, 27 Aralık) |
 | Orin (Marine) | `a17b479` (pusula filtresi; pull çıktısı görülmedi, büyük olasılıkla) | 30 Aralık, motor testi | LiDAR sürücüsü (gerekmiyor), 30 Aralık düzeltmeleri |
 | Barış'ın bilgisayarı | `main`'in ucu | - | - |
 
@@ -189,9 +189,12 @@ temassız. Yalnız bu deneme için iki tarafta domain 27; **Orange Cube takılı
   değil).
 
 - **Thor'un Type-C girişi açılışta takılı çoğaltıcıyı görmeyebiliyor** (Barış, 30 Aralık: `lsusb`'de ne Lenovo ne FTDI vardı). Fişi çıkarıp
-  öbür girişe takınca, sonra geri alınca ikisi de geldi. Arıza çoğaltıcıda değil: NVIDIA forumunda aynı kitte çok kişide var
-  (38.4'te de), kesin çözümü yayımlanmamış. **Her açılıştan sonra** `lsusb`'de `FT232` var mı bak. Program artık radyoyu
-  sonradan da buluyor: launch `NOT PLUGGED IN` derse fişi çıkar tak, `rfd is back` yazmalı, yeniden başlatmak gerekmez.
+  öbür girişe takınca, sonra geri alınca ikisi de geldi; **aynı girişte çıkarıp takmak yetmiyor.** `sudo shutdown now`'dan sonra radyonun ışığı
+  yanmaya devam ediyor, ancak güç kablosu çekilince sönüyor: kapatmak girişin gücünü kesmiyor. Arıza çoğaltıcıda değil: NVIDIA
+  forumunda aynı kitte çok kişide var (38.4'te de). NVIDIA'nın 39.2.1 notlarında bilinen sorun 5251623, geçici çözümüyle (bizde **daha
+  denenmedi**, her açılışta yinelenir): `echo none | sudo tee /sys/class/usb_role/usb2-0-role-switch/role`, fişi tak, sonra aynısı `echo host` ile.
+  **Her açılıştan sonra** `lsusb`'de `FT232` var mı bak. Program artık radyoyu sonradan da buluyor (`thor_radyo_5`'te denendi): launch
+  `NOT PLUGGED IN` der, görünce `rfd is back` yazar, yeniden başlatmak gerekmez.
 
 ### 4.2 3D LiDAR (Azure): RoboSense Fairy 48, sürücüsü hazır, kendisi yolda
 **30 Aralık:** Thor'da imaj kuruldu, sürücü açıldı, LiDAR yokken beklenen `ERRCODE_MSOPTIMEOUT` geldi. Ctrl+C'de `terminate called` /
@@ -333,6 +336,7 @@ Sıra yine aynı: 2.2 bak → 2.3 kur → 2.4 derle → 2.6 model → 2.7 ZED �
 ## 6. Kaynaklar (24 Aralık 2026'da bakıldı)
 - NVIDIA, AGX Orin hızlı başlangıç: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/quick_start.html
 - NVIDIA, flash yolları: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/setup_bsp.html
+- NVIDIA, Type-C'nin bilinen sorunu 5251623: https://docs.nvidia.com/jetson/archives/r39.2.1/ReleaseNotes/Jetson_Linux_Release_Notes_r39.2.1.pdf
 - NVIDIA forumu, Thor'un Type-C girişleri: https://forums.developer.nvidia.com/t/issues-with-the-usb-c-port-5b-on-the-jetson-thor-developer-kit/372586
 - NVIDIA, JetPack bileşenleri: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/setup_jetpack.html
 - NVIDIA, Docker: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/setup_docker.html

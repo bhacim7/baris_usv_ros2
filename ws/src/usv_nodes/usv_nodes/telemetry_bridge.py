@@ -65,6 +65,7 @@ from usv_nodes.node_time import NodeTime
 
 IN_FLIGHT_S = 3.0                 # a service that has not answered for this long: try again
 CODE_S = 10.0                     # which code runs goes with the telemetry this often
+COUNTS_S = 30.0                   # what the links carried goes to the log this often
 
 
 class TelemetryBridge(Node):
@@ -146,6 +147,9 @@ class TelemetryBridge(Node):
         steady = NodeTime(self).clock
         self.create_timer(0.02, self.poll, clock=steady)
         self.create_timer(self.period, self.broadcast, clock=steady)
+        # Commands that did not come (2026-12-30): nothing arrived, or nothing readable?
+        self.create_timer(COUNTS_S, lambda: self.get_logger().info(self.links.counts()),
+                          clock=steady)
         self.get_logger().info(f'code: {version.describe()}')
         names = ', '.join(link.name for link in self.links.links) or 'NONE'
         self.get_logger().info(f'telemetry_bridge: boat {self.boat}, links {names}, '
@@ -236,6 +240,8 @@ class TelemetryBridge(Node):
             return
         target = obj.get('target_id')
         if target is not None and int(target) != self.boat:
+            self.get_logger().info(f'GCS ({link}): {obj["cmd"]} is for boat {target}, not us',
+                                   throttle_duration_sec=5.0)
             return                    # the radio is shared: not for us
         cq = obj.get('cq')
         if cq is not None and cq == self.in_flight and \
